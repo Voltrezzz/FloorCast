@@ -1,0 +1,233 @@
+"""Transactional SQLite archive for one local FloorCast server."""
+
+import json
+import sqlite3
+from dataclasses import asdict
+from datetime import UTC, datetime
+from hashlib import sha256
+from pathlib import Path
+
+from .config import Scenario
+from .viewer import Viewer
+
+SCHEMA = """
+CREATE TABLE scenario_versions (
+    owner TEXT NOT NULL, revision INTEGER NOT NULL,
+    scenario TEXT NOT NULL, recorded_at TEXT NOT NULL,
+    PRIMARY KEY(owner, revision)
+);
+CREATE TABLE runs (
+    id INTEGER PRIMARY KEY,
+    owner TEXT NOT NULL, revision INTEGER NOT NULL,
+    time_ms INTEGER NOT NULL, cursor INTEGER NOT NULL, speed INTEGER NOT NULL,
+    state TEXT NOT NULL, recorded_at TEXT NOT NULL,
+    FOREIGN KEY(owner, revision) REFERENCES scenario_versions(owner, revision)
+);
+CREATE INDEX runs_owner ON runs(owner, id);
+CREATE TABLE run_inputs (
+    run_id INTEGER REFERENCES runs(id), request_id TEXT NOT NULL,
+    time_ms INTEGER NOT NULL, origin INTEGER NOT NULL,
+    destination INTEGER NOT NULL, count INTEGER NOT NULL,
+    PRIMARY KEY(run_id, request_id)
+);
+CREATE TABLE run_events (
+    run_id INTEGER REFERENCES runs(id), seq INTEGER NOT NULL,
+    time_ms INTEGER NOT NULL, family TEXT NOT NULL, kind TEXT NOT NULL,
+    source TEXT NOT NULL, floor INTEGER NOT NULL,
+    observed TEXT NOT NULL, private TEXT NOT NULL, recorded_at TEXT NOT NULL,
+    PRIMARY KEY(run_id, seq)
+);
+"""
+
+
+def timestamp() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+def owner_key(cookie: str) -> str:
+    return sha256(cookie.encode()).hexdigest()
+
+
+class Archive:
+    def __init__(self, path: Path | str):
+        if path != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path, autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)
+        self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA foreign_keys = ON")
+        version = self.db.execute("PRAGMA user_version").fetchone()[0]
+        if version == 0:
+            from .datasets import DATASET_SCHEMA
+
+            self.db.executescript(
+                "BEGIN IMMEDIATE;\n"
+                + SCHEMA
+                + DATASET_SCHEMA
+                + "PRAGMA user_version=1;\nCOMMIT;"
+            )
+        elif version != 1:
+            raise RuntimeError("Unsupported FloorCast database version")
+
+    def close(self) -> None:
+        self.db.close()
+
+    def save(self, key: str, run: Viewer, *, new: bool = False) -> None:
+        owner = owner_key(key)
+        recorded = timestamp()
+        run_id = run.run_id
+        with self.db:
+            if new:
+                if run_id is not None:
+                    self.db.execute(
+                        "UPDATE runs SET state='replaced' WHERE owner=? AND id=? AND state!='complete'",
+                        (owner, run_id),
+                    )
+                self.db.execute(
+                    "INSERT OR IGNORE INTO scenario_versions VALUES (?, ?, ?, ?)",
+                    (owner, run.revision, run.scenario.model_dump_json(), recorded),
+                )
+                run_id = self.db.execute(
+                    "INSERT INTO runs VALUES (NULL, ?, ?, 0, 0, 1, 'paused', ?)",
+                    (owner, run.revision, recorded),
+                ).lastrowid
+            self.db.executemany(
+                "INSERT INTO run_inputs VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    (run_id, r.request_id, r.time_ms, r.origin, r.destination, r.count)
+                    for r in run.inputs
+                ),
+            )
+            self.db.executemany(
+                "INSERT INTO run_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    (
+                        run_id,
+                        e.seq,
+                        e.time_ms,
+                        "demand" if e.kind == "arrival" else "service",
+                        e.kind,
+                        e.source,
+                        public["floor"],
+                        json.dumps(public),
+                        json.dumps(asdict(e)),
+                        recorded,
+                    )
+                    for e, public in run.uncommitted
+                ),
+            )
+            state = (
+                "complete"
+                if not run.can_play
+                else "running"
+                if run.running
+                else "paused"
+            )
+            self.db.execute(
+                "UPDATE runs SET time_ms=?, cursor=?, speed=?, state=? WHERE id=? AND owner=?",
+                (run.sim.now, run.cursor, run.speed, state, run_id, owner),
+            )
+        run.run_id = run_id
+        run.saved_ms = run.sim.now
+        run.inputs.clear()
+        run.uncommitted.clear()
+
+    def restore(self, key: str, now: int) -> Viewer | None:
+        row = self.db.execute(
+            """
+            SELECT runs.*, scenario_versions.scenario
+            FROM runs JOIN scenario_versions USING(owner, revision)
+            WHERE owner=? ORDER BY id DESC LIMIT 1
+            """,
+            (owner_key(key),),
+        ).fetchone()
+        if row is None:
+            return None
+        run = Viewer(now)
+        run.configure(now, Scenario.model_validate_json(row["scenario"]))
+        for entry in self.db.execute(
+            "SELECT * FROM run_inputs WHERE run_id=? ORDER BY rowid", (row["id"],)
+        ):
+            run.advance_to(entry["time_ms"])
+            if run.sim.now != entry["time_ms"]:
+                raise RuntimeError("Saved input is outside replay time")
+            run.add(entry["origin"], entry["destination"], entry["count"])
+            if run.inputs[-1].request_id != entry["request_id"]:
+                raise RuntimeError("Saved input ordering differs from replay")
+        run.advance_to(row["time_ms"])
+        saved = self.db.execute(
+            "SELECT private, observed FROM run_events WHERE run_id=? ORDER BY seq",
+            (row["id"],),
+        ).fetchall()
+        if run.sim.now != row["time_ms"] or [
+            (asdict(event), public) for event, public in run.uncommitted
+        ] != [
+            (json.loads(event["private"]), json.loads(event["observed"]))
+            for event in saved
+        ]:
+            raise RuntimeError("Saved simulation events differ from replay")
+        run.run_id = row["id"]
+        run.saved_ms = row["time_ms"]
+        run.revision = row["revision"]
+        run.cursor = row["cursor"]
+        run.speed = row["speed"]
+        run.inputs.clear()
+        run.uncommitted.clear()
+        if row["state"] == "running":
+            self.save(key, run)
+        return run
+
+    def history(self, key: str) -> dict:
+        owner = owner_key(key)
+        return {
+            "scenarios": [
+                {
+                    "revision": row["revision"],
+                    "name": json.loads(row["scenario"])["building"]["name"],
+                    "recorded_at": row["recorded_at"],
+                }
+                for row in self.db.execute(
+                    "SELECT * FROM scenario_versions WHERE owner=? ORDER BY revision DESC",
+                    (owner,),
+                )
+            ],
+            "runs": [
+                dict(row)
+                for row in self.db.execute(
+                    """SELECT id, revision, state, time_ms, recorded_at,
+                        (SELECT COUNT(*) FROM run_events WHERE run_id=runs.id) AS event_count
+                        FROM runs WHERE owner=? ORDER BY id DESC""",
+                    (owner,),
+                )
+            ],
+        }
+
+    def run_events(
+        self,
+        key: str,
+        run_id: int,
+        *,
+        after: int = -1,
+        floor: int | None = None,
+        kind: str | None = None,
+        source: str | None = None,
+        limit: int = 100,
+    ) -> list[dict] | None:
+        if not self.db.execute(
+            "SELECT 1 FROM runs WHERE id=? AND owner=?", (run_id, owner_key(key))
+        ).fetchone():
+            return None
+        return [
+            {
+                **json.loads(row["observed"]),
+                "source": row["source"],
+                "family": row["family"],
+                "recorded_at": row["recorded_at"],
+            }
+            for row in self.db.execute(
+                """SELECT observed, source, family, recorded_at FROM run_events
+                   WHERE run_id=? AND seq>? AND (? IS NULL OR floor=?)
+                   AND (? IS NULL OR kind=?) AND (? IS NULL OR source=?)
+                   ORDER BY seq LIMIT ?""",
+                (run_id, after, floor, floor, kind, kind, source, source, limit),
+            )
+        ]

@@ -17,6 +17,7 @@ export default defineConfig({
     },
   },
   webServer: {
+    env: { FLOORCAST_DATABASE: ":memory:" },
     command: ".venv/bin/python -m uvicorn floorcast.api:app --port 8123",
     url: "http://127.0.0.1:8123/",
   },

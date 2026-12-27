@@ -28,3 +28,26 @@ Waiting counts accepted arrivals that have yet to board. Served counts exits. Fl
 The exported file contains schema_version, building and demand. The building holds metadata, ordered floors with stable numbers, purposes and initial occupants, floor height in centimeters, car capacity and travel and door timing in milliseconds. Demand holds the mode, seed, local ISO minute, window in minutes, intensity in trips per person per hour and maximum party size.
 
 The session revision orders configuration edits. The snapshot cursor orders playback updates. Neither is embedded in an exported scenario. PUT /api/config expects the current revision alongside the scenario and responds with the new paused run. Automatic and hybrid configuration caps synthetic requests at 1,000. The initial occupancy configuration is a prior. Waiting, boarded and exited are observed simulation counts.
+
+## Phase 4 datasets
+
+`scenario_versions` stores immutable scenario JSON per session and revision. `runs` references a version and stores the virtual checkpoint, cursor, speed, state and UTC creation time. `run_events` uses a run-local sequence and records demand or service family, source, simulated milliseconds, observed floor and UTC ingestion time. Public history uses generated call references and retains observed direction, movement, waits and rides. The private arrival contains the simulator destination and party size. Policy inputs remain restricted to the existing hall-call contract.
+
+`datasets` ties each active source name to a scenario revision. `imports` records sequential versions, filename, source timezone, detected column mapping, SHA-256 of the original bytes, rows added and UTC ingestion time. `observations` records normalized fields plus batch version and file row. Archiving closes a source dataset so a new import can begin a new version series. Existing observations remain queryable.
+
+| Canonical field | Examples of accepted headers | Rule |
+|---|---|---|
+| source_event_id | Event ID, id | Required stable source-record identifier |
+| observed_at | Timestamp, time | Required date and time normalized to UTC |
+| origin | Origin Floor, from_floor, floor | A floor in the active scenario revision |
+| destination | To Floor, destination_floor | Optional distinct floor |
+| direction | Direction, requested_direction | Up or down. May be inferred from destination |
+| count | Passengers, passenger_count, party_size | Optional positive integer. Missing stays null |
+
+CSV and JSON use UTF-8. Excel uses the first worksheet with a header row. Use explicit UTC offsets or provide an IANA zone for naive timestamps. Ambiguous or nonexistent local times need an explicit offset. Formula cells must be converted to values. An import supports up to 1 MiB and 2,000 rows. A dataset holds up to 10,000 observations. Preview exposes a sample of up to 20 normalized rows and up to 20 errors alongside aggregate counts. Exact duplicates skip insertion, conflicts block the batch. The confirmation is bound to the file digest, scenario revision and current dataset version.
+
+### HTTP surface
+
+Obtain the private session cookie from GET /api/view. GET /api/archive lists runs and revisions. GET /api/archive/runs/{id} lists observed events with after, floor, kind, source, limit and format. GET /api/archive/scenarios/{revision} returns scenario JSON.
+
+POST /api/dataset-import accepts raw file bytes and query parameters source, filename and optional timezone. Send the same file and parameters with X-Import-Preview set to the returned token to commit. A stale preview returns 409. Invalid data returns 422. GET /api/datasets lists sources, versions and counts. GET /api/datasets/{id} supports after, floor, direction, limit and format. GET /api/datasets/{id}/imports returns lineage. POST /api/datasets/{id}/archive closes the dataset while preserving its rows. Browser mutations require the existing same-origin session.

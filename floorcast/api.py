@@ -1,7 +1,10 @@
-"""Single-worker development server for isolated, in-memory viewer sessions."""
+"""Single-worker development server with resumable viewer sessions."""
 
 import asyncio
+import logging
+import os
 import secrets
+import sqlite3
 import time
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -19,8 +22,12 @@ from fastapi import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
+from .archive_api import register_archive
 from .config import Scenario
+from .storage import Archive
 from .viewer import Viewer
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseModel):
@@ -48,27 +55,75 @@ def same_origin(connection: Request | WebSocket) -> bool:
     return origin in (None, f"http://{host}", f"https://{host}")
 
 
-def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
+def create_app(
+    clock: Callable[[], int] = monotonic_ms, *, database: Path | str = ":memory:"
+) -> FastAPI:
     sessions: dict[str, Viewer] = {}
+    archive: Archive
+
+    def save(key: str, run: Viewer, *, new: bool = False):
+        try:
+            archive.save(key, run, new=new)
+        except sqlite3.Error as error:
+            sessions.pop(key, None)
+            logger.exception("Could not checkpoint FloorCast run")
+            raise HTTPException(
+                503, "Could not save run. Reload to recover the last checkpoint."
+            ) from error
+
+    def advance(key: str, run: Viewer, now: int) -> None:
+        run.advance(now)
+        if run.uncommitted or run.sim.now - run.saved_ms >= 1000:
+            save(key, run)
+
+    def restore(key: str | None) -> Viewer | None:
+        if not key:
+            return None
+        if key not in sessions:
+            if len(sessions) >= 100:
+                raise HTTPException(503, "Too many active sessions")
+            try:
+                run = archive.restore(key, clock())
+            except (RuntimeError, ValueError, sqlite3.Error) as error:
+                logger.exception("Could not restore FloorCast run")
+                raise HTTPException(503, "Saved run could not be recovered") from error
+            if run is not None:
+                sessions[key] = run
+        return sessions.get(key)
 
     async def tick():
         while True:
             now = clock()
             for key, run in list(sessions.items()):
                 if now - run.last_seen > 1_800_000:
-                    del sessions[key]
+                    try:
+                        advance(key, run, now)
+                        run.running = False
+                        save(key, run)
+                    except HTTPException:
+                        pass
+                    sessions.pop(key, None)
                 else:
-                    run.advance(now)
+                    try:
+                        advance(key, run, now)
+                    except HTTPException:
+                        continue
             await asyncio.sleep(0.05)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        async with asyncio.TaskGroup() as group:
-            task = group.create_task(tick())
-            try:
-                yield
-            finally:
-                task.cancel()
+        nonlocal archive
+        archive = Archive(database)
+        try:
+            async with asyncio.TaskGroup() as group:
+                task = group.create_task(tick())
+                try:
+                    yield
+                finally:
+                    task.cancel()
+        finally:
+            sessions.clear()
+            archive.close()
 
     app = FastAPI(lifespan=lifespan)
 
@@ -76,27 +131,32 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
     async def view(request: Request, response: Response):
         key = request.cookies.get("floorcast")
         now = clock()
-        if key not in sessions:
+        run = restore(key)
+        if run is None:
             if len(sessions) >= 100:
                 raise HTTPException(503, "Too many active sessions")
             key = secrets.token_urlsafe()
-            sessions[key] = Viewer(now)
+            run = Viewer(now)
+            save(key, run, new=True)
+            sessions[key] = run
             response.set_cookie(
                 "floorcast",
                 key,
                 httponly=True,
                 samesite="strict",
                 secure=request.url.scheme == "https",
+                max_age=90 * 24 * 60 * 60,
             )
         response.headers["Cache-Control"] = "no-store"
-        run = sessions[key]
         run.last_seen = now
-        run.advance(now)
+        advance(key, run, now)
         return run.snapshot()
 
     def session_for(request: Request) -> Viewer:
-        run = sessions.get(request.cookies.get("floorcast"))
-        if not run or not same_origin(request):
+        run = (
+            restore(request.cookies.get("floorcast")) if same_origin(request) else None
+        )
+        if not run:
             raise HTTPException(403, "Invalid session or origin")
         return run
 
@@ -108,11 +168,14 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
                 409, "Configuration changed in another tab. Reopen the editor."
             )
         now = clock()
+        key = request.cookies["floorcast"]
+        save(key, run)
         try:
             run.configure(now, config.scenario)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
         run.last_seen = now
+        save(key, run, new=True)
         return run.snapshot()
 
     @app.post("/api/control")
@@ -120,9 +183,11 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
         run = session_for(request)
         now = clock()
         run.last_seen = now
-        run.advance(now)
+        key = request.cookies["floorcast"]
+        advance(key, run, now)
         match command.action:
             case "reset":
+                save(key, run)
                 run.reset(now)
             case "play":
                 if not run.can_play:
@@ -142,20 +207,26 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
                 except ValueError as error:
                     raise HTTPException(422, str(error)) from error
         run.cursor += 1
+        save(key, run, new=command.action == "reset")
         return run.snapshot()
 
     @app.websocket("/api/live")
     async def live(socket: WebSocket):
-        run = sessions.get(socket.cookies.get("floorcast"))
-        if not run or not same_origin(socket):
+        key = socket.cookies.get("floorcast")
+        try:
+            run = restore(key) if same_origin(socket) else None
+        except HTTPException:
+            await socket.close(code=1013)
+            return
+        if not run:
             await socket.close(code=1008)
             return
         await socket.accept()
         cursor = -1
         try:
-            while True:
+            while sessions.get(key) is run:
                 run.last_seen = clock()
-                run.advance(run.last_seen)
+                advance(key, run, run.last_seen)
                 if cursor != run.cursor:
                     cursor = run.cursor
                     await socket.send_json(run.snapshot())
@@ -167,6 +238,12 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
                     continue
         except WebSocketDisconnect:
             return
+        except HTTPException:
+            await socket.close(code=1013)
+        else:
+            await socket.close(code=1013)
+
+    register_archive(app, lambda: archive, session_for)
 
     dist = Path(__file__).resolve().parents[1] / "dist"
     if dist.is_dir():
@@ -174,4 +251,6 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
     return app
 
 
-app = create_app()
+app = create_app(
+    database=os.environ.get("FLOORCAST_DATABASE", ".floorcast/archive.sqlite3")
+)

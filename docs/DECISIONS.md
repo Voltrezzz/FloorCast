@@ -30,3 +30,10 @@
 - Keep an immutable scenario document at schema version 1. Applying a validated configuration starts a new run and increments the session revision. Require the editor's revision to prevent simultaneous edits from silently overwriting each other. Export before replacing a scenario if it needs to be kept. Durable revision history belongs to Phase 4.
 - Keep one car and non-preemptive FCFS for the current phase. Configure floor height and time per floor independently to allow synthetic timing experiments. A party occupies the car for one trip and boards together.
 - Generate a bounded list of seeded trip intentions before starting playback. Compute demand from elapsed virtual time and a local calendar supplied with the scenario. The synthetic population tracks intended relocations when a call is generated. Simulated arrivals remain independent of dispatch speed, queue length and browser rendering.
+
+## Phase 4 — durable local archive
+
+- Use SQLite for the single-worker development server. Commit manual inputs, event batches and virtual time in one transaction. Replay from immutable scenario and seed instead of serializing the engine's queued Python callbacks.
+- Each session stores versions and runs separately from imported observations. Replay can verify both the private event stream and the public projection. Imports never enter the FCFS queue or become synthetic scenario inputs.
+- Bind import confirmation to the file, active revision and dataset version. Merge exact duplicates by source ID, reject different observations with the same ID, and record intentional replacement by archiving the old dataset. Keep missing counts as unknown. Convert timestamps to UTC and retain the input zone and file lineage.
+- Persist beside the checkout in a gitignored file by default. An explicit FLOORCAST_DATABASE path supports retained local disks and backups. Real deployment authentication and PostgreSQL remain future gates.

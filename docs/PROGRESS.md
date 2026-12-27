@@ -1,3 +1,28 @@
+# Phase 4 — dataset infrastructure
+
+**Status** Implemented directly on main from 1bad696. Verify the latest checkpoint and main CI before beginning Phase 5.
+
+**Implemented** SQLite records scenario revisions, runs, manual inputs and both internal and observed event data. The server reconstructs a run from a saved checkpoint and resumes paused. Data archive browses and exports observed simulation history, validates and previews CSV, JSON, Excel and API data, normalizes times to UTC, records row and batch provenance, handles exact duplicates and conflicts, and archives superseded datasets. See floorcast/storage.py, floorcast/archive_api.py, floorcast/datasets.py and web/Archive.tsx.
+
+**Validation** Ran bash scripts/setup.sh and bash scripts/check.sh. Ruff, TypeScript, Vite build, 52 Python tests, 13 Vitest tests and 6 Playwright tests passed. Unit and integration coverage includes pause and restart, replay and continuation, inconsistent archive rejection, transactional rollback, dataset isolation, stale previews, format round-trips and archived records. Playwright covers phone import, preview errors, dataset browsing, download and archive. The first browser test exposed an unclear direction label, and the format round-trip found a database ID colliding with a source ID alias. Both were corrected.
+
+**Limits** SQLite runs on the local single-worker server. Back up the file or export data before disposing of a workspace. Browser-cookie ownership is scoped to private development. Imported observations are available for inspection. Forecast training, hosted durable storage, role-based access and multi-car dispatch remain later gates.
+
+**Next** After approval, use Astra Medium for Phase 5 scheduling design review and Sol High for implementation.
+
+## Learning checkpoint
+
+1. How does one transaction prevent a checkpoint from referring to unsaved events?
+2. Why does replay reconstruct simulation callbacks from inputs?
+3. What distinguishes an exact duplicate from an observation conflict?
+4. Why preserve source timezone and row number after normalizing time?
+
+**Exercise** Export a two-row dataset as Excel, then preview the export for the same source. Predict the duplicate count. Change a row without changing its source ID and explain the resulting conflict.
+
+**Trade-off** Replay keeps storage portable and inspectable, but recovery takes longer as a run accumulates events. Compare that cost to storing a full engine state at each checkpoint.
+
+---
+
 # Phase 3 — building configuration and passenger generation
 
 **Status** Phase 3 implemented directly on main per owner instruction. Main was fast-forwarded to the green Phase 2 checkpoint 3b83ac8. The Phase 3 commit includes the handover. Find it with `git log -1 --format=%H -- docs/HANDOVER.md`.
@@ -27,7 +52,7 @@ Exercise — export a weekday 08:00 hybrid scenario, import a copy with a Saturd
 
 **Implemented** FastAPI ticker, session-specific REST controls, filtered snapshots and WebSocket recovery. React and Vite provide a responsive three-panel dashboard, manual trip requests, virtual time controls, wait statistics, floor counts and event log. The procedural Three.js model provides a moving cabin, selectable floors, horizontal labels, auto orbit, manual pan, zoom, reset, front and isometric views. A reduced-motion setting disables orbit and extrapolation. A 2D elevation runs without WebGL.
 
-**Validation** Ran bash scripts/setup.sh and bash scripts/check.sh. Ruff checks and formatting, TypeScript checking, 35 Python tests, 13 Vitest tests, Vite build and three Playwright scenarios passed. No skipped or failing tests. [GitHub Actions on d97edc0](https://github.com/Voltrezzz/FloorCast/actions/runs/52138285235) passed. Verified the occupied cabin at five simulated seconds in Chromium at 1380×850 and 390×844. Corrected phone overflow, switching back to 3D after WebGL cleanup and inaccessible floor selectors. Tested loss of the socket and recovery during playback.
+**Validation** Ran bash scripts/setup.sh and bash scripts/check.sh. Ruff, TypeScript, Vite build, 52 Python tests, 13 Vitest tests and 6 Playwright tests passed. Ruff checks and formatting, TypeScript checking, 35 Python tests, 13 Vitest tests, Vite build and three Playwright scenarios passed. No skipped or failing tests. [GitHub Actions on d97edc0](https://github.com/Voltrezzz/FloorCast/actions/runs/52138285235) passed. Verified the occupied cabin at five simulated seconds in Chromium at 1380×850 and 390×844. Corrected phone overflow, switching back to 3D after WebGL cleanup and inaccessible floor selectors. Tested loss of the socket and recovery during playback.
 
 **Limits** Sessions reside in a single process. Browser tabs share the session cookie. This is a development viewer for the three-floor fixture. Vite reports a large dynamically loaded model chunk (about 245 KB compressed). WebGL, mobile layout and fallback were tested in Chromium. Real mobile hardware, Codespaces creation and other browsers remain unverified. Further dashboard features depend on later phases for real inputs, including prediction, maintenance, datasets, energy calibration and experiments.
 

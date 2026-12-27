@@ -55,3 +55,11 @@ floorcast/config.py validates the immutable configuration. floorcast/demand.py p
 PUT /api/config takes the current session revision and the complete scenario. A valid edit replaces the run atomically. Reset preserves both configuration and revision and reuses the same synthetic arrivals. The viewer publishes the new building, current run time, public counts and ordered events. Both renderers read floor count and identity from the snapshot. The 3D floor spacing and ground plane use the configured height and ground level. Trips can start or end at basement floors.
 
 In automatic and hybrid modes the clock advances through the configured demand window even while the queue is empty. After the window the simulator drains pending trips and stops at the final closure. Mileage and wait statistics count completed movements and boarded passengers respectively. A group contributes one wait sample per passenger.
+
+## Phase 4 archive and recovery
+
+The API keeps active simulation state in memory and writes each run to SQLite through floorcast/storage.py. A transaction commits queued manual inputs, ordered events and the checkpoint cursor together. The ticker saves event batches as they occur and saves progress at virtual-second intervals when no new events are due. Explicit commands save immediately. The latest instant survives a backend restart to the last successful checkpoint. A failed write evicts the active copy. The next request replays from the persisted checkpoint.
+
+The archive keys each scenario revision and run to a hash of the browser session cookie. On startup restore is lazy. It rebuilds seeded demand and applies logged manual inputs in acceptance order, checks exact event agreement, and resumes paused so downtime never advances virtual time. Clearing the browser cookie starts a separate archive. The single-worker development server assumes exclusive access to live runs. Durable hosted storage and authenticated cross-device access remain deployment work.
+
+The archive stores internal event payloads for replay and separate public projections for viewing and export. Hall-call candidates still reach dispatch through the existing observed-call queue. Imported observations have their own normalized tables. Use a single SQLite file to query runs, versions and imported data while preserving provenance and access boundaries.

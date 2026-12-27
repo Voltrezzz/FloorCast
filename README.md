@@ -37,7 +37,20 @@ Open **Building and demand** in the header. Add basement or upper floors, edit p
 
 In automatic and hybrid modes the clock runs through the demand window and finishes any trips still queued. Reset replays the current configuration and seed. Manual calls can be added again as needed. The editor supports one cabin and 2–20 consecutive levels including ground floor 0.
 
-Each cookie identifies one temporary run. Tabs sharing it share controls. Restarting the backend or leaving it disconnected for 30 minutes discards the session. Use private development access. See [architecture](docs/ARCHITECTURE.md#phase-2-viewer) for limits.
+Each browser session has its own archive. Tabs sharing a cookie share controls, and a backend restart restores the last saved run paused when the browser keeps that cookie. Reset starts a new archived run. The server uses one local SQLite file at `.floorcast/archive.sqlite3` by default. Set `FLOORCAST_DATABASE` to use a different file. Keep a backup or export datasets before disposing of the workspace.
+
+### Inspect and import data
+
+Open **Data archive** in the header. **Simulation runs** shows observed events, supports floor and origin filters, and exports the event trace and its scenario revision. **Imported datasets** shows source versions, normalized rows, and import history, with CSV, JSON and Excel exports. Archive a dataset before replacing observations for the same source. Archived rows remain available.
+
+Give each source record a stable event ID. Upload CSV, JSON objects, or the first worksheet of an Excel `.xlsx` file. For example, a CSV row can use these headers and values.
+
+```csv
+event_id,timestamp,origin,direction,passenger_count
+call-241,2026-01-05T08:00:00+05:30,0,up,2
+```
+
+Preview first. Supply an IANA timezone such as `Asia/Kolkata` if the file contains local times without an offset. Supply an origin and direction or a known destination. Unknown passenger counts stay blank. Check rejected rows before importing. Exact duplicates are skipped and conflicting IDs require correction. See [dataset and API contracts](docs/DATA_SCHEMA.md#phase-4-datasets).
 
 ## Run the residential fixture
 

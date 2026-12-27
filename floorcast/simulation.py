@@ -3,6 +3,7 @@
 import re
 from collections import deque
 from collections.abc import Callable
+from typing import Literal
 
 from .clock import Clock, Stage, milliseconds
 from .config import Building
@@ -105,6 +106,7 @@ class Simulation:
         *,
         count: int = 1,
         at_ms: int | None = None,
+        source: Literal["manual", "synthetic"] = "manual",
     ) -> None:
         at = self.now if at_ms is None else milliseconds(at_ms)
         if at < self.now or not self._car.available:
@@ -125,7 +127,7 @@ class Simulation:
             raise ValueError("Expected distinct building floors")
         if type(count) is not int or not 1 <= count <= self.building.capacity:
             raise ValueError("Party must fit in the car")
-        request = Request(request_id, origin, destination, count, at)
+        request = Request(request_id, origin, destination, count, at, source)
         self._ids.add(request_id)
         self._pending += 1
         self._clock.schedule(at - self.now, Stage.CALL, lambda: self._arrive(request))
@@ -149,6 +151,8 @@ class Simulation:
                 ride_ms,
                 request.origin if kind == "arrival" else None,
                 request.count if kind in {"arrival", "boarded", "exited"} else 0,
+                request.destination if kind == "arrival" else None,
+                request.source,
             )
         )
         self._next_seq += 1

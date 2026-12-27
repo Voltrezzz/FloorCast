@@ -174,3 +174,67 @@ test("orthographic camera includes a 20-level building at maximum height", async
     page.getByRole("button", { name: "L-3", exact: true }),
   ).toBeInViewport();
 });
+
+test("archive shows run history and validates an imported dataset", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Data archive" }).click();
+  const archive = page.getByRole("dialog", { name: "Data archive" });
+  const log = archive.getByRole("region", { name: "Recorded run events" });
+  await expect(
+    log.getByRole("cell", { name: "arrival", exact: true }),
+  ).toBeVisible();
+  const snapshot = page.waitForEvent("download");
+  await archive.getByRole("link", { name: "Export JSON" }).click();
+  expect((await snapshot).suggestedFilename()).toContain("floorcast-run-");
+  await archive.getByRole("button", { name: "Imported datasets" }).click();
+  await archive.getByLabel("Source name").fill("Lobby notebook");
+  const file = archive.getByLabel("CSV, JSON or Excel");
+  await file.setInputFiles({
+    name: "observations.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "id,time,origin,direction\nbad,2026-01-05T08:30:00Z,3,up\n",
+    ),
+  });
+  await archive.getByRole("button", { name: "Preview import" }).click();
+  await expect(
+    archive.getByText("Row 2 · Origin is outside the configured building"),
+  ).toBeVisible();
+  await expect(
+    archive.getByRole("button", { name: "Import rows" }),
+  ).toBeDisabled();
+  await file.setInputFiles({
+    name: "observations.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "id,time,origin,direction\na1,2026-01-05T08:30:00Z,0,up\nb1,2026-01-05T09:00:00Z,2,down\n",
+    ),
+  });
+  await archive.getByRole("button", { name: "Preview import" }).click();
+  await expect(
+    archive.getByText("2 new · 0 duplicates · 0 invalid"),
+  ).toBeVisible();
+  await archive.getByRole("button", { name: "Import rows" }).click();
+  await expect(
+    archive.getByText("Imported 2 · 0 duplicates skipped"),
+  ).toBeVisible();
+  await expect(
+    archive.getByRole("combobox", { name: "Dataset" }),
+  ).toContainText("Lobby notebook · v1 · 2 rows");
+  await archive.getByLabel("Direction", { exact: true }).selectOption("down");
+  const table = archive.getByRole("region", { name: "Dataset observations" });
+  await expect(
+    table.getByRole("cell", { name: "b1", exact: true }),
+  ).toBeVisible();
+  await expect(
+    table.getByRole("cell", { name: "a1", exact: true }),
+  ).toHaveCount(0);
+  await archive.getByRole("button", { name: "Archive dataset" }).click();
+  await archive.getByRole("button", { name: "Confirm archive" }).click();
+  await expect(
+    archive.getByRole("combobox", { name: "Dataset" }),
+  ).toContainText("Archived");
+});

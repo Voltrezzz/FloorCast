@@ -14,6 +14,8 @@ from .simulation import Simulation
 class Viewer:
     def __init__(self, now: int):
         self.cursor = 0
+        self.run_id: int | None = None
+        self.saved_ms = 0
         self.last_seen = now
         self.revision = 1
         self.scenario = Scenario()
@@ -34,6 +36,9 @@ class Viewer:
         self.speed = 1
         self.updated = now
         self.events: deque[dict] = deque(maxlen=32)
+        self.uncommitted: list[tuple[Event, dict]] = []
+        self.inputs: list[Request] = []
+        self._observed_refs: dict[str, str] = {}
         self.motion: dict[str, int] | None = None
         self.floors = {
             floor.number: {
@@ -55,10 +60,12 @@ class Viewer:
                 arrival.destination,
                 count=arrival.count,
                 at_ms=arrival.time_ms,
+                source="synthetic",
             )
         if self.scenario.demand.mode == "manual":
             levels = building.floor_numbers
             self.add(0, levels[-1] or levels[0])
+            self.inputs.clear()  # The fixture trip is reproduced by reset.
         self.cursor += 1
 
     @property
@@ -75,8 +82,10 @@ class Viewer:
             raise ValueError("Select manual or hybrid mode to add trips")
         if self.manual_count + len(self._arrivals) >= MAX_REQUESTS:
             raise ValueError("Reset this run before adding more than 1000 trips")
-        self.sim.request(
-            f"manual-{self.manual_count}", origin, destination, count=count
+        request_id = f"manual-{self.manual_count}"
+        self.sim.request(request_id, origin, destination, count=count)
+        self.inputs.append(
+            Request(request_id, origin, destination, count, self.sim.now)
         )
         self.manual_count += 1
         self._collect(self.sim.advance(self.sim.now))
@@ -89,6 +98,9 @@ class Viewer:
             if event.kind == "arrival":
                 floor = event.origin
                 self.floors[floor]["waiting"] += event.count
+                self._observed_refs[event.request_id] = (
+                    f"call-{len(self._observed_refs)}"
+                )
             elif event.kind == "boarded":
                 self.floors[floor]["waiting"] -= event.count
                 self.floors[floor]["boarded"] += event.count
@@ -109,27 +121,42 @@ class Viewer:
                         self.motion["end_ms"] - self.motion["start_ms"]
                     ) // self.scenario.building.floor_ms
                 self.motion = None
-            self.events.append(
-                {
-                    "seq": event.seq,
-                    "time_ms": event.time_ms,
-                    "kind": event.kind,
-                    "floor": floor,
-                    "target": car.target,
-                    "count": event.count if event.kind != "arrival" else 0,
-                }
+            observed = {
+                "seq": event.seq,
+                "time_ms": event.time_ms,
+                "kind": event.kind,
+                "floor": floor,
+                "target": car.target,
+                "count": event.count if event.kind != "arrival" else 0,
+            }
+            self.events.append(observed)
+            self.uncommitted.append(
+                (
+                    event,
+                    {
+                        **observed,
+                        "request_ref": self._observed_refs[event.request_id],
+                        "direction": ("up" if event.destination > floor else "down")
+                        if event.kind == "arrival"
+                        else None,
+                        "wait_ms": event.wait_ms,
+                        "ride_ms": event.ride_ms,
+                    },
+                )
             )
+
+    def advance_to(self, target: int) -> None:
+        if self.sim.now < self.horizon:
+            self._collect(self.sim.advance(min(target, self.horizon)))
+        if self.sim.now < target:
+            self._collect(self.sim.advance_until_idle(target))
 
     def advance(self, now: int) -> None:
         elapsed = now - self.updated
         self.updated = now
         if not self.running or elapsed <= 0:
             return
-        target = self.sim.now + elapsed * self.speed
-        if self.sim.now < self.horizon:
-            self._collect(self.sim.advance(min(target, self.horizon)))
-        if self.sim.now < target:
-            self._collect(self.sim.advance_until_idle(target))
+        self.advance_to(self.sim.now + elapsed * self.speed)
         if not self.can_play:
             self.running = False
         self.cursor += 1

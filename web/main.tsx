@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   Check,
   Building2,
+  Database,
   ChevronDown,
   Clock3,
   DoorOpen,
@@ -31,6 +32,7 @@ import "./style.css";
 
 import Blueprint from "./Blueprint";
 import { ScenarioEditor } from "./ScenarioEditor";
+import { ArchivePanel } from "./Archive";
 const clock = (ms: number) =>
   [
     Math.floor(ms / 3600000),
@@ -217,7 +219,7 @@ function App() {
     useSession();
   const [selected, setSelected] = useState<number | "car" | null>(null);
   const [dialog, setDialog] = useState<
-    "request" | "settings" | "scenario" | null
+    "request" | "settings" | "scenario" | "archive" | null
   >(null);
   const [origin, setOrigin] = useState(0);
   const [destination, setDestination] = useState(2);
@@ -287,6 +289,13 @@ function App() {
           onClick={() => openDialog("scenario")}
         >
           <Building2 />
+        </button>
+        <button
+          aria-label="Data archive"
+          title="Data archive"
+          onClick={() => openDialog("archive")}
+        >
+          <Database />
         </button>
         <button
           aria-label="View settings"
@@ -478,6 +487,11 @@ function App() {
               }
             }}
           />
+        </Dialog>
+      )}
+      {dialog === "archive" && (
+        <Dialog title="Data archive" wide close={close}>
+          <ArchivePanel />
         </Dialog>
       )}
       {dialog === "settings" && (

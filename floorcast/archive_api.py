@@ -1,0 +1,223 @@
+"""Session-scoped routes for simulation history and observational datasets."""
+
+import csv
+import io
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
+from openpyxl import Workbook
+
+from .datasets import MAX_BYTES, MAX_DATASET_ROWS, commit, preview
+from .storage import Archive, owner_key, timestamp
+from .viewer import Viewer
+
+
+def export(
+    rows: list[dict], kind: Literal["csv", "json", "xlsx"], name: str
+) -> Response | list[dict]:
+    if kind == "json":
+        return rows
+    disposition = {"Content-Disposition": f'attachment; filename="{name}.{kind}"'}
+    if kind == "xlsx":
+        book = Workbook(write_only=True)
+        sheet = book.create_sheet("Observations")
+        if rows:
+            sheet.append(list(rows[0]))
+            for row in rows:
+                sheet.append(list(row.values()))
+        binary = io.BytesIO()
+        book.save(binary)
+        return Response(
+            binary.getvalue(),
+            headers=disposition,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+    output = io.StringIO()
+    if rows:
+        writer = csv.DictWriter(output, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return Response(
+        output.getvalue(),
+        media_type="text/csv",
+        headers=disposition,
+    )
+
+
+def register_archive(
+    app: FastAPI,
+    storage: Callable[[], Archive],
+    session_for: Callable[[Request], Viewer],
+):
+    def key_for(request: Request) -> str:
+        session_for(request)
+        return request.cookies["floorcast"]
+
+    def dataset_for(request: Request, dataset_id: int):
+        owner = owner_key(key_for(request))
+        row = (
+            storage()
+            .db.execute(
+                "SELECT * FROM datasets WHERE id=? AND owner=?", (dataset_id, owner)
+            )
+            .fetchone()
+        )
+        if row is None:
+            raise HTTPException(404, "Dataset not found")
+        return row
+
+    @app.get("/api/archive")
+    async def history(request: Request):
+        return storage().history(key_for(request))
+
+    @app.get("/api/archive/scenarios/{revision}")
+    async def scenario(request: Request, revision: int):
+        row = (
+            storage()
+            .db.execute(
+                "SELECT scenario FROM scenario_versions WHERE owner=? AND revision=?",
+                (owner_key(key_for(request)), revision),
+            )
+            .fetchone()
+        )
+        if row is None:
+            raise HTTPException(404, "Scenario revision not found")
+        return Response(row["scenario"], media_type="application/json")
+
+    @app.get("/api/archive/runs/{run_id}")
+    async def events(
+        request: Request,
+        run_id: int,
+        after: int = -1,
+        floor: int | None = None,
+        kind: str | None = None,
+        source: str | None = None,
+        limit: Annotated[int, Query(ge=1, le=20000)] = 100,
+        format: Literal["csv", "json"] = "json",
+    ):
+        rows = storage().run_events(
+            key_for(request),
+            run_id,
+            after=after,
+            floor=floor,
+            kind=kind,
+            source=source,
+            limit=limit,
+        )
+        if rows is None:
+            raise HTTPException(404, "Run not found")
+        return export(rows, format, f"run-{run_id}")
+
+    @app.get("/api/datasets")
+    async def datasets(request: Request):
+        owner = owner_key(key_for(request))
+        return [
+            dict(row)
+            for row in storage().db.execute(
+                """SELECT id, source, revision, version, created_at, archived_at,
+            (SELECT COUNT(*) FROM observations WHERE dataset_id=datasets.id) AS row_count
+            FROM datasets WHERE owner=? ORDER BY id DESC""",
+                (owner,),
+            )
+        ]
+
+    @app.get("/api/datasets/{dataset_id}")
+    async def dataset(
+        request: Request,
+        dataset_id: int,
+        floor: int | None = None,
+        direction: Literal["up", "down"] | None = None,
+        after: int = 0,
+        limit: Annotated[int, Query(ge=1, le=MAX_DATASET_ROWS)] = 100,
+        format: Literal["csv", "json", "xlsx"] = "json",
+    ):
+        dataset_for(request, dataset_id)
+        rows = [
+            dict(row)
+            for row in storage().db.execute(
+                """SELECT observations.id AS observation_id, source_event_id, observed_at, origin, destination, direction, count,
+            observations.version, row_number, imports.sha256 AS import_sha256
+            FROM observations JOIN imports USING(dataset_id, version)
+            WHERE dataset_id=? AND observations.id>? AND (? IS NULL OR origin=?)
+            AND (? IS NULL OR direction=?) ORDER BY observations.id LIMIT ?""",
+                (dataset_id, after, floor, floor, direction, direction, limit),
+            )
+        ]
+        return export(rows, format, f"dataset-{dataset_id}")
+
+    @app.get("/api/datasets/{dataset_id}/imports")
+    async def imports(request: Request, dataset_id: int):
+        dataset_for(request, dataset_id)
+        return [
+            dict(row)
+            for row in storage().db.execute(
+                "SELECT * FROM imports WHERE dataset_id=? ORDER BY version DESC",
+                (dataset_id,),
+            )
+        ]
+
+    @app.post("/api/datasets/{dataset_id}/archive")
+    async def archive_dataset(request: Request, dataset_id: int):
+        dataset_for(request, dataset_id)
+        db = storage().db
+        with db:
+            db.execute(
+                "UPDATE datasets SET archived_at=? WHERE id=? AND archived_at IS NULL",
+                (timestamp(), dataset_id),
+            )
+        return {"id": dataset_id, "archived": True}
+
+    @app.post("/api/dataset-import")
+    async def ingest(
+        request: Request,
+        source: Annotated[str, Query(max_length=64)],
+        filename: Annotated[str, Query(max_length=128)],
+        timezone: Annotated[str | None, Query(max_length=64)] = None,
+        confirmation: Annotated[
+            str | None, Header(alias="X-Import-Preview", max_length=64)
+        ] = None,
+    ):
+        session_for(request)
+        source = source.strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}", source):
+            raise HTTPException(
+                422, "Use a source name starting with a letter or digit"
+            )
+        if filename != Path(filename).name or any(ord(char) < 32 for char in filename):
+            raise HTTPException(422, "Use a filename without a directory")
+        buffer = bytearray()
+        async for chunk in request.stream():
+            if len(buffer) + len(chunk) > MAX_BYTES:
+                raise HTTPException(413, "Use a file no larger than 1 MiB")
+            buffer.extend(chunk)
+        run = session_for(request)
+        owner = owner_key(request.cookies["floorcast"])
+        db = storage().db
+        try:
+            result = preview(
+                db,
+                owner,
+                run.revision,
+                run.scenario.building.floor_numbers,
+                source,
+                filename,
+                timezone,
+                bytes(buffer),
+            )
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        if confirmation is None:
+            result["rows"] = result["rows"][:20]
+            result["error_count"] = len(result["errors"])
+            result["errors"] = result["errors"][:20]
+            return result
+        if confirmation != result["token"]:
+            raise HTTPException(409, "The file or dataset changed. Run preview again.")
+        if result["errors"]:
+            raise HTTPException(422, "Correct invalid rows before importing")
+        return commit(
+            db, owner, run.revision, source, filename, timezone, result, timestamp()
+        )

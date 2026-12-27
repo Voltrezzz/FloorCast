@@ -78,6 +78,7 @@ class Request:
     destination: int
     count: int
     time_ms: int
+    source: Literal["manual", "synthetic"] = "manual"
 
 
 @dataclass(frozen=True)
@@ -104,3 +105,5 @@ class Event:
     ride_ms: int | None = None
     origin: int | None = None
     count: int = 0
+    destination: int | None = None
+    source: Literal["manual", "synthetic"] = "manual"
