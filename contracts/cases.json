@@ -1,0 +1,18 @@
+{
+  "base": {
+    "version": 1, "kind": "hall_call", "run_id": "run-1", "building_id": "residential",
+    "seq": 0, "time_ms": 0, "request_id": "r1", "origin": -1, "direction": "up"
+  },
+  "cases": [
+    {"name": "basement at start", "patch": {}, "valid": true},
+    {"name": "down call", "patch": {"origin": 4, "direction": "down", "time_ms": 5100}, "valid": true},
+    {"name": "private destination", "patch": {"destination": 7}, "valid": false},
+    {"name": "private count", "patch": {"count": 2}, "valid": false},
+    {"name": "future arrivals", "patch": {"future": []}, "valid": false},
+    {"name": "clock underflow", "patch": {"time_ms": -1}, "valid": false},
+    {"name": "fractional floor", "patch": {"origin": 1.5}, "valid": false},
+    {"name": "unsafe sequence", "patch": {"seq": 9007199254740992}, "valid": false},
+    {"name": "invalid direction", "patch": {"direction": "idle"}, "valid": false},
+    {"name": "unknown version", "patch": {"version": 2}, "valid": false}
+  ]
+}
