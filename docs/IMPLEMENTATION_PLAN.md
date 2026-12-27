@@ -1,6 +1,6 @@
 # Implementation and review gates
 
-The supplied product brief is preserved in FEATURES.md (Parts II–XV) and ROADMAP.md (XVII). Part XVI informs ARCHITECTURE.md. Part XIX informs CLOUD.md. No earlier approved repository plan was present. Specific choices in DECISIONS.md are proposed for review.
+The supplied product brief is preserved in FEATURES.md (Parts II–XV) and ROADMAP.md (XVII). Part XVI informs ARCHITECTURE.md. Part XIX informs CLOUD.md. No earlier approved repository plan was present. The owner approved the Phase 0 decisions and fixture before Phase 1.
 
 The smallest useful simulator is a headless, replayable residential trip with a conventional dispatcher. The first visual demonstration adds a browser observing that same run. Each row depends on the preceding verified boundary. Require reproducible setup, relevant automated tests, reviewed limitations and a committed handover at each gate.
 

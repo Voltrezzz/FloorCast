@@ -5,8 +5,14 @@
 - Python 3.12 and Node 24 were available in Cloud. Use pinned uv with uv.lock and npm ci with package-lock.json. Keep caches in ignored .tools because the home cache was read-only. Container tags track compatible patches. Repeatability covers locked packages, not a byte-identical OS.
 - Use draft-07 JSON Schema with Python jsonschema and TypeScript Ajv for the first observable event. Two validators share examples to detect cross-language drift. The extra test dependency buys early feedback on the API boundary.
 
-## Phase 0 — proposed for owner review
+## Phase 0 — approved foundation
 
 - Use a single SimPy writer and a separate visible stream. Explicit ordering and replay simplify debugging. Throughput per run is limited by that writer. Parallelize independent experiments first.
 - Use integer virtual milliseconds, a closed conventional hall-call projection and FCFS first. Validate ordering and floor constraints in the domain layer. The initial uniform travel fixture is a testing assumption.
 - Keep versions and event prefixes for recovery. Start with deterministic replay, adding checkpoint acceleration after equivalence tests. PostgreSQL is required before durable hosted use. Authentication provider, realistic calibration, fault evacuation rules, optimization weights and service sizing remain open.
+
+## Phase 1 — headless implementation
+
+- SimPy orders timeouts. A stable stage sort handles ties. A marker at the requested horizon lets the clock drain same-time work including service callbacks. SimPy's numeric run limit would exclude events exactly at that instant.
+- Capacity one permits a non-preemptive FCFS queue. Private IDs can contain hints, so the engine assigns opaque call IDs in observed order. A separate lookup joins an assignment to the rider. This prevents both private labels and advance bookings from affecting priority.
+- Reset starts an empty fixture. Replaying the same manual inputs makes execution reproducible without storing a duplicate command log. Timed faults, multi-car eligibility and durable replay belong to later gates.

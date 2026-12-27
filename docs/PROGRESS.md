@@ -1,6 +1,31 @@
+# Phase 1 — core elevator simulator
+
+**Status** Complete through the authorized headless boundary. Branch feat/phase-1-simulator, implementation d8d44a2, [draft PR #2](https://github.com/Voltrezzz/FloorCast/pull/2) against approved Phase 0. The handover commit follows the implementation.
+
+**Implemented** SimPy 4.1.2, inclusive integer clock, manual residential trips, explicit motion and door transitions, capacity guards, immutable events, separate hall-call projection and FCFS. See floorcast/clock.py, domain.py, simulation.py, tests/test_simulation.py and DECISIONS.md. The check script now formats-checks Python source as well as tests.
+
+**Validation** The first test failed on the missing simulator before implementation. After refreshing uv.lock, bash scripts/setup.sh passed. Ruff flagged import order, corrected before validation. bash scripts/check.sh passed Ruff lint and formatting, TypeScript checking, 32 pytest (21 new) and 11 Vitest cases with zero failures or skips. [GitHub Actions](https://github.com/Voltrezzz/FloorCast/actions/runs/52135987181) passed on d8d44a2. The README example produced 15 events, wait 1 s, ride 7 s and closed idle at 10 s. Seed 71 reproduced 100 completed trips across batch and incremental stepping. These checks measure correctness only.
+
+**Scope** Three floors, one capacity-one car, synthetic travel and door timing, in-memory IDs and events. No mid-trip faults, persistence or UI. Next after approval use Sol High for Phase 2 with one primary agent. Consider independent review only for unresolved synchronization issues.
+
+## Learning checkpoint
+
+Follow the timeout marker in clock.py through the arrival and service callbacks in simulation.py, then compare test_ten_second_trip with test_full_car_defers_and_ties_follow_insertion_order.
+
+1. Why does a numeric SimPy run limit miss final closure at exactly 10 seconds?
+2. What information could an externally chosen request ID leak?
+3. How do immutable car snapshots preserve historical occupancy?
+4. Why does changing playback speed leave simulated wait unchanged?
+
+Exercise — calculate pickup and exit times for a rider going from 2 to 1 with the car starting at 0. Write a test for those times and empty travel.
+
+Trade-off — non-preemptive FCFS makes fairness by arrival easy to verify but can add empty trips and extra door cycles. Compare it with future strategies under identical arrivals.
+
+---
+
 # Phase 0 — architecture and cloud setup
 
-**Status** Deliverables complete, owner review pending. Initial main at d086548 contained a README only. Phase 1 has not started.
+**Status** Approved by owner. Initial main at d086548 contained a README only.
 
 **Implemented** The private GitHub branch docs/phase-0-cloud contains setup and tests (6317dc9), architecture and roadmap (8f1a9e3) and this handover. [Draft PR #1](https://github.com/Voltrezzz/FloorCast/pull/1) tracks the current head. Use git log -1 for the exact checkpoint.
 
