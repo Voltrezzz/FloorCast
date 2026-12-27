@@ -1,3 +1,30 @@
+# Phase 2 — procedural 3D visualization
+
+**Status** Complete through the Phase 2 gate. The owner authorized the phase from 1445cb4. Implementation d97edc0 on feat/phase-2-visualization is in [draft PR #3](https://github.com/Voltrezzz/FloorCast/pull/3), based on feat/phase-1-simulator. The checkpoint commit follows the implementation. See HANDOVER.md.
+
+**Implemented** FastAPI ticker, session-specific REST controls, filtered snapshots and WebSocket recovery. React and Vite provide a responsive three-panel dashboard, manual trip requests, virtual time controls, wait statistics, floor counts and event log. The procedural Three.js model provides a moving cabin, selectable floors, horizontal labels, auto orbit, manual pan, zoom, reset, front and isometric views. A reduced-motion setting disables orbit and extrapolation. A 2D elevation runs without WebGL.
+
+**Validation** Ran bash scripts/setup.sh and bash scripts/check.sh. Ruff checks and formatting, TypeScript checking, 35 Python tests, 13 Vitest tests, Vite build and three Playwright scenarios passed. No skipped or failing tests. [GitHub Actions on d97edc0](https://github.com/Voltrezzz/FloorCast/actions/runs/52138285235) passed. Verified the occupied cabin at five simulated seconds in Chromium at 1380×850 and 390×844. Corrected phone overflow, switching back to 3D after WebGL cleanup and inaccessible floor selectors. Tested loss of the socket and recovery during playback.
+
+**Limits** Sessions reside in a single process. Browser tabs share the session cookie. This is a development viewer for the three-floor fixture. Vite reports a large dynamically loaded model chunk (about 245 KB compressed). WebGL, mobile layout and fallback were tested in Chromium. Real mobile hardware, Codespaces creation and other browsers remain unverified. Further dashboard features depend on later phases for real inputs, including prediction, maintenance, datasets, energy calibration and experiments.
+
+**Next** After approval, use Sol Medium for Phase 3 building configuration and independent passenger generation. One primary agent is sufficient.
+
+## Learning checkpoint
+
+Trace the five-second cabin position through floorcast/viewer.py, floorcast/api.py, web/session.ts and web/Model.tsx. See tests/test_viewer.py and e2e/viewer.spec.ts for recovery behavior.
+
+1. How does the simulator keep moving while the tab is inactive?
+2. Why do the snapshot cursor and event sequence have separate meanings?
+3. How do the departure and landing times determine position during a downward trip?
+4. How does the controller avoid learning a rider's destination from the dashboard?
+
+Exercise — add a test in tests/position.test.ts for the cabin one quarter of the way from L2 to L0. Predict its position before running Vitest.
+
+Trade-off — bounded snapshots repeat data over the network but let the browser recover from a gap in one update. Try measuring the payload before considering a more complex incremental protocol.
+
+---
+
 # Phase 1 — core elevator simulator
 
 **Status** Complete through the authorized headless boundary. Branch feat/phase-1-simulator, implementation d8d44a2, [draft PR #2](https://github.com/Voltrezzz/FloorCast/pull/2) against approved Phase 0. The handover commit follows the implementation.
