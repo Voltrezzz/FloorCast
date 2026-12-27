@@ -102,3 +102,60 @@ def test_simultaneous_requests_and_ordered_public_log():
             b["seq"] == a["seq"] + 1 and b["time_ms"] >= a["time_ms"]
             for a, b in itertools.pairwise(log)
         )
+
+
+def test_configuration_revision_automatic_window_and_hybrid_replay():
+    now = [0]
+    with TestClient(create_app(lambda: now[0])) as client:
+        view = client.get("/api/view").json()
+        scenario = view["scenario"]
+        scenario["building"]["floors"].insert(
+            0, {"number": -1, "purpose": "Parking", "occupants": 10}
+        )
+        scenario["building"]["capacity"] = 3
+        scenario["demand"].update(mode="automatic", minutes=1, trips_per_person_hour=0)
+
+        def configure(revision):
+            return client.put(
+                "/api/config", json={"revision": revision, "scenario": scenario}
+            )
+
+        def control(action, **kwargs):
+            return client.post("/api/control", json={"action": action, **kwargs})
+
+        configured = configure(1).json()
+        assert configured["revision"] == 2
+        assert configured["floors"][0]["purpose"] == "Parking"
+        assert configured["waiting"] == 0 and configured["can_play"]
+        assert configure(1).status_code == 409
+        assert control("request", origin=-1, destination=2).status_code == 422
+        control("speed", speed=360)
+        control("play")
+        now[0] += 200
+        completed = client.get("/api/view").json()
+        assert completed["time_ms"] == 60_000 and not completed["can_play"]
+
+        scenario["demand"].update(
+            mode="hybrid", trips_per_person_hour=2, minutes=2, max_party=3
+        )
+        hybrid = configure(2).json()
+        assert hybrid["revision"] == 3 and hybrid["events"] == []
+        scenario["building"]["capacity"] = 1
+        assert configure(3).status_code == 422
+        assert client.get("/api/view").json() == hybrid
+
+        def run():
+            added = control("request", origin=-1, destination=2, count=3).json()
+            assert added["waiting"] == 3 and added["events"][0]["floor"] == -1
+            control("speed", speed=360)
+            control("play")
+            now[0] += 10_000
+            result = client.get("/api/view").json()
+            assert result["served"] > 3 and not result["can_play"]
+            assert result["waiting"] == 0
+            result.pop("cursor")
+            return result
+
+        first = run()
+        assert control("reset").json()["revision"] == 3
+        assert run() == first

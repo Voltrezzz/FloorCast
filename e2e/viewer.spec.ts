@@ -106,3 +106,43 @@ test("a dropped socket recovers the same running session", async ({ page }) => {
   await expect(page.getByText("Passenger boarded")).toBeAttached();
   await expect(page.locator(".clock time")).not.toHaveText("00:00:00");
 });
+
+test("edit a basement and serve a group in a configured run", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Building and demand" }).click();
+  const editor = page.getByRole("dialog");
+  await editor.getByLabel("Name", { exact: true }).fill("Courtyard residences");
+  await editor.getByRole("button", { name: "Add basement" }).click();
+  await editor.getByLabel("Cabin capacity").fill("3");
+  await editor.getByLabel("Mode").selectOption("hybrid");
+  await editor.getByLabel("Trips per person · hour").fill("0");
+  await editor.getByLabel("Demand window (min)").fill("1");
+  await editor.getByRole("button", { name: "Apply and start new run" }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByText("Courtyard residences")).toBeVisible();
+  await expect(page.locator(".annotation")).toHaveCount(5);
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  await page.getByRole("button", { name: "Add request", exact: true }).click();
+  const request = page.getByRole("dialog");
+  await request.getByLabel("From", { exact: true }).selectOption("-1");
+  await request.getByLabel("To", { exact: true }).selectOption("2");
+  await request.getByLabel("Passengers").fill("3");
+  await request.getByRole("button", { name: "Add request" }).click();
+  await page.getByLabel("Simulation speed").selectOption("360");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByText("Complete")).toBeVisible();
+  await expect(page.getByText("3 passengers exited")).toBeAttached();
+  await expect(page.locator(".clock time").first()).toHaveText("00:01:00");
+
+  await page.getByRole("button", { name: "Building and demand" }).click();
+  const exported = page.waitForEvent("download");
+  await editor.getByRole("button", { name: "Export JSON" }).click();
+  const filename = await (await exported).path();
+  expect(filename).toBeTruthy();
+  await editor.getByLabel("Import JSON and restart").setInputFiles(filename!);
+  await expect(editor).toHaveCount(0);
+  await expect(page.locator(".clock time").first()).toHaveText("00:00:00");
+  await expect(page.getByText("Courtyard residences")).toBeVisible();
+});

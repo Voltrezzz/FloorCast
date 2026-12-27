@@ -22,3 +22,9 @@ After restart acquire exclusive run ownership, validate versions and replay comm
 See floorcast/viewer.py and web/session.ts. The cursor orders snapshots across reset within a session. Log seq numbers restart with the simulation. Each log entry includes kind, elapsed milliseconds, sequence, floor and current travel target. Private request labels and pending future demand stay server-side. A hall call exposes pickup only. A motion interval includes start_ms and end_ms and exists only during movement. Floor numbers and available capacity come from the residential fixture.
 
 Waiting counts accepted arrivals that have yet to board. Served counts exits. Floor totals count boardings and exits at that landing. Wait statistics include only boarding events and return null for an empty sample. P95 uses nearest rank. Empty travel counts floor intervals on completed empty movements. These are run metrics, independent of the most recent 32 log entries.
+
+## Scenario JSON v1
+
+The exported file contains schema_version, building and demand. The building holds metadata, ordered floors with stable numbers, purposes and initial occupants, floor height in centimeters, car capacity and travel and door timing in milliseconds. Demand holds the mode, seed, local ISO minute, window in minutes, intensity in trips per person per hour and maximum party size.
+
+The session revision orders configuration edits. The snapshot cursor orders playback updates. Neither is embedded in an exported scenario. PUT /api/config expects the current revision alongside the scenario and responds with the new paused run. Automatic and hybrid configuration caps synthetic requests at 1,000. The initial occupancy configuration is a prior. Waiting, boarded and exited are observed simulation counts.

@@ -1,3 +1,26 @@
+# Phase 3 — building configuration and passenger generation
+
+**Status** Phase 3 implemented directly on main per owner instruction. Main was fast-forwarded to the green Phase 2 checkpoint 3b83ac8. The Phase 3 commit includes the handover. Find it with `git log -1 --format=%H -- docs/HANDOVER.md`.
+
+**Implemented** An editor for versioned scenario JSON, upper floors and basements, editable purposes and occupancy, floor height, car capacity and door timings. Scenario changes replace the run. The editor and both renderers share the Python configuration. Seeded automatic and hybrid demand uses hourly weekday and weekend profiles. Manual trips accept parties bounded by capacity. See floorcast/config.py, floorcast/demand.py, floorcast/viewer.py and web/ScenarioEditor.tsx.
+
+**Validation** bash scripts/check.sh passed 46 Python tests, 13 Vitest tests, 4 Playwright scenarios, Ruff, TypeScript and the production build. See tests/test_building.py for the original trace and a basement group trip, tests/test_demand.py for replay across different service orders and the conserved synthetic population, tests/test_viewer.py for API revision and mode behavior, and e2e/viewer.spec.ts for the editor, live trip and configuration transfer.
+
+**Limits** One cabin and 2–20 contiguous floors. Configuration JSON provides an explicit portable copy. Browser sessions and revisions are temporary. The 1,000-request per-run limit bounds the development server. Hourly multipliers and destination weights are synthetic priors. Later phases handle persistent revisions and datasets, multiple cars and calibrated building profiles.
+
+**Next** After approval, use Sol Medium for Phase 4 dataset infrastructure. One primary agent is sufficient initially.
+
+## Learning checkpoint
+
+1. Why should arrival draws be independent of elevator queue length?
+2. How does the editor revision prevent overwriting a configuration from another tab?
+3. How is a group request counted in mean waiting time?
+4. Why does a demand window end independently of the last passenger's trip?
+
+Exercise — export a weekday 08:00 hybrid scenario, import a copy with a Saturday start and compare the deterministic arrival counts with the same seed. Explain the trade-off between easy replay and modelling a service-dependent population.
+
+---
+
 # Phase 2 — procedural 3D visualization
 
 **Status** Complete through the Phase 2 gate. The owner authorized the phase from 1445cb4. Implementation d97edc0 on feat/phase-2-visualization is in [draft PR #3](https://github.com/Voltrezzz/FloorCast/pull/3), based on feat/phase-1-simulator. The checkpoint commit follows the implementation. See HANDOVER.md.

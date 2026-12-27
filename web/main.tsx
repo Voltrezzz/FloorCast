@@ -6,6 +6,7 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
+  Building2,
   ChevronDown,
   Clock3,
   DoorOpen,
@@ -29,6 +30,7 @@ import "@fontsource/ibm-plex-mono/500.css";
 import "./style.css";
 
 import Blueprint from "./Blueprint";
+import { ScenarioEditor } from "./ScenarioEditor";
 const clock = (ms: number) =>
   [
     Math.floor(ms / 3600000),
@@ -39,6 +41,13 @@ const clock = (ms: number) =>
     .join(":");
 const seconds = (ms: number | null) =>
   ms === null ? "—" : (ms / 1000).toFixed(1) + " s";
+
+function calendarTime(start: string, elapsed: number) {
+  return new Date(Date.parse(start + ":00Z") + elapsed)
+    .toISOString()
+    .slice(0, 16)
+    .replace("T", " ");
+}
 
 function Metric({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -121,12 +130,16 @@ function describe(event: Entry) {
     assigned: "E1 assigned",
     opening: "Doors opening",
     open: "Doors open",
-    boarded: "Passenger boarded",
+    boarded:
+      event.count > 1
+        ? event.count + " passengers boarded"
+        : "Passenger boarded",
     closing: "Doors closing",
     closed: "Doors closed",
     departed: "Departed for L" + event.target,
     landed: "Arrived at " + level,
-    exited: "Passenger exited",
+    exited:
+      event.count > 1 ? event.count + " passengers exited" : "Passenger exited",
     idle: "E1 idle at " + level,
   };
   return messages[event.kind];
@@ -166,12 +179,14 @@ function EventLog({ events }: { events: Entry[] }) {
   );
 }
 
-function Dialog({
+export function Dialog({
   title,
+  wide,
   close,
   children,
 }: {
   title: string;
+  wide?: boolean;
   close: () => void;
   children: ReactNode;
 }) {
@@ -180,7 +195,12 @@ function Dialog({
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close} aria-label={title}>
+    <dialog
+      className={wide ? "scenario-dialog" : undefined}
+      ref={ref}
+      onCancel={close}
+      aria-label={title}
+    >
       <div className="dialog-heading">
         <h2>{title}</h2>
         <button aria-label="Close" onClick={close}>
@@ -193,11 +213,15 @@ function Dialog({
 }
 
 function App() {
-  const { view, connected, send, error, disabled } = useSession();
+  const { view, connected, send, configure, clearError, error, disabled } =
+    useSession();
   const [selected, setSelected] = useState<number | "car" | null>(null);
-  const [dialog, setDialog] = useState<"request" | "settings" | null>(null);
+  const [dialog, setDialog] = useState<
+    "request" | "settings" | "scenario" | null
+  >(null);
   const [origin, setOrigin] = useState(0);
   const [destination, setDestination] = useState(2);
+  const [count, setCount] = useState(1);
   const [reduced, setReduced] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -210,8 +234,13 @@ function App() {
     );
   const select = (level: typeof selected) =>
     setSelected(level === selected ? null : level);
-  const complete = view.car.state === "idle" && !view.waiting;
-  const close = () => setDialog(null);
+  const complete = !view.can_play;
+  const mode = view.scenario.demand.mode;
+  const openDialog = (kind: typeof dialog) => {
+    clearError();
+    setDialog(kind);
+  };
+  const close = () => openDialog(null);
   function floorSelect(
     label: string,
     value: number,
@@ -243,7 +272,9 @@ function App() {
           <i />
         </div>
         <h1>FloorCast</h1>
-        <span className="workspace">Simulation</span>
+        <span className="workspace">
+          {mode[0].toUpperCase() + mode.slice(1)} simulation
+        </span>
         <span
           role="status"
           className={connected ? "connection online" : "connection"}
@@ -251,9 +282,16 @@ function App() {
           {connected ? "Connected" : "Reconnecting"}
         </span>
         <button
+          aria-label="Building and demand"
+          title="Building and demand"
+          onClick={() => openDialog("scenario")}
+        >
+          <Building2 />
+        </button>
+        <button
           aria-label="View settings"
           title="View settings"
-          onClick={() => setDialog("settings")}
+          onClick={() => openDialog("settings")}
         >
           <Settings2 />
         </button>
@@ -292,7 +330,8 @@ function App() {
                 </button>
                 {selected === f.number && (
                   <p className="detail">
-                    E1 · {f.boarded} boarded · {f.exited} exited
+                    E1 · {f.boarded} boarded · {f.exited} exited · {f.occupants}{" "}
+                    estimated occupants
                   </p>
                 )}
               </div>
@@ -342,6 +381,11 @@ function App() {
         <div className="clock">
           <Clock3 />
           <time>{clock(view.time_ms)}</time>
+          {mode !== "manual" && (
+            <time className="calendar">
+              {calendarTime(view.scenario.demand.starts_at, view.time_ms)}
+            </time>
+          )}
           <span className={view.running ? "running" : ""}>
             {view.running ? "Running" : complete ? "Complete" : "Paused"}
           </span>
@@ -352,13 +396,27 @@ function App() {
         </div>
         <button
           className="primary"
-          disabled={disabled}
+          disabled={disabled || mode === "automatic"}
+          title={
+            mode === "automatic"
+              ? "Switch to hybrid or manual to add requests"
+              : undefined
+          }
           onClick={() => {
             const level =
-              typeof selected === "number" ? selected : view.car.floor;
+              typeof selected === "number" &&
+              view.floors.some((floor) => floor.number === selected)
+                ? selected
+                : view.car.floor;
             setOrigin(level);
-            setDestination(level === 0 ? view.floors.at(-1)!.number : 0);
-            setDialog("request");
+            setDestination(
+              level === 0
+                ? view.floors.toReversed().find((floor) => floor.number !== 0)!
+                    .number
+                : 0,
+            );
+            setCount(1);
+            openDialog("request");
           }}
         >
           <Plus />
@@ -375,12 +433,25 @@ function App() {
           <form
             onSubmit={async (event) => {
               event.preventDefault();
-              if (await send({ action: "request", origin, destination }))
+              if (await send({ action: "request", origin, destination, count }))
                 close();
             }}
           >
             {floorSelect("From", origin, setOrigin)}
             {floorSelect("To", destination, setDestination)}
+            {view.capacity > 1 && (
+              <label>
+                Passengers
+                <input
+                  type="number"
+                  min="1"
+                  max={view.capacity}
+                  required
+                  value={count}
+                  onChange={(event) => setCount(event.target.valueAsNumber)}
+                />
+              </label>
+            )}
             {origin === destination && (
               <p role="alert">Choose two different floors.</p>
             )}
@@ -392,6 +463,21 @@ function App() {
               Add request
             </button>
           </form>
+        </Dialog>
+      )}
+      {dialog === "scenario" && (
+        <Dialog title="Building and demand" wide close={close}>
+          <ScenarioEditor
+            view={view}
+            error={error}
+            disabled={disabled}
+            apply={async (revision, scenario) => {
+              if (await configure(revision, scenario)) {
+                setSelected(null);
+                close();
+              }
+            }}
+          />
         </Dialog>
       )}
       {dialog === "settings" && (

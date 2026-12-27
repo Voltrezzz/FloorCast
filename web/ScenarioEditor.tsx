@@ -1,0 +1,343 @@
+import { useState } from "react";
+import type { FloorConfig, Scenario, View } from "./session";
+
+const purposes = [
+  "Lobby",
+  "Residential",
+  "Parking",
+  "Reception",
+  "Workspace",
+  "Retail",
+  "Custom",
+];
+
+function Numeric({
+  label,
+  value,
+  change,
+  min,
+  max,
+  step = 1,
+}: {
+  label: string;
+  value: number;
+  change: (value: number) => void;
+  min: number;
+  max: number;
+  step?: number;
+}) {
+  return (
+    <label>
+      {label}
+      <input
+        type="number"
+        required
+        min={min}
+        max={max}
+        step={step}
+        value={Number.isNaN(value) ? "" : value}
+        onChange={(event) => change(event.target.valueAsNumber)}
+      />
+    </label>
+  );
+}
+
+export function ScenarioEditor({
+  view,
+  disabled,
+  error,
+  apply,
+}: {
+  view: View;
+  disabled: boolean;
+  error: string;
+  apply: (revision: number, scenario: unknown) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(view.scenario);
+  const [revision] = useState(view.revision);
+  const [fileError, setFileError] = useState("");
+  const { building, demand } = draft;
+  function updateBuilding(changes: Partial<Scenario["building"]>) {
+    setDraft((current) => ({
+      ...current,
+      building: { ...current.building, ...changes },
+    }));
+  }
+  function updateDemand(changes: Partial<Scenario["demand"]>) {
+    setDraft((current) => ({
+      ...current,
+      demand: { ...current.demand, ...changes },
+    }));
+  }
+  function editFloor(number: number, changes: Partial<FloorConfig>) {
+    updateBuilding({
+      floors: building.floors.map((floor) =>
+        floor.number === number ? { ...floor, ...changes } : floor,
+      ),
+    });
+  }
+  const lowest = building.floors[0].number;
+  const highest = building.floors.at(-1)!.number;
+  return (
+    <form
+      className="scenario-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setFileError("");
+        void apply(revision, draft);
+      }}
+    >
+      <div className="editor-row">
+        <button
+          type="button"
+          onClick={() => {
+            const url = URL.createObjectURL(
+              new Blob([JSON.stringify(draft, null, 2)], {
+                type: "application/json",
+              }),
+            );
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "floorcast-scenario.json";
+            link.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+        >
+          Export JSON
+        </button>
+        <label className="import">
+          Import JSON and restart
+          <input
+            aria-label="Import JSON and restart"
+            type="file"
+            accept=".json,application/json"
+            disabled={disabled}
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              setFileError("");
+              try {
+                if (file.size > 32_768)
+                  throw new Error(
+                    "Configuration files must be 32 KB or smaller.",
+                  );
+                await apply(revision, JSON.parse(await file.text()));
+              } catch (error) {
+                setFileError(
+                  error instanceof Error
+                    ? error.message
+                    : "Could not read configuration.",
+                );
+              }
+            }}
+          />
+        </label>
+        <span>Revision {revision}</span>
+      </div>
+      <fieldset>
+        <legend>Building</legend>
+        <label>
+          Name
+          <input
+            required
+            maxLength={48}
+            value={building.name}
+            onChange={(event) => updateBuilding({ name: event.target.value })}
+          />
+        </label>
+        <div className="editor-grid">
+          <Numeric
+            label="Floor height (cm)"
+            min={300}
+            max={600}
+            value={building.floor_height_cm}
+            change={(floor_height_cm) => updateBuilding({ floor_height_cm })}
+          />
+          <Numeric
+            label="Cabin capacity"
+            min={1}
+            max={24}
+            value={building.capacity}
+            change={(capacity) => updateBuilding({ capacity })}
+          />
+          <Numeric
+            label="Travel per floor (ms)"
+            min={500}
+            max={15000}
+            value={building.floor_ms}
+            change={(floor_ms) => updateBuilding({ floor_ms })}
+          />
+          {(
+            [
+              ["open_ms", "Door open (ms)"],
+              ["dwell_ms", "Door dwell (ms)"],
+              ["close_ms", "Door close (ms)"],
+            ] as const
+          ).map(([key, label]) => (
+            <Numeric
+              key={key}
+              label={label}
+              min={200}
+              max={10000}
+              value={building[key]}
+              change={(value) => updateBuilding({ [key]: value })}
+            />
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Floors</legend>
+        <div className="editor-row">
+          <button
+            type="button"
+            disabled={building.floors.length >= 20 || lowest <= -5}
+            onClick={() =>
+              updateBuilding({
+                floors: [
+                  { number: lowest - 1, purpose: "Parking", occupants: 0 },
+                  ...building.floors,
+                ],
+              })
+            }
+          >
+            Add basement
+          </button>
+          <button
+            type="button"
+            disabled={building.floors.length >= 20 || highest >= 24}
+            onClick={() =>
+              updateBuilding({
+                floors: [
+                  ...building.floors,
+                  {
+                    number: highest + 1,
+                    purpose: "Residential",
+                    occupants: 24,
+                  },
+                ],
+              })
+            }
+          >
+            Add upper floor
+          </button>
+        </div>
+        <datalist id="floor-purposes">
+          {purposes.map((purpose) => (
+            <option key={purpose} value={purpose} />
+          ))}
+        </datalist>
+        {building.floors.toReversed().map((floor) => (
+          <div key={floor.number} className="floor-editor">
+            <strong>L{floor.number}</strong>
+            <label>
+              Purpose
+              <input
+                aria-label={"L" + floor.number + " purpose"}
+                required
+                list="floor-purposes"
+                maxLength={48}
+                value={floor.purpose}
+                onChange={(event) =>
+                  editFloor(floor.number, { purpose: event.target.value })
+                }
+              />
+            </label>
+            <Numeric
+              label="Estimated occupants"
+              min={0}
+              max={500}
+              value={floor.occupants}
+              change={(occupants) => editFloor(floor.number, { occupants })}
+            />
+            {(floor.number === lowest || floor.number === highest) &&
+              floor.number !== 0 &&
+              building.floors.length > 2 && (
+                <button
+                  type="button"
+                  aria-label={"Remove L" + floor.number}
+                  onClick={() =>
+                    updateBuilding({
+                      floors: building.floors.filter(
+                        (item) => item.number !== floor.number,
+                      ),
+                    })
+                  }
+                >
+                  Remove
+                </button>
+              )}
+          </div>
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>Demand</legend>
+        <label>
+          Mode
+          <select
+            value={demand.mode}
+            onChange={(event) =>
+              updateDemand({
+                mode: event.target.value as Scenario["demand"]["mode"],
+              })
+            }
+          >
+            <option value="manual">Manual</option>
+            <option value="automatic">Automatic</option>
+            <option value="hybrid">Hybrid</option>
+          </select>
+        </label>
+        {demand.mode !== "manual" && (
+          <div className="editor-grid">
+            <label>
+              Start (building time)
+              <input
+                required
+                type="datetime-local"
+                value={demand.starts_at}
+                onChange={(event) =>
+                  updateDemand({ starts_at: event.target.value })
+                }
+              />
+            </label>
+            <Numeric
+              label="Seed"
+              min={0}
+              max={4294967295}
+              value={demand.seed}
+              change={(seed) => updateDemand({ seed })}
+            />
+            <Numeric
+              label="Demand window (min)"
+              min={1}
+              max={1440}
+              value={demand.minutes}
+              change={(minutes) => updateDemand({ minutes })}
+            />
+            <Numeric
+              label="Trips per person · hour"
+              min={0}
+              max={2}
+              step={0.01}
+              value={demand.trips_per_person_hour}
+              change={(trips_per_person_hour) =>
+                updateDemand({ trips_per_person_hour })
+              }
+            />
+            <Numeric
+              label="Maximum party"
+              min={1}
+              max={Number.isFinite(building.capacity) ? building.capacity : 24}
+              value={demand.max_party}
+              change={(max_party) => updateDemand({ max_party })}
+            />
+          </div>
+        )}
+      </fieldset>
+      {(fileError || error) && <p role="alert">{fileError || error}</p>}
+      <button className="primary" disabled={disabled}>
+        Apply and start new run
+      </button>
+    </form>
+  );
+}

@@ -23,3 +23,10 @@
 - Send bounded full snapshots. The additional bandwidth buys simple recovery after lost updates, including mid-trip reconnects. The 32-entry log is a view, with history storage planned in Phase 4.
 - Use an orthographic, procedurally drawn React Three Fiber model. Batch structural outlines and load WebGL code only for the 3D view. A horizontal label overlay preserves readability. A separate 2D elevation covers missing WebGL and slower hardware.
 - Keep the approved L0–L2 trip as the initial paused run. L0 is labelled Lobby and L1–L2 Residential. Cabin positions use uniform floor travel time from the engine. Architectural dimensions, balconies and stairs are illustrative. Adaptive metrics and predictions depend on later phases.
+
+## Phase 3 — scenario configuration and demand
+
+- Use main as the primary workflow per the owner's instruction. Run checks before a normal push and verify the main workflow after it.
+- Keep an immutable scenario document at schema version 1. Applying a validated configuration starts a new run and increments the session revision. Require the editor's revision to prevent simultaneous edits from silently overwriting each other. Export before replacing a scenario if it needs to be kept. Durable revision history belongs to Phase 4.
+- Keep one car and non-preemptive FCFS for the current phase. Configure floor height and time per floor independently to allow synthetic timing experiments. A party occupies the car for one trip and boards together.
+- Generate a bounded list of seeded trip intentions before starting playback. Compute demand from elapsed virtual time and a local calendar supplied with the scenario. The synthetic population tracks intended relocations when a call is generated. Simulated arrivals remain independent of dispatch speed, queue length and browser rendering.

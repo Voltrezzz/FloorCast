@@ -1,15 +1,15 @@
 # Cloud operations
 
-GitHub private branches and PRs are the durable development record. From a phone use Codex Cloud to assign a documented task on the branch and review CI in GitHub. On a college or personal machine open the same branch in Codespaces. Sign out on shared devices. No home machine is needed. Rebuild dependencies with the README commands. The container requires Microsoft Container Registry and GHCR. Setup needs PyPI, files.pythonhosted.org and registry.npmjs.org.
+Commits and CI on the private GitHub main branch are the durable development record. From a phone use Codex Cloud to assign a documented task on main and review CI in GitHub. On a college or personal machine open main in Codespaces. Sign out on shared devices. No home machine is needed. Rebuild dependencies with the README commands. The container requires Microsoft Container Registry and GHCR. Setup needs PyPI, files.pythonhosted.org and registry.npmjs.org.
 
-For Codex Cloud select the private checkout and use the following setup from its root. On a base revision predating the scripts, switch to the phase branch first.
+For Codex Cloud select the private checkout and use the following setup from its root. Update the checkout to the latest main before starting a new task.
 
 ```sh
 bash scripts/setup.sh
 bash scripts/check.sh
 ```
 
-Use GitHub rulesets where available to require a PR and the verify check on main. Otherwise enforce the same rule during review. Keep Actions read-only and run tests without secrets. Use platform secret stores, ignore local .env files and rotate exposed values. Never put secrets in a client bundle, logs, checkpoints or PR.
+Run the check script before pushing to main and monitor the verify workflow after pushing. Use pull requests when the owner asks for one. Keep Actions read-only and run tests without secrets. Use platform secret stores, ignore local .env files and rotate exposed values. Never put secrets in a client bundle, logs, checkpoints or PR.
 
 ## Deployment targets for later gates
 

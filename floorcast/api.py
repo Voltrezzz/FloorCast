@@ -19,6 +19,7 @@ from fastapi import (
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
+from .config import Scenario
 from .viewer import Viewer
 
 
@@ -28,6 +29,13 @@ class Command(BaseModel):
     speed: int | None = None
     origin: int | None = None
     destination: int | None = None
+    count: int = 1
+
+
+class Configuration(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    revision: int
+    scenario: Scenario
 
 
 def monotonic_ms() -> int:
@@ -86,11 +94,30 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
         run.advance(now)
         return run.snapshot()
 
-    @app.post("/api/control")
-    async def control(request: Request, command: Command):
+    def session_for(request: Request) -> Viewer:
         run = sessions.get(request.cookies.get("floorcast"))
         if not run or not same_origin(request):
             raise HTTPException(403, "Invalid session or origin")
+        return run
+
+    @app.put("/api/config")
+    async def configure(request: Request, config: Configuration):
+        run = session_for(request)
+        if config.revision != run.revision:
+            raise HTTPException(
+                409, "Configuration changed in another tab. Reopen the editor."
+            )
+        now = clock()
+        try:
+            run.configure(now, config.scenario)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        run.last_seen = now
+        return run.snapshot()
+
+    @app.post("/api/control")
+    async def control(request: Request, command: Command):
+        run = session_for(request)
         now = clock()
         run.last_seen = now
         run.advance(now)
@@ -98,7 +125,7 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
             case "reset":
                 run.reset(now)
             case "play":
-                if not run.sim.pending:
+                if not run.can_play:
                     raise HTTPException(409, "Add a request or reset the run")
                 run.running = True
             case "pause":
@@ -111,7 +138,7 @@ def create_app(clock: Callable[[], int] = monotonic_ms) -> FastAPI:
                 if command.origin is None or command.destination is None:
                     raise HTTPException(422, "Choose both floors")
                 try:
-                    run.add(command.origin, command.destination)
+                    run.add(command.origin, command.destination, command.count)
                 except ValueError as error:
                     raise HTTPException(422, str(error)) from error
         run.cursor += 1

@@ -5,19 +5,8 @@ from collections import deque
 from collections.abc import Callable
 
 from .clock import Clock, Stage, milliseconds
-from .domain import (
-    CAPACITY,
-    CLOSE_MS,
-    DWELL_MS,
-    FLOOR_MS,
-    FLOORS,
-    OPEN_MS,
-    Car,
-    Event,
-    HallCall,
-    Request,
-    State,
-)
+from .config import Building
+from .domain import Car, Event, HallCall, Request, State
 
 
 class FCFS:
@@ -34,17 +23,25 @@ class FCFS:
 
 
 class Simulation:
-    def __init__(self, *, available: bool = True):
+    def __init__(
+        self,
+        *,
+        available: bool = True,
+        building: Building | None = None,
+        policy: Callable[[], FCFS] = FCFS,
+    ):
         if type(available) is not bool:
             raise ValueError("Availability must be boolean")
         self._available = available
+        self.building = Building() if building is None else building
+        self._policy_factory = policy
         self.reset()
 
     def reset(self) -> None:
         """Start a fresh run. Submit the same inputs again for replay."""
         self._clock = Clock()
         self._car = Car(available=self._available)
-        self._policy = FCFS()
+        self._policy = self._policy_factory()
         self._calls: list[HallCall] = []
         self._events: list[Event] = []
         self._next_seq = 0
@@ -94,7 +91,9 @@ class Simulation:
             return self.advance(until_ms)
         milliseconds(until_ms)
         events = []
-        while self.pending and self.now < until_ms:
+        while self.pending and (
+            self.now < until_ms or self._clock.next_deadline == self.now
+        ):
             events.extend(self.advance(min(until_ms, self._clock.next_deadline)))
         return tuple(events)
 
@@ -117,11 +116,14 @@ class Simulation:
         ):
             raise ValueError("Expected a unique request ID")
         if (
-            any(type(f) is not int or f not in FLOORS for f in (origin, destination))
+            any(
+                type(f) is not int or f not in self.building.floor_numbers
+                for f in (origin, destination)
+            )
             or origin == destination
         ):
-            raise ValueError("Expected distinct residential floors")
-        if type(count) is not int or not 1 <= count <= CAPACITY:
+            raise ValueError("Expected distinct building floors")
+        if type(count) is not int or not 1 <= count <= self.building.capacity:
             raise ValueError("Party must fit in the car")
         request = Request(request_id, origin, destination, count, at)
         self._ids.add(request_id)
@@ -145,6 +147,8 @@ class Simulation:
                 self._car,
                 wait_ms,
                 ride_ms,
+                request.origin if kind == "arrival" else None,
+                request.count if kind in {"arrival", "boarded", "exited"} else 0,
             )
         )
         self._next_seq += 1
@@ -190,9 +194,11 @@ class Simulation:
     def _serve(self, target: int) -> None:
         distance = abs(target - self._car.floor)
         if distance:
-            self._car = self._car.transition(State.MOVING, target)
+            self._car = self._car.transition(
+                State.MOVING, target, floors=self.building.floor_numbers
+            )
             self._emit("departed", self._trip)
-            self._after(distance * FLOOR_MS, self._land)
+            self._after(distance * self.building.floor_ms, self._land)
         else:
             self._open()
 
@@ -204,7 +210,7 @@ class Simulation:
     def _open(self) -> None:
         self._car = self._car.transition(State.OPENING)
         self._emit("opening", self._trip)
-        self._after(OPEN_MS, self._opened)
+        self._after(self.building.open_ms, self._opened)
 
     def _opened(self) -> None:
         self._car = self._car.transition(State.OPEN)
@@ -214,19 +220,19 @@ class Simulation:
     def _transfer(self) -> None:
         trip = self._trip
         if self._boarded_at is None:
-            self._car = self._car.transfer(trip.count)
+            self._car = self._car.transfer(trip.count, capacity=self.building.capacity)
             self._boarded_at = self.now
             self._emit("boarded", trip, wait_ms=self.now - trip.time_ms)
         else:
-            self._car = self._car.transfer(-trip.count)
+            self._car = self._car.transfer(-trip.count, capacity=self.building.capacity)
             self._emit("exited", trip, ride_ms=self.now - self._boarded_at)
             self._boarded_at = None
-        self._after(DWELL_MS, self._close)
+        self._after(self.building.dwell_ms, self._close)
 
     def _close(self) -> None:
         self._car = self._car.transition(State.CLOSING)
         self._emit("closing", self._trip)
-        self._after(CLOSE_MS, self._closed)
+        self._after(self.building.close_ms, self._closed)
 
     def _closed(self) -> None:
         self._car = self._car.transition(State.CLOSED)

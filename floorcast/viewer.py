@@ -5,7 +5,9 @@ from dataclasses import asdict
 from math import ceil
 from statistics import mean, median
 
-from .domain import CAPACITY, FLOOR_MS, FLOORS, Event
+from .config import Scenario
+from .demand import MAX_REQUESTS, generate
+from .domain import Event, Request
 from .simulation import Simulation
 
 
@@ -13,64 +15,99 @@ class Viewer:
     def __init__(self, now: int):
         self.cursor = 0
         self.last_seen = now
+        self.revision = 1
+        self.scenario = Scenario()
+        self._arrivals: tuple[Request, ...] = ()
+        self.reset(now)
+
+    def configure(self, now: int, scenario: Scenario) -> None:
+        arrivals = generate(scenario)
+        self.scenario = scenario
+        self._arrivals = arrivals
+        self.revision += 1
         self.reset(now)
 
     def reset(self, now: int) -> None:
-        self.sim = Simulation()
+        building = self.scenario.building
+        self.sim = Simulation(building=building)
         self.running = False
         self.speed = 1
         self.updated = now
         self.events: deque[dict] = deque(maxlen=32)
         self.motion: dict[str, int] | None = None
         self.floors = {
-            floor: {
-                "number": floor,
-                "purpose": "Lobby" if floor == 0 else "Residential",
+            floor.number: {
+                **floor.model_dump(),
                 "waiting": 0,
                 "boarded": 0,
                 "exited": 0,
             }
-            for floor in FLOORS
+            for floor in building.floors
         }
         self.waits: list[int] = []
         self.served = 0
         self.empty_floors = 0
-        self.add(FLOORS[0], FLOORS[-1])
-
-    def add(self, origin: int, destination: int) -> None:
-        if len(self.sim.calls) >= 1000:
-            raise ValueError("Reset this run before adding more than 1000 trips")
-        self.sim.request(str(len(self.sim.calls)), origin, destination)
-        self._collect(self.sim.advance(self.sim.now), origin)
+        self.manual_count = 0
+        for arrival in self._arrivals:
+            self.sim.request(
+                arrival.request_id,
+                arrival.origin,
+                arrival.destination,
+                count=arrival.count,
+                at_ms=arrival.time_ms,
+            )
+        if self.scenario.demand.mode == "manual":
+            levels = building.floor_numbers
+            self.add(0, levels[-1] or levels[0])
         self.cursor += 1
 
-    def _collect(self, events: tuple[Event, ...], origin: int | None = None) -> None:
+    @property
+    def horizon(self) -> int:
+        demand = self.scenario.demand
+        return 0 if demand.mode == "manual" else demand.horizon_ms
+
+    @property
+    def can_play(self) -> bool:
+        return bool(self.sim.pending or self.sim.now < self.horizon)
+
+    def add(self, origin: int, destination: int, count: int = 1) -> None:
+        if self.scenario.demand.mode == "automatic":
+            raise ValueError("Select manual or hybrid mode to add trips")
+        if self.manual_count + len(self._arrivals) >= MAX_REQUESTS:
+            raise ValueError("Reset this run before adding more than 1000 trips")
+        self.sim.request(
+            f"manual-{self.manual_count}", origin, destination, count=count
+        )
+        self.manual_count += 1
+        self._collect(self.sim.advance(self.sim.now))
+        self.cursor += 1
+
+    def _collect(self, events: tuple[Event, ...]) -> None:
         for event in events:
             car = event.car
             floor = car.floor
             if event.kind == "arrival":
-                if origin is None:
-                    raise RuntimeError("Manual arrival requires an origin")
-                floor = origin
-                self.floors[floor]["waiting"] += 1
+                floor = event.origin
+                self.floors[floor]["waiting"] += event.count
             elif event.kind == "boarded":
-                self.floors[floor]["waiting"] -= 1
-                self.floors[floor]["boarded"] += 1
-                self.waits.append(event.wait_ms)
+                self.floors[floor]["waiting"] -= event.count
+                self.floors[floor]["boarded"] += event.count
+                self.waits.extend([event.wait_ms] * event.count)
             elif event.kind == "exited":
-                self.floors[floor]["exited"] += 1
-                self.served += 1
+                self.floors[floor]["exited"] += event.count
+                self.served += event.count
             elif event.kind == "departed":
                 distance = abs(car.target - floor)
                 self.motion = {
                     "start_ms": event.time_ms,
-                    "end_ms": event.time_ms + distance * FLOOR_MS,
+                    "end_ms": event.time_ms
+                    + distance * self.scenario.building.floor_ms,
                 }
             elif event.kind == "landed":
                 if not car.occupancy:
                     self.empty_floors += (
                         self.motion["end_ms"] - self.motion["start_ms"]
-                    ) // FLOOR_MS
+                    ) // self.scenario.building.floor_ms
                 self.motion = None
             self.events.append(
                 {
@@ -79,6 +116,7 @@ class Viewer:
                     "kind": event.kind,
                     "floor": floor,
                     "target": car.target,
+                    "count": event.count if event.kind != "arrival" else 0,
                 }
             )
 
@@ -87,8 +125,12 @@ class Viewer:
         self.updated = now
         if not self.running or elapsed <= 0:
             return
-        self._collect(self.sim.advance_until_idle(self.sim.now + elapsed * self.speed))
-        if not self.sim.pending:
+        target = self.sim.now + elapsed * self.speed
+        if self.sim.now < self.horizon:
+            self._collect(self.sim.advance(min(target, self.horizon)))
+        if self.sim.now < target:
+            self._collect(self.sim.advance_until_idle(target))
+        if not self.can_play:
             self.running = False
         self.cursor += 1
 
@@ -100,7 +142,10 @@ class Viewer:
             "speed": self.speed,
             "time_ms": self.sim.now,
             "car": asdict(self.sim.car),
-            "capacity": CAPACITY,
+            "capacity": self.scenario.building.capacity,
+            "can_play": self.can_play,
+            "revision": self.revision,
+            "scenario": self.scenario.model_dump(mode="json"),
             "motion": self.motion,
             "floors": list(self.floors.values()),
             "events": list(self.events),

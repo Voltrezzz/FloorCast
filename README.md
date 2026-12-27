@@ -1,10 +1,10 @@
 # FloorCast
 
-A research project for simulating elevator traffic and evaluating building-specific dispatch policies. Phase 2 visualizes a deterministic residential elevator with manual demand and first-come, first-served dispatch.
+A research project for simulating elevator traffic and evaluating building-specific dispatch policies. FloorCast simulates one configurable elevator with manual, seeded automatic or hybrid demand and first-come, first-served dispatch.
 
 ## Resume on any device
 
-Open the private Voltrezzz/FloorCast repository in GitHub Codespaces or select it in Codex Cloud. Until review is complete, select **feat/phase-2-visualization**. Read [the handover](docs/HANDOVER.md) and check the PR for newer work. Push authorized checkpoints before switching devices. A stopped workspace can lose unpushed changes if deleted.
+Open the private Voltrezzz/FloorCast repository in GitHub Codespaces or select it in Codex Cloud. Use the **main** branch. Read [the handover](docs/HANDOVER.md) and check the latest commit and GitHub Actions results. Push authorized checkpoints before switching devices. A stopped workspace can lose unpushed changes if deleted.
 
 Codespaces runs setup on creation. In Codex Cloud or a Linux shell with Python 3.12 including venv, Node 24, npm and Chrome or Chromium, run from the checkout root
 
@@ -26,6 +26,16 @@ After the checks have built dist, start the single-worker server in the checkout
 Open http://127.0.0.1:8100 or privately forward port 8100 in Codespaces. For frontend development run `npm run dev` in another terminal and use Vite's address. Vite proxies API calls and WebSockets to port 8100. Rebuild with `npm run build` before using the bundled UI again.
 
 Press Play to run the initial trip. Pause freezes virtual time. Auto orbit controls just the camera. Drag to rotate, right-drag to pan, scroll to zoom, or select front elevation, isometric or reset. Settings controls orbit speed and reduced motion. Use 2D on slower devices. Click a floor to see its counts and preselect a pickup. Add request queues a single rider. Press Play after adding to a stopped run. Reset clears this browser session's run and restores the initial trip.
+
+### Configure a run
+
+Open **Building and demand** in the header. Add basement or upper floors, edit purposes and estimated occupancy, and set floor height, cabin capacity and movement timing. Apply the changes to replace the active run with a paused run. Export JSON to keep a copy or import it to start the same scenario in another workspace.
+
+- **Manual** starts with one standard trip and accepts additional requests.
+- **Automatic** generates all arrivals from the seed, floor populations, local start time, demand window and trip rate.
+- **Hybrid** accepts manual calls alongside the seeded arrivals. A group must fit in the cabin.
+
+In automatic and hybrid modes the clock runs through the demand window and finishes any trips still queued. Reset replays the current configuration and seed. Manual calls can be added again as needed. The editor supports one cabin and 2–20 consecutive levels including ground floor 0.
 
 Each cookie identifies one temporary run. Tabs sharing it share controls. Restarting the backend or leaving it disconnected for 30 minutes discards the session. Use private development access. See [architecture](docs/ARCHITECTURE.md#phase-2-viewer) for limits.
 

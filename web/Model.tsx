@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { position, type View } from "./session";
 
-const pitch = 3.6;
+const defaultPitch = 3.6;
 const shaftZ = 3.4;
 const glass = "#589ec9";
 const steel = "#92c9ed";
@@ -135,28 +135,35 @@ function floorPlan() {
     }
   }
   for (let i = 0; i < 11; i++) {
-    details.box(0, (i * pitch) / 11, -3.5 + i * 0.31, 1.8, 0.085, 0.3);
+    details.box(0, (i * defaultPitch) / 11, -3.5 + i * 0.31, 1.8, 0.085, 0.3);
   }
   return { structural, details };
 }
 
 function Storey({
   index,
+  pitch,
+  belowGround,
   active,
   onSelect,
 }: {
   index: number;
+  pitch: number;
+  belowGround: boolean;
   active: boolean;
   onSelect: () => void;
 }) {
   const { structural, details } = useMemo(floorPlan, []);
   return (
-    <group position={[0, index * pitch, 0]}>
+    <group
+      position={[0, index * pitch, 0]}
+      scale={[1, pitch / defaultPitch, 1]}
+    >
       <Pane
         center={[0, -0.1, -1]}
         size={[12, 0.2, 6]}
         color={active ? accent : glass}
-        opacity={active ? 0.35 : 0.18}
+        opacity={active ? 0.35 : belowGround ? 0.08 : 0.18}
       />
       {[-1, 1].map((sign) => (
         <Pane
@@ -164,7 +171,7 @@ function Storey({
           center={[sign * 3.7, -0.1, 3]}
           size={[4.6, 0.2, 2]}
           color={active ? accent : glass}
-          opacity={active ? 0.35 : 0.18}
+          opacity={active ? 0.35 : belowGround ? 0.08 : 0.18}
         />
       ))}
       {[-1, 1].map((sign) => (
@@ -180,7 +187,7 @@ function Storey({
       <Lines
         drawing={structural}
         color={active ? accent : steel}
-        opacity={0.85}
+        opacity={belowGround ? 0.55 : 0.85}
       />
       <mesh
         position={[0, -0.1, 0]}
@@ -198,14 +205,13 @@ function Storey({
   );
 }
 
-function Structure({ levels }: { levels: number }) {
-  const height = levels * pitch;
+function Structure({ height, grade }: { height: number; grade: number }) {
   const { frame, roof, guides } = useMemo(() => {
     const frame = new Drawing(),
       roof = new Drawing(),
       guides = new Drawing();
     frame.box(0, -0.35, shaftZ, 2.7, height + 1.5, 2.5);
-    frame.box(0, -0.55, 0, 12.5, 0.3, 8.5);
+    frame.box(0, grade - 0.55, 0, 12.5, 0.3, 8.5);
     roof.box(0, height - 0.2, 0, 12, 0.2, 8);
     roof.box(0, height, 0, 11.8, 0.33, 7.8);
     roof.box(0, height, shaftZ, 2.72, 1.15, 2.52);
@@ -226,14 +232,14 @@ function Structure({ levels }: { levels: number }) {
       }
     }
     for (let i = 0; i < 4; i++)
-      frame.box(0, -0.55 + i * 0.13, 5.5 - i * 0.33, 3.7, 0.12, 0.34);
+      frame.box(0, grade - 0.55 + i * 0.13, 5.5 - i * 0.33, 3.7, 0.12, 0.34);
     return { frame, roof, guides };
-  }, [height]);
+  }, [height, grade]);
   return (
     <>
       <gridHelper
         args={[100, 80, "#18344b", "#112639"]}
-        position={[0, -0.6, 0]}
+        position={[0, grade - 0.6, 0]}
       />
       <Pane
         center={[0, height - 0.1, 0]}
@@ -305,6 +311,7 @@ function Scene({
   const { camera, gl, size } = useThree();
   const car = useRef<THREE.Group>(null);
   const controls = useRef<OrbitControls | null>(null);
+  const pitch = view.scenario.building.floor_height_cm / 100;
   const height = view.floors.length * pitch;
   const start = view.floors[0].number;
   const received = useRef(0);
@@ -385,11 +392,13 @@ function Scene({
   });
   return (
     <>
-      <Structure levels={view.floors.length} />
+      <Structure height={height} grade={-start * pitch} />
       {view.floors.map((floor, index) => (
         <Storey
           key={floor.number}
           index={index}
+          pitch={pitch}
+          belowGround={floor.number < 0}
           active={selected === floor.number}
           onSelect={() => select(floor.number)}
         />

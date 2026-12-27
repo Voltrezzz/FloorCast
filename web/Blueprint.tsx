@@ -15,31 +15,33 @@ const Model = lazy(() => import("./Model"));
 
 function Elevation({ view, select, selected }: Props) {
   return (
-    <div className="elevation">
-      {view.floors.toReversed().map((floor) => (
-        <button
-          key={floor.number}
-          aria-pressed={selected === floor.number}
-          onClick={() => select(floor.number)}
-        >
-          L{floor.number}
-          <span>{floor.purpose}</span>
-        </button>
-      ))}
-      <div className="shaft">
-        <button
-          onClick={() => select("car")}
-          aria-label="Select elevator"
-          style={{
-            bottom:
-              ((position(view) - view.floors[0].number) * 100) /
-                view.floors.length +
-              "%",
-            height: 86 / view.floors.length + "%",
-          }}
-        >
-          E1
-        </button>
+    <div className="elevation-scroll">
+      <div className="elevation" style={{ minHeight: 38 * view.floors.length }}>
+        {view.floors.toReversed().map((floor) => (
+          <button
+            key={floor.number}
+            aria-pressed={selected === floor.number}
+            onClick={() => select(floor.number)}
+          >
+            L{floor.number}
+            <span>{floor.purpose}</span>
+          </button>
+        ))}
+        <div className="shaft">
+          <button
+            onClick={() => select("car")}
+            aria-label="Select elevator"
+            style={{
+              bottom:
+                ((position(view) - view.floors[0].number) * 100) /
+                  view.floors.length +
+                "%",
+              height: 86 / view.floors.length + "%",
+            }}
+          >
+            E1
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -126,7 +128,7 @@ export default function Blueprint(props: Props) {
       )}
       <div className="view-heading">
         <ViewIcon />
-        <span>Residential block</span>
+        <span>{view.scenario.building.name}</span>
       </div>
       <div className="modes toolbar">
         <button

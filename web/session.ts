@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-export type Floor = {
+export type FloorConfig = {
   number: number;
   purpose: string;
+  occupants: number;
+};
+export type Floor = FloorConfig & {
   waiting: number;
   boarded: number;
   exited: number;
@@ -13,8 +16,34 @@ export type Entry = {
   time_ms: number;
   floor: number;
   target: number | null;
+  count: number;
 };
+export type Scenario = {
+  schema_version: 1;
+  building: {
+    name: string;
+    floors: FloorConfig[];
+    floor_height_cm: number;
+    capacity: number;
+    floor_ms: number;
+    open_ms: number;
+    dwell_ms: number;
+    close_ms: number;
+  };
+  demand: {
+    mode: "manual" | "automatic" | "hybrid";
+    seed: number;
+    starts_at: string;
+    minutes: number;
+    trips_per_person_hour: number;
+    max_party: number;
+  };
+};
+
 export type View = {
+  scenario: Scenario;
+  revision: number;
+  can_play: boolean;
   cursor: number;
   time_ms: number;
   running: boolean;
@@ -41,7 +70,7 @@ export type View = {
 type Command =
   | { action: "play" | "pause" | "reset" }
   | { action: "speed"; speed: number }
-  | { action: "request"; origin: number; destination: number };
+  | { action: "request"; origin: number; destination: number; count: number };
 
 export function useSession() {
   const [view, setView] = useState<View>();
@@ -92,20 +121,22 @@ export function useSession() {
     };
   }, []);
 
-  async function send(command: Command) {
+  async function submit(url: string, method: string, payload: unknown) {
     const current = generation.current;
     setError("");
     setBusy(true);
     try {
-      const response = await fetch("/api/control", {
-        method: "POST",
+      const response = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(command),
+        body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (!response.ok)
         throw new Error(
-          typeof data.detail === "string" ? data.detail : "Invalid command",
+          typeof data.detail === "string"
+            ? data.detail
+            : data.detail?.[0]?.msg || "Invalid configuration or command",
         );
       if (generation.current === current) receive(data);
       return true;
@@ -116,7 +147,16 @@ export function useSession() {
       setBusy(false);
     }
   }
-  return { view, send, error, connected, disabled: busy || !connected };
+  return {
+    view,
+    error,
+    connected,
+    disabled: busy || !connected,
+    clearError: () => setError(""),
+    send: (command: Command) => submit("/api/control", "POST", command),
+    configure: (revision: number, scenario: unknown) =>
+      submit("/api/config", "PUT", { revision, scenario }),
+  };
 }
 
 // Both renderers use the same authorized travel interval.

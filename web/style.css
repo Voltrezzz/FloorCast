@@ -436,9 +436,14 @@ li time {
   left: 100%;
   background: var(--mint);
 }
-.elevation {
+.elevation-scroll {
   position: absolute;
   inset: 18% 15%;
+  overflow: auto;
+}
+.elevation {
+  position: relative;
+  height: 100%;
   display: flex;
   flex-direction: column;
   border-block: 1px solid #6688a7;
@@ -726,5 +731,128 @@ dialog .primary {
   }
   .pair {
     margin-bottom: 16px;
+  }
+}
+
+.view-heading {
+  max-width: calc(100% - 140px);
+}
+.view-heading span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clock .calendar {
+  color: var(--subtle);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.scenario-dialog {
+  width: min(740px, 94vw);
+  max-height: 90dvh;
+}
+.scenario-editor fieldset {
+  margin: 0 0 14px;
+  border: 1px solid var(--line);
+  padding: 12px;
+}
+.scenario-editor legend {
+  color: var(--mint);
+  padding: 0 6px;
+}
+.scenario-editor label {
+  display: grid;
+  align-content: start;
+  justify-content: stretch;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  color: var(--subtle);
+}
+dialog input:not([type="range"], [type="checkbox"], [type="file"]),
+.scenario-editor select {
+  min-width: 0;
+  width: 100%;
+  padding: 7px 9px;
+  background: #0c1520;
+  border: 1px solid #42576b;
+  border-radius: 5px;
+  color: #e5edf5;
+}
+dialog:not(.scenario-dialog) input[type="number"] {
+  width: 65%;
+}
+.editor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 143px), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.editor-row button,
+.floor-editor button,
+.import {
+  border: 1px solid var(--line);
+  padding: 4px 9px;
+}
+.editor-row span {
+  color: var(--subtle);
+  font-size: 12px;
+  margin-left: auto;
+}
+.scenario-editor .import {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  color: #b2c1d0;
+  font-size: inherit;
+  border-radius: 6px;
+}
+.import input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.import:focus-within {
+  outline: 2px solid var(--mint);
+}
+.floor-editor {
+  display: grid;
+  grid-template-columns: 32px minmax(85px, 2fr) minmax(75px, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  margin-block: 8px;
+}
+.floor-editor strong {
+  padding: 7px 0;
+  font: 500 13px var(--mono);
+}
+.floor-editor button {
+  font-size: 12px;
+}
+@media (max-width: 620px) {
+  .clock .calendar {
+    margin-right: auto;
+    font-size: 10px;
+  }
+  .clock {
+    gap: 8px;
+  }
+  .floor-editor {
+    grid-template-columns: 30px minmax(85px, 2fr) minmax(75px, 1fr);
+  }
+  .floor-editor button {
+    grid-column: 2 / -1;
+    justify-self: end;
+    min-height: 28px;
   }
 }

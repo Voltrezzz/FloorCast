@@ -6,10 +6,6 @@ from typing import Literal
 
 FLOORS = (0, 1, 2)
 CAPACITY = 1
-FLOOR_MS = 2000
-OPEN_MS = 1000
-DWELL_MS = 1000
-CLOSE_MS = 1000
 
 
 class State(StrEnum):
@@ -39,7 +35,13 @@ class Car:
     target: int | None = None
     occupancy: int = 0
 
-    def transition(self, state: State, target: int | None = None) -> "Car":
+    def transition(
+        self,
+        state: State,
+        target: int | None = None,
+        *,
+        floors: tuple[int, ...] = FLOORS,
+    ) -> "Car":
         if (
             not isinstance(state, State)
             or not self.available
@@ -47,7 +49,7 @@ class Car:
         ):
             raise ValueError("Invalid car transition")
         if state is State.MOVING:
-            if type(target) is not int or target not in FLOORS or target == self.floor:
+            if type(target) is not int or target not in floors or target == self.floor:
                 raise ValueError("Invalid travel target")
         elif target is not None:
             raise ValueError("Only a moving car has a target")
@@ -56,14 +58,14 @@ class Car:
         floor = self.target if self.target is not None else self.floor
         return replace(self, state=state, floor=floor, target=target)
 
-    def transfer(self, change: int) -> "Car":
+    def transfer(self, change: int, *, capacity: int = CAPACITY) -> "Car":
         occupancy = self.occupancy + change
         if (
             not self.available
             or self.state is not State.OPEN
             or type(change) is not int
             or change == 0
-            or not 0 <= occupancy <= CAPACITY
+            or not 0 <= occupancy <= capacity
         ):
             raise ValueError("Invalid transfer")
         return replace(self, occupancy=occupancy)
@@ -100,3 +102,5 @@ class Event:
     car: Car
     wait_ms: int | None = None
     ride_ms: int | None = None
+    origin: int | None = None
+    count: int = 0
