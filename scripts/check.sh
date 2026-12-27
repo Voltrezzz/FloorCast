@@ -5,7 +5,7 @@ export UV_CACHE_DIR="$PWD/.tools/uv-cache"
 export npm_config_cache="$PWD/.tools/npm-cache"
 .tools/bin/uv lock --check
 .venv/bin/ruff check .
-.venv/bin/ruff format --check tests
+.venv/bin/ruff format --check floorcast tests
 .venv/bin/python -m pytest -q
 npm run typecheck
 npm test
