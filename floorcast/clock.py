@@ -28,6 +28,10 @@ class Clock:
     def now(self) -> int:
         return int(self._env.now)
 
+    @property
+    def next_deadline(self) -> int | float:
+        return self._env.peek()
+
     def schedule(self, delay: int, stage: Stage, action: Callable[[], None]) -> None:
         timeout = self._env.timeout(milliseconds(delay))
         timeout.callbacks.append(lambda _: self._ready.append((stage, action)))

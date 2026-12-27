@@ -4,5 +4,5 @@
   "features": {
     "ghcr.io/devcontainers/features/node:1": {"version": "24"}
   },
-  "postCreateCommand": "bash scripts/setup.sh"
+  "postCreateCommand": "bash scripts/setup.sh && npx playwright install --with-deps chromium"
 }
