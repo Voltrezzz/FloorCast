@@ -146,3 +146,31 @@ test("edit a basement and serve a group in a configured run", async ({
   await expect(page.locator(".clock time").first()).toHaveText("00:00:00");
   await expect(page.getByText("Courtyard residences")).toBeVisible();
 });
+
+test("orthographic camera includes a 20-level building at maximum height", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Building and demand" }).click();
+  const floors = Array.from({ length: 20 }, (_, index) => ({
+    number: index - 3,
+    purpose: index < 3 ? "Parking" : "Residential",
+  }));
+  await page.getByLabel("Import JSON and restart").setInputFiles({
+    name: "tall-building.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        building: { name: "Tall building", floor_height_cm: 600, floors },
+      }),
+    ),
+  });
+  await expect(page.getByText("Tall building")).toBeVisible();
+  await page.getByRole("button", { name: "Isometric view" }).click();
+  await expect(
+    page.getByRole("button", { name: "L16", exact: true }),
+  ).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: "L-3", exact: true }),
+  ).toBeInViewport();
+});

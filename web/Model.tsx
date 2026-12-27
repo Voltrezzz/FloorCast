@@ -343,9 +343,13 @@ function Scene({
         );
       } else {
         controller.target.set(0, height / 2, 0);
-        if (action === "front") camera.position.set(0, height / 2, 28);
-        else if (action === "iso") camera.position.set(18, height / 2 + 18, 18);
-        else camera.position.set(15, height / 2 + 12, 26);
+        if (action === "front") camera.position.set(0, 0, 28);
+        else if (action === "iso") camera.position.set(18, 18, 18);
+        else camera.position.set(15, 12, 26);
+        // Keep the entire building in front of the camera at tall settings.
+        camera.position
+          .multiplyScalar(Math.max(1, height / 24))
+          .add(controller.target);
         camera.zoom = zoom;
       }
       camera.updateProjectionMatrix();
@@ -378,6 +382,7 @@ function Scene({
           isCar ? shaftZ : 0,
         )
         .project(camera);
+      label.style.visibility = Math.abs(point.z) <= 1 ? "visible" : "hidden";
       const x = isCar
         ? ((point.x + 1) * size.width) / 2 - 68
         : ((point.x + 1) * size.width) / 2 + 7.7 * camera.zoom;
@@ -419,7 +424,7 @@ export default function Model({
       flat
       orthographic
       dpr={[1, 1.6]}
-      camera={{ position: [15, 17, 26], near: 0.1, far: 200 }}
+      camera={{ position: [15, 17, 26], near: 0.1, far: 500 }}
       gl={{ antialias: true, alpha: true }}
       onCreated={({ gl }) =>
         gl.domElement.addEventListener("webglcontextlost", () => {
