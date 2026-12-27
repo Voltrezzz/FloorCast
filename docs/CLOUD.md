@@ -23,3 +23,11 @@ Run the check script before pushing to main and monitor the verify workflow afte
 Start within available free allowances. Confirm current limits and spending caps before provisioning. Obtain explicit approval before paid activity or external deployment. Agent usage is a development expense. Forecasting, control and optimization run locally in the application process with conventional algorithms and no LLM calls.
 
 Phase 4 uses SQLite for local and private development. Point FLOORCAST_DATABASE at a retained disk when available and back up the database separately from Git. Export datasets before deleting an ephemeral workspace. Hosted writes require durable PostgreSQL and the recovery tests in DATA_SCHEMA.md. Authorize every command and WebSocket subscription on the backend by building and role. Viewers read projections, operators control runs, dataset editors change datasets and administrators change privileges. Default deny, validate origins, audit mutations, use idempotency keys and test unauthorized, cross-building and replay attempts. These are future release gates. Phase 0 exposes no service.
+
+## GitHub Pages replay
+
+The GitHub Pages workflow builds an interactive replay of the standard synthetic residential trip. It generates snapshots from a fresh Python viewer and publishes only the static build. The replay supports the 3D camera, 2D elevation, and play, pause, reset and speed controls. Live requests, building edits and the private archive require the FastAPI server.
+
+A repository admin can select **GitHub Actions** as the Pages source in **Settings → Pages** when the existing GitHub plan supports it. The repository remains private. Push to main or run the **GitHub Pages** workflow manually. The deploy job reports the site URL if GitHub accepts the deployment.
+
+Run `bash scripts/build-pages.sh` after the normal setup to create dist-pages. Run `npx playwright test -c playwright.pages.config.ts` to check playback without an API server. The standard app continues to use the normal Vite build and backend.

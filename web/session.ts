@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { useReplaySession } from "./replay";
+
+export const recordedReplay = import.meta.env.MODE === "pages";
 
 export type FloorConfig = {
   number: number;
@@ -67,12 +70,12 @@ export type View = {
   p95_ms: number | null;
 };
 
-type Command =
+export type Command =
   | { action: "play" | "pause" | "reset" }
   | { action: "speed"; speed: number }
   | { action: "request"; origin: number; destination: number; count: number };
 
-export function useSession() {
+function useLiveSession() {
   const [view, setView] = useState<View>();
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
@@ -158,6 +161,8 @@ export function useSession() {
       submit("/api/config", "PUT", { revision, scenario }),
   };
 }
+
+export const useSession = recordedReplay ? useReplaySession : useLiveSession;
 
 // Both renderers use the same authorized travel interval.
 type MotionView = Pick<View, "time_ms" | "motion"> & {

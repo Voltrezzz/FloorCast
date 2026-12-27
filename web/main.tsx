@@ -25,7 +25,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { useSession, type Entry, type View } from "./session";
+import { recordedReplay, useSession, type Entry, type View } from "./session";
 import "@fontsource-variable/inter";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./style.css";
@@ -231,7 +231,10 @@ function App() {
   if (!view)
     return (
       <main className="loading" role="status">
-        Connecting to FloorCast…
+        {error ||
+          (recordedReplay
+            ? "Loading simulation replay…"
+            : "Connecting to FloorCast…")}
       </main>
     );
   const select = (level: typeof selected) =>
@@ -275,28 +278,38 @@ function App() {
         </div>
         <h1>FloorCast</h1>
         <span className="workspace">
-          {mode[0].toUpperCase() + mode.slice(1)} simulation
+          {recordedReplay
+            ? "Residential scenario"
+            : mode[0].toUpperCase() + mode.slice(1) + " simulation"}
         </span>
         <span
           role="status"
           className={connected ? "connection online" : "connection"}
         >
-          {connected ? "Connected" : "Reconnecting"}
+          {recordedReplay
+            ? "Recorded replay"
+            : connected
+              ? "Connected"
+              : "Reconnecting"}
         </span>
-        <button
-          aria-label="Building and demand"
-          title="Building and demand"
-          onClick={() => openDialog("scenario")}
-        >
-          <Building2 />
-        </button>
-        <button
-          aria-label="Data archive"
-          title="Data archive"
-          onClick={() => openDialog("archive")}
-        >
-          <Database />
-        </button>
+        {!recordedReplay && (
+          <>
+            <button
+              aria-label="Building and demand"
+              title="Building and demand"
+              onClick={() => openDialog("scenario")}
+            >
+              <Building2 />
+            </button>
+            <button
+              aria-label="Data archive"
+              title="Data archive"
+              onClick={() => openDialog("archive")}
+            >
+              <Database />
+            </button>
+          </>
+        )}
         <button
           aria-label="View settings"
           title="View settings"
@@ -403,34 +416,37 @@ function App() {
           <ListOrdered />
           FCFS
         </div>
-        <button
-          className="primary"
-          disabled={disabled || mode === "automatic"}
-          title={
-            mode === "automatic"
-              ? "Switch to hybrid or manual to add requests"
-              : undefined
-          }
-          onClick={() => {
-            const level =
-              typeof selected === "number" &&
-              view.floors.some((floor) => floor.number === selected)
-                ? selected
-                : view.car.floor;
-            setOrigin(level);
-            setDestination(
-              level === 0
-                ? view.floors.toReversed().find((floor) => floor.number !== 0)!
-                    .number
-                : 0,
-            );
-            setCount(1);
-            openDialog("request");
-          }}
-        >
-          <Plus />
-          Add request
-        </button>
+        {!recordedReplay && (
+          <button
+            className="primary"
+            disabled={disabled || mode === "automatic"}
+            title={
+              mode === "automatic"
+                ? "Switch to hybrid or manual to add requests"
+                : undefined
+            }
+            onClick={() => {
+              const level =
+                typeof selected === "number" &&
+                view.floors.some((floor) => floor.number === selected)
+                  ? selected
+                  : view.car.floor;
+              setOrigin(level);
+              setDestination(
+                level === 0
+                  ? view.floors
+                      .toReversed()
+                      .find((floor) => floor.number !== 0)!.number
+                  : 0,
+              );
+              setCount(1);
+              openDialog("request");
+            }}
+          >
+            <Plus />
+            Add request
+          </button>
+        )}
       </footer>
       {error && !dialog && (
         <p role="alert" className="toast">
