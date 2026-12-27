@@ -2,7 +2,7 @@
 name = "floorcast"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = ["simpy>=4.1,<5"]
 
 [dependency-groups]
 dev = ["jsonschema>=4.23,<5", "pytest>=8,<10", "ruff>=0.12,<1"]

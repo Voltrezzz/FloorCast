@@ -1,6 +1,6 @@
 # Event and storage contracts
 
-Only [hall-call v1](../contracts/hall-call.schema.json) is executable today. See [shared fixtures](../contracts/cases.json). Its closed field set rejects controller inputs containing hidden destinations or counts. An ID is an opaque reference. Never encode private information in IDs or derive the public sequence from the number of private events.
+Phase 1 implements [hall-call v1](../contracts/hall-call.schema.json) and immutable in-memory Request, Event and Car records in floorcast/domain.py. Internal events contain a per-run sequence, elapsed time, kind, private request ID, car snapshot and optional wait or ride duration in milliseconds. Public calls use separate sequence numbers and generated IDs. The fixture run label is reused across resets. Scope IDs to one simulation run until persistent identity is added. See [shared fixtures](../contracts/cases.json). Its closed field set rejects controller inputs containing hidden destinations or counts. An ID is an opaque reference. Never encode private information in IDs or derive the public sequence from the number of private events.
 
 ## Proposed records
 
