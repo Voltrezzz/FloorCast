@@ -16,3 +16,9 @@ Phase 1 implements [hall-call v1](../contracts/hall-call.schema.json) and immuta
 Commit a batch and its durable cursor together under an expected-version check. A checkpoint references that committed prefix, configuration, clock, outstanding commands, waiting passengers, car states, deadlines, generator states and model versions. Store serializable domain records. Reconstruct scheduled work from explicit deadlines or replay from the original seed and logged external inputs. SimPy generator frames are unsuitable as durable snapshots.
 
 After restart acquire exclusive run ownership, validate versions and replay committed inputs to the cursor with external side effects suppressed. Compare reconstructed state against the recorded digest before accepting commands. Fail closed on gaps or mismatches. Resume paused so host sleep cannot add simulated time. Test failure before and after commit, duplicate submissions, corrupt checkpoints and full replay equivalence before enabling hosted writes.
+
+## Phase 2 public projection
+
+See floorcast/viewer.py and web/session.ts. The cursor orders snapshots across reset within a session. Log seq numbers restart with the simulation. Each log entry includes kind, elapsed milliseconds, sequence, floor and current travel target. Private request labels and pending future demand stay server-side. A hall call exposes pickup only. A motion interval includes start_ms and end_ms and exists only during movement. Floor numbers and available capacity come from the residential fixture.
+
+Waiting counts accepted arrivals that have yet to board. Served counts exits. Floor totals count boardings and exits at that landing. Wait statistics include only boarding events and return null for an empty sample. P95 uses nearest rank. Empty travel counts floor intervals on completed empty movements. These are run metrics, independent of the most recent 32 log entries.

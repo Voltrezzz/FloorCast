@@ -88,6 +88,16 @@ class Simulation:
         self._events.clear()
         return batch
 
+    def advance_until_idle(self, until_ms: int) -> tuple[Event, ...]:
+        """Stop at final door closure even when a playback tick spans several trips."""
+        if self._clock.paused or until_ms < self.now:
+            return self.advance(until_ms)
+        milliseconds(until_ms)
+        events = []
+        while self.pending and self.now < until_ms:
+            events.extend(self.advance(min(until_ms, self._clock.next_deadline)))
+        return tuple(events)
+
     def request(
         self,
         request_id: str,

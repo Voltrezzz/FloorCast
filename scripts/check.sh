@@ -9,3 +9,5 @@ export npm_config_cache="$PWD/.tools/npm-cache"
 .venv/bin/python -m pytest -q
 npm run typecheck
 npm test
+npm run build
+npm run e2e

@@ -1,19 +1,33 @@
 # FloorCast
 
-A research project for simulating elevator traffic and evaluating building-specific dispatch policies. Phase 1 runs a headless, deterministic residential elevator with manual demand and first-come, first-served dispatch.
+A research project for simulating elevator traffic and evaluating building-specific dispatch policies. Phase 2 visualizes a deterministic residential elevator with manual demand and first-come, first-served dispatch.
 
 ## Resume on any device
 
-Open the private Voltrezzz/FloorCast repository in GitHub Codespaces or select it in Codex Cloud. Until review is complete, select **feat/phase-1-simulator**. Read [the handover](docs/HANDOVER.md) and check the PR for newer work. Push authorized checkpoints before switching devices. A stopped workspace can lose unpushed changes if deleted.
+Open the private Voltrezzz/FloorCast repository in GitHub Codespaces or select it in Codex Cloud. Until review is complete, select **feat/phase-2-visualization**. Read [the handover](docs/HANDOVER.md) and check the PR for newer work. Push authorized checkpoints before switching devices. A stopped workspace can lose unpushed changes if deleted.
 
-Codespaces runs setup on creation. In Codex Cloud or a Linux shell with Python 3.12 including venv, Node 24 and npm, run from the checkout root
+Codespaces runs setup on creation. In Codex Cloud or a Linux shell with Python 3.12 including venv, Node 24, npm and Chrome or Chromium, run from the checkout root
 
 ```sh
 bash scripts/setup.sh
 bash scripts/check.sh
 ```
 
-Setup installs pinned uv inside .tools and syncs .venv and node_modules from lockfiles. No services or secrets are required. For intentional dependency updates use `.tools/bin/uv lock --cache-dir .tools/uv-cache` after editing pyproject.toml or `npm install --package-lock-only --cache .tools/npm-cache` after editing package.json. Re-run both scripts and commit matching locks.
+Setup installs pinned uv inside .tools and syncs .venv and node_modules from lockfiles. Playwright starts a local test server. On Linux without a system browser use `npx playwright install --with-deps chromium` after setup. The devcontainer runs this on creation. For intentional dependency updates use `.tools/bin/uv lock --cache-dir .tools/uv-cache` after editing pyproject.toml or `npm install --package-lock-only --cache .tools/npm-cache` after editing package.json. Re-run both scripts and commit matching locks.
+
+## Open the dashboard
+
+After the checks have built dist, start the single-worker server in the checkout root.
+
+```sh
+.venv/bin/python -m uvicorn floorcast.api:app --port 8100
+```
+
+Open http://127.0.0.1:8100 or privately forward port 8100 in Codespaces. For frontend development run `npm run dev` in another terminal and use Vite's address. Vite proxies API calls and WebSockets to port 8100. Rebuild with `npm run build` before using the bundled UI again.
+
+Press Play to run the initial trip. Pause freezes virtual time. Auto orbit controls just the camera. Drag to rotate, right-drag to pan, scroll to zoom, or select front elevation, isometric or reset. Settings controls orbit speed and reduced motion. Use 2D on slower devices. Click a floor to see its counts and preselect a pickup. Add request queues a single rider. Press Play after adding to a stopped run. Reset clears this browser session's run and restores the initial trip.
+
+Each cookie identifies one temporary run. Tabs sharing it share controls. Restarting the backend or leaving it disconnected for 30 minutes discards the session. Use private development access. See [architecture](docs/ARCHITECTURE.md#phase-2-viewer) for limits.
 
 ## Run the residential fixture
 
