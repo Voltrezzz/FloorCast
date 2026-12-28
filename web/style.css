@@ -1045,3 +1045,12 @@ dialog:not(.scenario-dialog) input[type="number"] {
 .uncertainty {
   flex-wrap: wrap;
 }
+.standby {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.standby .detail {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}

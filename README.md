@@ -52,11 +52,19 @@ The interactive controls require the Python server. The GitHub Pages build plays
 
 Open **Building and demand** and choose automatic or hybrid mode. Under **Demand learning**, select **Pure** to learn from observations alone or **Residential prior** to start with adjustable assumptions. Apply the scenario, select 60× playback and press Play. In **Demand forecast**, watch pickup probabilities change with arriving calls. Expand **Model evidence** for uncertainty, monitored minutes, boarding samples and prediction errors.
 
-A dash means the estimate is unavailable. A quiet monitored minute contributes zero calls. Manual mode tracks origins without assuming that the time spent serving trips measures demand. Forecasts are advisory. Service continues under the selected dispatcher.
+A dash means the estimate is unavailable. A quiet monitored minute contributes zero calls. Manual mode tracks origins without assuming that the time spent serving trips measures demand. A ready forecast can guide idle parking. The selected dispatcher retains control of passenger service.
 
 To reuse an import, choose **Historical origins** and set the building time zone. Only pickup locations before the run start from the selected version and matching building are included. Reset restarts learning from the same settings and history. Download **Forecast JSON** for a saved run from **Data archive**. Back up a retained SQLite archive before upgrading to schema version 3.
 
 Run `.venv/bin/python -m scripts.compare_forecasts` for the chronological baseline comparison. See [evaluation](docs/EXPERIMENTS.md#phase-6-walk-forward-forecasts) and [the model equations](docs/THEORY.md#phase-6-forecast-mathematics).
+
+### Try idle parking
+
+In **Building and demand → Idle parking**, choose **Return to lobby**. Leave the manual fixture and 180-second delay unchanged. Apply and play at 60×. The rider finishes at 00:00:10, the empty cabin starts down at 00:03:10 and parks at L0 at 00:03:14. Select the cabin for its next check and parking target. A passenger assignment cancels the countdown. An empty car already moving can take a call at its next permitted landing.
+
+For a predictive run, choose **Automatic** demand, 45 minutes, seed 17, 0.6 trips per person-hour, two cars starting at L0 and **Predictive · adaptive delay**. Use five floors with 120 occupants on L4 and zero elsewhere. Keep other defaults. The first parking move starts near 00:13:39. Inspect **Data archive → Simulation runs → Event origin → Parking** for the costs, demand estimate and decisions. The screen's empty travel total already includes parking travel.
+
+The default **Stay at last landing** preserves existing runs. Fixed-delay and adaptive policies wait for a ready forecast. The immediate experimental policy removes the initial delay while retaining the evidence, cost and cooldown checks. Manual mode lacks monitored minutes, so predictive policies hold. Use `.venv/bin/python -m scripts.compare_parking` for the [paired results](docs/EXPERIMENTS.md#phase-7-paired-parking-runs). See [the decision rule](docs/THEORY.md#phase-7-predictive-parking).
 
 ### Inspect and import data
 

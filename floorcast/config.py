@@ -148,7 +148,28 @@ class Learning(Settings):
     history: History | None = None
 
 
+class Parking(Settings):
+    policy: Literal["last", "lobby", "immediate", "fixed", "adaptive"] = "last"
+    idle_seconds: int = Field(default=180, ge=1, le=3600)
+    min_seconds: int = Field(default=30, ge=1, le=3600)
+    max_seconds: int = Field(default=360, ge=1, le=3600)
+    cooldown_seconds: int = Field(default=120, ge=0, le=3600)
+    move_cost: float = Field(default=0.25, ge=0, le=5)
+    min_benefit_ms: int = Field(default=500, ge=0, le=60000)
+    hysteresis_ms: int = Field(default=750, ge=0, le=60000)
+
+    @model_validator(mode="after")
+    def valid_bounds(self):
+        if self.min_seconds > self.max_seconds or (
+            self.policy == "adaptive"
+            and not self.min_seconds <= self.idle_seconds <= self.max_seconds
+        ):
+            raise ValueError("Check minimum, default and maximum parking delays")
+        return self
+
+
 class Scenario(Settings):
+    parking: Parking = Parking()
     learning: Learning = Learning()
     schema_version: Literal[1] = 1
     building: Building = Building()

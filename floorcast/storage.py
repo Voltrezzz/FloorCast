@@ -192,7 +192,11 @@ class Archive:
                         run_id,
                         e.seq,
                         e.time_ms,
-                        "demand" if e.kind == "arrival" else "service",
+                        "parking"
+                        if e.source == "parking"
+                        else "demand"
+                        if e.kind == "arrival"
+                        else "service",
                         e.kind,
                         e.source,
                         public["floor"],

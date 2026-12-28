@@ -195,6 +195,7 @@ function Browse({
               <>
                 <option value="manual">Manual</option>
                 <option value="synthetic">Synthetic</option>
+                <option value="parking">Parking</option>
               </>
             )}
           </select>

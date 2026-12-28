@@ -106,13 +106,13 @@ class Event:
     seq: int
     time_ms: int
     kind: str
-    request_id: str
+    request_id: str | None
     car: Car
     wait_ms: int | None = None
     ride_ms: int | None = None
     origin: int | None = None
     count: int = 0
     destination: int | None = None
-    source: Literal["manual", "synthetic"] = "manual"
+    source: Literal["manual", "synthetic", "parking"] = "manual"
     car_id: str | None = None
     reason: str | None = None

@@ -44,7 +44,18 @@ export type Learning = {
   prior_strength: number;
   history: null | { dataset_id: number; version: number; timezone: string };
 };
+export type Parking = {
+  policy: "last" | "lobby" | "immediate" | "fixed" | "adaptive";
+  idle_seconds: number;
+  min_seconds: number;
+  max_seconds: number;
+  cooldown_seconds: number;
+  move_cost: number;
+  min_benefit_ms: number;
+  hysteresis_ms: number;
+};
 export type Scenario = {
+  parking: Parking;
   learning: Learning;
   schema_version: 1;
   building: {
@@ -70,6 +81,12 @@ export type Scenario = {
 };
 
 export type Cabin = {
+  parking: {
+    since_ms: number | null;
+    deadline_ms: number | null;
+    target: number | null;
+    reason: string | null;
+  };
   id: string;
   group: Group;
   capacity: number;
@@ -122,6 +139,8 @@ export type View = {
   served: number;
   waiting: number;
   empty_floors: number;
+  parking_moves: number;
+  parking_floors: number;
   mean_ms: number | null;
   median_ms: number | null;
   p95_ms: number | null;

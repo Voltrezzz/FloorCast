@@ -72,7 +72,8 @@ function Telemetry({
   select: (id: string) => void;
 }) {
   const active = view.cars.find((c) => c.id === selected) ?? view.cars[0];
-  const { car, capacity } = active;
+  const { car, capacity, parking } = active;
+  const policy = view.scenario.parking.policy;
   return (
     <aside className="telemetry">
       <section>
@@ -98,6 +99,12 @@ function Telemetry({
           <Metric label="Median wait">{seconds(view.median_ms)}</Metric>
           <Metric label="P95 wait">{seconds(view.p95_ms)}</Metric>
           <Metric label="Empty travel">{view.empty_floors} fl</Metric>
+          {policy !== "last" && (
+            <Metric label="Parking travel">
+              {view.parking_floors} fl · {view.parking_moves}{" "}
+              {view.parking_moves === 1 ? "move" : "moves"}
+            </Metric>
+          )}
         </dl>
       </section>
       {!recordedReplay && <Forecast view={view} />}
@@ -115,7 +122,13 @@ function Telemetry({
           >
             <b>{c.id}</b>
             {c.group}
-            <span>{c.car.available ? c.car.state : "Offline"}</span>
+            <span>
+              {c.parking.target !== null
+                ? "parking"
+                : c.car.available
+                  ? c.car.state
+                  : "Offline"}
+            </span>
           </button>
         ))}
         {view.cars.length > 1 && (
@@ -135,6 +148,22 @@ function Telemetry({
         <div className="capacity">
           <div style={{ width: (100 * car.occupancy) / capacity + "%" }} />
         </div>
+        {policy !== "last" && car.available && (
+          <div className="standby">
+            <dl>
+              <Metric label="Idle parking">{policy}</Metric>
+              {parking.target !== null && (
+                <Metric label="Parking target">L{parking.target}</Metric>
+              )}
+              {parking.deadline_ms !== null && (
+                <Metric label="Next check">
+                  {Math.ceil((parking.deadline_ms - view.time_ms) / 1000)} s
+                </Metric>
+              )}
+            </dl>
+            {parking.reason && <p className="detail">{parking.reason}</p>}
+          </div>
+        )}
         {selected === active.id && (
           <p className="detail">
             {active.id} · {car.available ? "In service" : "Unavailable"} ·{" "}
@@ -150,6 +179,11 @@ function describe(event: Entry) {
   const level = "L" + event.floor;
   const messages: Record<string, string> = {
     arrival: "Request at " + level,
+    parking_started: "Parking from " + level,
+    parking_decision: "Holding at " + level,
+    parking_departed: "Empty run to L" + event.target,
+    parking_landed: "Empty arrival at " + level,
+    parking_cancelled: "Parking cancelled",
     assigned: event.car_id ? "assigned" : "E1 assigned",
     unserved: "Unserved at " + level,
     opening: "Doors opening",
@@ -178,13 +212,14 @@ function EventLog({ events }: { events: Entry[] }) {
       </h2>
       <ol tabIndex={0} aria-label="Latest events">
         {events.toReversed().map((event) => {
-          const Icon =
-            event.kind === "departed"
-              ? event.target! > event.floor
-                ? ArrowUp
-                : ArrowDown
-              : event.kind === "landed"
-                ? MapPin
+          const Icon = event.kind.endsWith("departed")
+            ? event.target! > event.floor
+              ? ArrowUp
+              : ArrowDown
+            : event.kind.endsWith("landed")
+              ? MapPin
+              : event.kind.startsWith("parking_")
+                ? ArrowUpDown
                 : event.kind === "assigned"
                   ? Check
                   : ["boarded", "exited", "arrival"].includes(event.kind)

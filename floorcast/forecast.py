@@ -99,9 +99,12 @@ class LiveForecast:
         self.boardings += 1
         self.people += count
 
-    def snapshot(self) -> dict:
+    def predict(self) -> Forecast:
         # Current partial minute informs the next origin, never the rate or score.
-        forecast = self.model.predict(self.minute, tuple(self.pending))
+        return self.model.predict(self.minute, tuple(self.pending))
+
+    def snapshot(self) -> dict:
+        forecast = self.predict()
         rate = forecast.calls_per_minute
         return {
             "status": forecast.status,

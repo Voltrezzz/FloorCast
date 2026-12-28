@@ -361,3 +361,38 @@ test("learn pickup origins and rates without leaking a future party", async ({
   await button("Reset simulation").click();
   await expect(panel.getByText("Prior only")).toBeVisible();
 });
+
+test("observe, park and reset without adding a second passenger", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("2D").click();
+  await button("Building and demand").click();
+  const dialog = page.getByRole("dialog");
+  const policy = dialog.getByLabel("Parking policy");
+  await policy.selectOption("adaptive");
+  await expect(dialog.getByLabel("Minimum delay (s)")).toHaveValue("30");
+  await expect(dialog.getByLabel("Maximum delay (s)")).toHaveValue("360");
+  await policy.selectOption("lobby");
+  await expect(dialog.getByLabel("Idle delay (s)")).toHaveValue("180");
+  await button("Apply and start new run").click();
+  await page.getByLabel("Simulation speed").selectOption("360");
+  await button("Play").click();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
+  await expect(page.locator(".clock time")).toHaveText("00:03:14");
+  await expect(page.getByText("Parking travel").locator("..")).toContainText(
+    "2 fl · 1 move",
+  );
+  await expect(page.getByText("Parked at L0")).toBeVisible();
+  await expect(
+    page.getByText("lobby · idle 180 s · Return to L0"),
+  ).toBeAttached();
+  await expect(page.getByText("1 call", { exact: true })).toBeVisible();
+  await button("Reset simulation").click();
+  await expect(page.getByText("Parking travel").locator("..")).toContainText(
+    "0 fl · 0 moves",
+  );
+});

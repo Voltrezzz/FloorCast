@@ -81,3 +81,20 @@ The REST and WebSocket view now includes `forecast`. Fields include version, sta
 SQLite user_version 3 adds `demand_models`, keyed by run_id. Parameters hold model version, cutoff, discounted hourly statistics, recent windows, drift state, partial counts, boarding totals and accumulated scores. The public forecast column stores the corresponding snapshot. The archive writes this row in the same transaction as inputs, events and the clock whenever a run starts, events occur or a minute closes. Replay verifies both stored payloads. A mismatch fails recovery. Older runs can replay without the new row. The next event or minute boundary creates it for an active legacy run.
 
 GET /api/archive/runs/{run_id}/forecast returns the owner's last saved public forecast. Missing, unowned or pre-upgrade snapshots return 404. The archive exposes a Forecast JSON download when has_forecast is set. Back up a retained archive before opening with newer software.
+
+## Phase 7 parking contract
+
+Scenario v1 adds an optional `parking` object. Omission selects the last-landing baseline. The editor, configuration endpoint and JSON import share these settings.
+
+| Field | Default | Interpretation |
+|---|---|---|
+| policy | last | last, lobby, fixed, adaptive or immediate |
+| idle_seconds | 180 | Initial observation, 1–3600 simulated seconds |
+| min_seconds, max_seconds | 30, 360 | Ordered adaptive bounds in 1–3600 s, enclosing the adaptive default |
+| cooldown_seconds | 120 | Earliest new move after an empty parking landing, 0–3600 s |
+| move_cost | 0.25 | Travel time multiplier, 0–5 |
+| min_benefit_ms, hysteresis_ms | 500, 750 | Base margin and extra reversal margin, each 0–60000 ms |
+
+REST and WebSocket snapshots add `cars[].parking` with nullable since_ms, deadline_ms, target and reason. Times are absolute virtual milliseconds. The reservation target is the planned parking destination. The car's ordinary target is its next physical landing. Fleet totals include parking_moves (started journeys including interrupted ones) and parking_floors (completed floor intervals). Parking distance also contributes to empty_floors.
+
+Run events with source and family `parking` have a car ID, no request reference and zero passengers. A parking_decision records a hold. A parking_started event records a chosen move. Each segment emits parking_departed and parking_landed. A parking_cancelled event records interruption by assignment during observation or en route. The archive filter accepts `?source=parking` for JSON and CSV. The public reason includes the inputs behind a scored choice. Legacy single-car last-floor event records retain their old shape. No SQLite migration or new credentials are required.

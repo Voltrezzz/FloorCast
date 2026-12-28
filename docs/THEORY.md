@@ -39,3 +39,25 @@ For total concentration T = Σ(nᵢ + αᵢ), the Dirichlet posterior gives next
 **Drift and fallback.** Compare adjacent five-minute windows with equal exposure. Flag a count change when |A − B| > 3√(A + B), a Poisson noise heuristic. Also flag an origin change when each window has at least ten calls and half the sum of absolute differences in their normalized origin frequencies reaches 0.5. Rebuild the working estimates from the newer window, retain lifetime audit counts and hold fallback for five more monitored minutes. A ready estimate requires at least ten weighted covered calls, five consecutive monitored minutes, current coverage and a positive rate. These thresholds are heuristics. Repeated testing and naturally changing traffic can cause false alarms.
 
 **Scoring.** Compare each minute's count with its previous prediction using absolute error. Score actual pickup floors with negative natural log probability. To evaluate probability calibration, group top-floor confidence into ten equal-width bins. Sum the absolute difference between correct picks and summed confidence within each bin, then divide by scored calls. Ties select the first floor in ascending order. The live display excludes unavailable predictions and reports denominators. The paired experiment uses explicit cold fallback values for equal coverage.
+
+## Phase 7 predictive parking
+
+**Timing.** Fixed-delay prediction uses D = 180,000 virtual ms by default. Adaptive timing uses D while evidence is insufficient. For a ready time-conditioned rate λ calls/min, estimate the interval as 60,000/λ ms. If at least two calls have arrived, average that estimate with the mean of the latest ten or fewer observed gaps to get I. Use F free cars, A available cars, Q waiting calls, peak accessible origin probability standard deviation σ, travel time T to that origin and cost multiplier k.
+
+```text
+delay = D × sqrt(I × F / D) × (1 + (A − F + Q) / A + 2σ) + k × T
+```
+
+Round to milliseconds and clamp to the adaptive bounds. The square root dampens sensitivity to very short or long intervals. More idle cars share demand. Scarce capacity, queued calls, uncertainty or a costly move temper the response. Twice the probability SD is a heuristic uncertainty scale. The hour and day enter through λ and the origin estimates. The earliest allowed check also respects cooldown, which can extend beyond the adaptive bounds. A hold during monitored demand permits another check at the next minute boundary.
+
+**Position.** At a decision, compare pickup travel from the group before and after moving one car to a permitted unreserved landing x. Use the fastest eligible approach to each permitted origin i from idle cars and the projected endpoints of cars already parking. Let Δᵢ be the reduction in that approach time in milliseconds. A negative Δᵢ penalizes abandoning coverage. Probability pᵢ and its standard deviation sᵢ come from the forecast. Keep the original probability mass when excluding inaccessible origins.
+
+```text
+q = 1 − exp(−λ)
+adjusted saving = q × (Σ pᵢ Δᵢ − Σ sᵢ |Δᵢ|)
+score(x) = adjusted saving − k × travel_ms(x) − minimum margin − reversal margin
+```
+
+The plug-in Poisson approximation q estimates the chance of at least one call in the next minute. The score credits one prospective pickup. The uncertainty deduction is conservative about changes in either direction. It is a heuristic, with correlated floor probabilities and no guarantee of a joint confidence bound. Apply the reversal margin only for returning to the origin of the previous parking move. Choose the highest strictly positive score, breaking ties by ascending floor. Otherwise hold. Each landing starts a cooldown that delays the next parking decision without delaying service. A first move can improve the next pickup yet increase total empty travel or delay a call made while the car is in motion.
+
+For example, the first adaptive move in concentrated seed 17 starts at 819,122 ms. The car considers L0 to L4 with a 2.25 calls/min forecast and 87.1% peak probability (SD 6.1 percentage points). The adjusted saving is 5,768 ms after a 523 ms uncertainty allowance. Eight seconds of empty travel at k = 0.25 costs 2,000 ms. Subtracting a further 500 ms leaves about 3,268 ms of modeled benefit. Compare with the measured complete-run waits in EXPERIMENTS.md. These weights need calibration and do not measure electrical energy.

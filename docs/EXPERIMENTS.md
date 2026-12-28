@@ -56,3 +56,26 @@ Three paired replicates start on Monday 2026-01-05 at 07:00 with seeds 101, 211 
 | Shifted test | Recent | 2.164 | 1.545 | 0.087 |
 
 The prior improved early origin log loss while increasing count error. The expanding average won all three metrics on stable test traffic. The pure adaptive model won all three on shifted test traffic. Three seeds and a single type of artificial disruption cannot establish general superiority, calibrated real-world confidence or the benefit of any one component in isolation.
+
+## Phase 7 paired parking runs
+
+Run `.venv/bin/python -m scripts.compare_parking` on the Phase 7 implementation for 30 JSON rows. Repeated invocations produced identical bytes. Each of five policies saw identical timestamps, origins, destinations and counts within each profile and seed. The script verifies those private fields only after playback and checks that all passengers exited. Every policy used the same group dispatcher, two one-seat cars starting at L0, 2 s per floor, 1 s per door stage, pure cold start, 180 s base delay, 120 s cooldown and default margins. The immediate comparison removes only the observation delay.
+
+The synthetic residential profiles have five levels and 120 people. Concentrated starts everyone on L4. Distributed starts 30 on each upper floor. Run 45 minutes from Monday 2026-01-05 at 08:00 with 0.6 trips/person-hour before profile adjustment and seeds 17, 42 and 91. Include warm-up. Drain outstanding work with a one-hour safety limit. Each policy served 252 passengers per profile across all three seeds with zero unserved. Means and p95s below are unweighted averages of the three run statistics, in seconds from arrival to boarding. Travel and moves are sums across seeds. Parking floors are included in empty floors.
+
+| Profile | Policy | Mean wait (s) | Mean of p95s (s) | Empty floors | Parking moves | Parking floors |
+|---|---|---:|---:|---:|---:|---:|
+| Concentrated | Last | 8.208 | 16.977 | 776 | 0 | 0 |
+| Concentrated | Lobby | 8.208 | 16.977 | 776 | 0 | 0 |
+| Concentrated | Immediate | 5.674 | 13.936 | 788 | 80 | 299 |
+| Concentrated | Fixed | 8.139 | 16.977 | 776 | 2 | 8 |
+| Concentrated | Adaptive | 7.724 | 16.977 | 788 | 18 | 72 |
+| Distributed | Last | 3.606 | 7.705 | 305 | 0 | 0 |
+| Distributed | Lobby | 3.606 | 7.705 | 313 | 2 | 8 |
+| Distributed | Immediate | 3.373 | 7.667 | 319 | 25 | 43 |
+| Distributed | Fixed | 3.558 | 7.705 | 305 | 3 | 6 |
+| Distributed | Adaptive | 3.550 | 7.705 | 309 | 6 | 11 |
+
+Immediate prediction had the shortest observed waits and made the most moves. Fixed delay preserved the last-floor baseline's total empty travel. Adaptive saved 0.484 s of mean wait with concentrated demand and 0.056 s with distributed demand relative to last-floor parking, adding 12 and 4 empty floor intervals respectively. Adaptive left the mean p95 unchanged in both profiles. For distributed seed 91, fixed had the shorter mean wait (3.491 s versus 3.539 s adaptive). Lobby return added travel without a wait reduction on the distributed profile.
+
+For each profile take the three paired differences of mean wait (adaptive minus last). An illustrative 95% Student t interval uses the mean difference plus or minus 4.303 times the sample standard deviation divided by √3 (two degrees of freedom). This gives [−0.723, −0.244] s concentrated and [−0.148, 0.036] s distributed. Three seeds give little information about the distribution of differences, and these two profiles share a generator. Treat the intervals as exploratory. These runs establish neither a universal winner nor real-world energy savings. Broader held-out evaluation belongs to Phase 11.

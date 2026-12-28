@@ -36,12 +36,16 @@ class Viewer:
 
     def reset(self, now: int) -> None:
         building = self.scenario.building
-        self.sim = Simulation(building=building)
-        self.forecast = LiveForecast(
-            building.floors,
-            self.scenario.learning,
-            self.scenario.demand.start(),
-            self._history,
+        self.sim = Simulation(
+            building=building,
+            parking=self.scenario.parking,
+            horizon_ms=self.horizon,
+            forecast_factory=lambda: LiveForecast(
+                building.floors,
+                self.scenario.learning,
+                self.scenario.demand.start(),
+                self._history,
+            ),
         )
         self.running = False
         self.speed = 1
@@ -67,6 +71,8 @@ class Viewer:
         self.waits: list[int] = []
         self.served = 0
         self.empty_floors = 0
+        self.parking_floors = 0
+        self.parking_moves = 0
         self.manual_count = 0
         for arrival in self._arrivals:
             self.sim.request(
@@ -81,7 +87,15 @@ class Viewer:
             levels = building.floor_numbers
             self.add(0, levels[-1] or levels[0])
             self.inputs.clear()  # The fixture trip is reproduced by reset.
+        else:
+            # Settle any zero-delay decision before the first checkpoint.
+            self._collect(self.sim.advance(0))
         self.cursor += 1
+
+    @property
+    def forecast(self) -> LiveForecast:
+        assert self.sim.forecast is not None
+        return self.sim.forecast
 
     @property
     def horizon(self) -> int:
@@ -90,7 +104,9 @@ class Viewer:
 
     @property
     def can_play(self) -> bool:
-        return bool(self.sim.pending or self.sim.now < self.horizon)
+        return bool(
+            self.sim.pending or self.sim.parking_pending or self.sim.now < self.horizon
+        )
 
     def add(
         self,
@@ -158,18 +174,23 @@ class Viewer:
             elif event.kind == "exited":
                 self.floors[floor]["exited"] += event.count
                 self.served += event.count
-            elif event.kind == "departed":
+            elif event.kind == "parking_started":
+                self.parking_moves += 1
+            elif event.kind in {"departed", "parking_departed"}:
                 distance = abs(car.target - floor)
                 self.motions[key] = {
                     "start_ms": event.time_ms,
                     "end_ms": event.time_ms + distance * profile.floor_ms,
                 }
-            elif event.kind == "landed":
+            elif event.kind in {"landed", "parking_landed"}:
                 motion = self.motions.pop(key)
                 if not car.occupancy:
-                    self.empty_floors += (
+                    distance = (
                         motion["end_ms"] - motion["start_ms"]
                     ) // profile.floor_ms
+                    self.empty_floors += distance
+                    if event.kind == "parking_landed":
+                        self.parking_floors += distance
             observed = {
                 "seq": event.seq,
                 "time_ms": event.time_ms,
@@ -180,21 +201,19 @@ class Viewer:
                 if event.kind not in {"arrival", "unserved"}
                 else 0,
             }
-            if self.scenario.building.cars:
+            if self.scenario.building.cars or self.scenario.parking.policy != "last":
                 observed.update(car_id=event.car_id, reason=event.reason)
                 if event.car_id is None:
                     observed["target"] = None
-            if observed["kind"] == "arrival":
-                self.forecast.call(min(event.time_ms, self.horizon), observed["floor"])
-            elif observed["kind"] == "boarded":
-                self.forecast.boarded(observed["count"])
             self.events.append(observed)
             self.uncommitted.append(
                 (
                     event,
                     {
                         **observed,
-                        "request_ref": self._observed_refs[event.request_id],
+                        "request_ref": self._observed_refs[event.request_id]
+                        if event.request_id is not None
+                        else None,
                         "direction": ("up" if event.destination > floor else "down")
                         if event.kind == "arrival"
                         else None,
@@ -203,8 +222,6 @@ class Viewer:
                     },
                 )
             )
-
-        self.forecast.advance(min(self.sim.now, self.horizon))
 
     def advance_to(self, target: int) -> None:
         if self.sim.now < self.horizon:
@@ -239,6 +256,7 @@ class Viewer:
                     "group": self.profiles[key].group,
                     "capacity": self.profiles[key].capacity,
                     "motion": self.motions.get(key),
+                    "parking": self.sim.parking_status(key),
                 }
                 for key, car in self.sim.cars.items()
             ],
@@ -252,6 +270,8 @@ class Viewer:
             "waiting": sum(f["waiting"] for f in self.floors.values()),
             "served": self.served,
             "empty_floors": self.empty_floors,
+            "parking_floors": self.parking_floors,
+            "parking_moves": self.parking_moves,
             "mean_ms": mean(waits) if waits else None,
             "median_ms": median(waits) if waits else None,
             "p95_ms": waits[ceil(0.95 * len(waits)) - 1] if waits else None,

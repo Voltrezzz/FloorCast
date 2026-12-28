@@ -2,6 +2,8 @@
 
 from collections.abc import Callable
 from enum import IntEnum
+from heapq import heappop, heappush
+from itertools import count
 
 import simpy
 
@@ -11,6 +13,7 @@ class Stage(IntEnum):
     CALL = 1
     SERVICE = 2
     DISPATCH = 3
+    PARK = 4
 
 
 def milliseconds(value: int) -> int:
@@ -22,7 +25,8 @@ def milliseconds(value: int) -> int:
 class Clock:
     def __init__(self):
         self._env = simpy.Environment()
-        self._ready: list[tuple[Stage, Callable[[], None]]] = []
+        self._ready: list[tuple[Stage, int, Callable[[], None]]] = []
+        self._sequence = count()
         self.paused = False
 
     @property
@@ -35,7 +39,10 @@ class Clock:
 
     def schedule(self, delay: int, stage: Stage, action: Callable[[], None]) -> None:
         timeout = self._env.timeout(milliseconds(delay))
-        timeout.callbacks.append(lambda _: self._ready.append((stage, action)))
+        order = next(self._sequence)
+        timeout.callbacks.append(
+            lambda _: heappush(self._ready, (stage, order, action))
+        )
 
     def advance(self, until_ms: int) -> None:
         if milliseconds(until_ms) < self.now:
@@ -46,9 +53,11 @@ class Clock:
         self._env.timeout(until_ms - self.now)
         while self._env.peek() <= until_ms:
             instant = self._env.peek()
-            while self._env.peek() == instant:
-                self._env.step()
-            # Stable sorting preserves insertion order within each stage.
-            for _, action in sorted(self._ready, key=lambda item: item[0]):
-                action()
-            self._ready.clear()
+            # A call can enqueue a zero-delay dispatch while a parking timer
+            # is already ready. Recheck the stage order after each callback.
+            while self._ready or self._env.peek() == instant:
+                while self._env.peek() == instant:
+                    self._env.step()
+                if self._ready:
+                    _, _, action = heappop(self._ready)
+                    action()

@@ -3,13 +3,16 @@
 import re
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, get_args
 
 from .clock import Clock, Stage, milliseconds
-from .config import Building, Elevator, Group, Role
+from .config import Building, Elevator, Group, Parking, Role
 from .dispatch import IdleCar, Ticket, dispatch
 from .domain import Car, Event, HallCall, Request, State
+from .forecast import MINUTE_MS, LiveForecast
+from .learning import Forecast
+from .parking import Position, Standby, choose, delay_ms
 
 
 class FCFS:
@@ -34,6 +37,7 @@ class _Unit:
     boarded_at: int | None = None
     heading: int = 1
     trips: int = 0
+    standby: Standby = field(default_factory=Standby)
 
     @property
     def idle(self) -> bool:
@@ -58,6 +62,9 @@ class Simulation:
         available: bool = True,
         building: Building | None = None,
         policy: Callable[[], FCFS] = FCFS,
+        parking: Parking | None = None,
+        horizon_ms: int = 0,
+        forecast_factory: Callable[[], LiveForecast] | None = None,
     ):
         if type(available) is not bool:
             raise ValueError("Availability must be boolean")
@@ -66,6 +73,9 @@ class Simulation:
         if self.building.cars and policy is not FCFS:
             raise ValueError("Select a fleet policy on the building")
         self._policy_factory = policy
+        self.parking = parking or Parking()
+        self.horizon_ms = milliseconds(horizon_ms)
+        self._forecast_factory = forecast_factory
         self.reset()
 
     def reset(self) -> None:
@@ -90,6 +100,9 @@ class Simulation:
         self._ids: set[str] = set()
         self._requests: dict[str, Request] = {}
         self._pending = 0
+        self.forecast = self._forecast_factory() if self._forecast_factory else None
+        for unit in self._units.values():
+            self._observe(unit)
 
     @property
     def car(self) -> Car:
@@ -125,17 +138,19 @@ class Simulation:
 
     def advance(self, until_ms: int) -> tuple[Event, ...]:
         self._clock.advance(until_ms)
+        if self.forecast:
+            self.forecast.advance(min(self.now, self.horizon_ms))
         batch = tuple(self._events)
         self._events.clear()
         return batch
 
     def advance_until_idle(self, until_ms: int) -> tuple[Event, ...]:
-        """Stop at final door closure even when a playback tick spans several trips."""
+        """Drain passenger trips and any finite parking work, respecting the horizon."""
         if self._clock.paused or until_ms < self.now:
             return self.advance(until_ms)
         milliseconds(until_ms)
         events = []
-        while self.pending and (
+        while (self.pending or self.parking_pending) and (
             self.now < until_ms or self._clock.next_deadline == self.now
         ):
             events.extend(self.advance(min(until_ms, self._clock.next_deadline)))
@@ -229,7 +244,9 @@ class Simulation:
                 else 0,
                 request.destination if kind == "arrival" else None,
                 request.source,
-                unit.id if unit and self.building.cars else None,
+                unit.id
+                if unit and (self.building.cars or self.parking.policy != "last")
+                else None,
                 reason,
             )
         )
@@ -247,6 +264,8 @@ class Simulation:
             "up" if request.destination > request.origin else "down",
         )
         self._calls.append(call)
+        if self.forecast:
+            self.forecast.call(min(call.time_ms, self.horizon_ms), call.origin)
         if self.building.cars:
             allowed = frozenset(
                 u.id for u in self._units.values() if self._compatible(u, request)
@@ -319,6 +338,12 @@ class Simulation:
             or self._calls[call.seq] != call
         ):
             raise RuntimeError("Stale or ineligible assignment")
+        idle = unit.standby
+        if idle.deadline_ms is not None or idle.target is not None:
+            self._parking_event(
+                unit, "parking_cancelled", "Passenger service takes priority"
+            )
+        idle.clear()
         self._waiting.pop(call.request_id, None)
         unit.active = self._requests.pop(call.request_id)
         self._emit("assigned", request, unit=unit, reason=reason)
@@ -362,6 +387,8 @@ class Simulation:
             unit.car = unit.car.transfer(trip.count, capacity=unit.profile.capacity)
             unit.boarded_at = self.now
             self._emit("boarded", trip, unit=unit, wait_ms=self.now - trip.time_ms)
+            if self.forecast:
+                self.forecast.boarded(self._events[-1].count)
         else:
             if unit.car.floor != trip.destination:
                 raise RuntimeError("Invalid exit")
@@ -394,3 +421,163 @@ class Simulation:
             self._schedule_dispatch()
         else:
             self._dispatch()
+
+        if self.parking.policy != "last":
+            self._clock.schedule(0, Stage.PARK, lambda: self._observe(unit))
+
+    @property
+    def parking_pending(self) -> bool:
+        return any(
+            u.standby.deadline_ms is not None or u.standby.target is not None
+            for u in self._units.values()
+        )
+
+    def parking_status(self, key: str) -> dict:
+        return self._units[key].standby.status()
+
+    def _parking_event(self, unit: _Unit, kind: str, reason: str | None = None) -> None:
+        self._events.append(
+            Event(
+                self._next_seq,
+                self.now,
+                kind,
+                None,
+                unit.car,
+                car_id=unit.id,
+                source="parking",
+                reason=reason,
+            )
+        )
+        self._next_seq += 1
+
+    def _position(self, unit: _Unit) -> Position:
+        profile = unit.profile
+        stops = tuple(
+            f.number
+            for f in self.building.floors
+            if (profile.floors is None or f.number in profile.floors)
+            and (not f.staff_only or profile.roles == ("staff",))
+        )
+        target = unit.standby.target
+        return Position(
+            unit.id,
+            unit.car.floor if target is None else target,
+            profile.floor_ms,
+            stops,
+            profile.group,
+        )
+
+    def _prediction(self) -> Forecast | None:
+        if self.forecast is None:
+            return None
+        self.forecast.advance(min(self.now, self.horizon_ms))
+        return self.forecast.predict()
+
+    def _observe(self, unit: _Unit) -> None:
+        if (
+            self.parking.policy == "last"
+            or not unit.idle
+            or (self.horizon_ms and self.now >= self.horizon_ms)
+        ):
+            return
+        # Estimate recent intervals using only calls which have already arrived.
+        recent = self._calls[-11:]
+        gap = (
+            (recent[-1].time_ms - recent[0].time_ms) / (len(recent) - 1)
+            if len(recent) > 1
+            else None
+        )
+        delay = delay_ms(
+            self.parking,
+            self._position(unit),
+            self._prediction(),
+            sum(u.idle for u in self._units.values()),
+            sum(u.car.available for u in self._units.values()),
+            len(self._requests),
+            gap,
+        )
+        unit.standby.since_ms = self.now
+        self._arm(unit, delay)
+
+    def _arm(self, unit: _Unit, delay: int) -> None:
+        idle = unit.standby
+        deadline = max(self.now + delay, idle.cooldown_until)
+        if self.horizon_ms and deadline >= self.horizon_ms:
+            if idle.reason is None:
+                idle.reason = "Hold through end of demand window"
+            return
+        idle.deadline_ms = deadline
+        idle.generation += 1
+        token = idle.generation
+        self._clock.schedule(
+            deadline - self.now, Stage.PARK, lambda: self._evaluate(unit, token)
+        )
+
+    def _review_later(self, unit: _Unit) -> None:
+        # Reassess at the next forecast boundary only during monitored demand.
+        if self.horizon_ms and self.parking.policy != "lobby":
+            self._arm(unit, MINUTE_MS - self.now % MINUTE_MS)
+
+    def _evaluate(self, unit: _Unit, token: int) -> None:
+        idle = unit.standby
+        if token != idle.generation or not unit.idle:
+            return
+        idle.deadline_ms = None
+        position = self._position(unit)
+        fleet = tuple(
+            self._position(u)
+            for u in self._units.values()
+            if u.idle or u.standby.target is not None
+        )
+        plan = choose(self.parking, position, fleet, self._prediction(), idle.previous)
+        idle.reason = plan.reason
+        elapsed = self.now - idle.since_ms
+        self._parking_event(
+            unit,
+            "parking_started" if plan.target is not None else "parking_decision",
+            f"{self.parking.policy} · idle {elapsed / 1000:g} s · {plan.reason}",
+        )
+        if plan.target is None:
+            self._review_later(unit)
+            return
+        idle.target = plan.target
+        idle.previous = unit.car.floor
+        self._park_segment(unit)
+
+    def _park_segment(self, unit: _Unit) -> None:
+        idle = unit.standby
+        target = idle.target
+        if target is None or not unit.idle:
+            return
+        stops = self._position(unit).stops
+        if target not in stops:
+            raise RuntimeError("Ineligible parking target")
+        # A passenger can take ownership at the next accessible landing.
+        start = unit.car.floor
+        direction = 1 if target > start else -1
+        landing = next(
+            f
+            for f in range(start + direction, target + direction, direction)
+            if f in stops
+        )
+        unit.car = unit.car.transition(State.MOVING, landing, floors=stops)
+        unit.heading = direction
+        self._parking_event(unit, "parking_departed")
+        self._after(
+            abs(start - landing) * unit.profile.floor_ms, unit, self._parking_landed
+        )
+
+    def _parking_landed(self, unit: _Unit) -> None:
+        idle = unit.standby
+        unit.car = unit.car.transition(State.CLOSED).transition(State.IDLE)
+        self._parking_event(unit, "parking_landed")
+        idle.cooldown_until = self.now + self.parking.cooldown_seconds * 1000
+        self._schedule_dispatch()
+        if unit.car.floor == idle.target:
+            idle.target = None
+            idle.since_ms = self.now
+            idle.reason = f"Parked at L{unit.car.floor}"
+            if self.horizon_ms and self.parking.policy != "lobby":
+                self._clock.schedule(0, Stage.PARK, lambda: self._observe(unit))
+        else:
+            self._clock.schedule(0, Stage.PARK, lambda: self._park_segment(unit))

@@ -58,7 +58,11 @@ export function Forecast({ view }: { view: View }) {
         <summary>Model evidence</summary>
         <p className="detail">
           {model.version} ·{" "}
-          {model.fallback ? "Conventional fallback" : "Advisory only"}
+          {model.fallback
+            ? "Conventional fallback"
+            : ["last", "lobby"].includes(view.scenario.parking.policy)
+              ? "Advisory only"
+              : "Used for idle parking"}
         </p>
         {manual ? (
           <p className="detail">

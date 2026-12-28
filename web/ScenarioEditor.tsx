@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LearningEditor } from "./Forecast";
 import { FleetEditor } from "./FleetEditor";
+import { ParkingEditor } from "./ParkingEditor";
 import { Numeric } from "./Numeric";
 import { type FloorConfig, type Scenario, type View } from "./session";
 
@@ -341,6 +342,15 @@ export function ScenarioEditor({
           setDraft((current) => ({
             ...current,
             learning: { ...current.learning, ...patch },
+          }))
+        }
+      />
+      <ParkingEditor
+        settings={draft.parking}
+        change={(patch) =>
+          setDraft((current) => ({
+            ...current,
+            parking: { ...current.parking, ...patch },
           }))
         }
       />
