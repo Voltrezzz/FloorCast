@@ -547,3 +547,21 @@ test("phone header fits while the live socket reconnects", async ({ page }) => {
     ).toBe(width);
   }
 });
+
+test("saved elevation preference defers the Three.js model", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  const paths: string[] = [];
+  page.on("request", (request) => paths.push(new URL(request.url()).pathname));
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "2D", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  expect(paths.some((path) => /\/Model-.*\.js$/.test(path))).toBe(false);
+  await page.getByRole("button", { name: "3D", exact: true }).click();
+  await expect(page.locator("canvas")).toBeVisible();
+  expect(paths.some((path) => /\/Model-.*\.js$/.test(path))).toBe(true);
+});

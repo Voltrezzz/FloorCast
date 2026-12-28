@@ -74,7 +74,13 @@ export default function Blueprint(props: Props) {
     ctx?.getExtension("WEBGL_lose_context")?.loseContext();
     return !!ctx;
   });
-  const [flat, setFlat] = useState(!supported);
+  const [flat, setFlat] = useState(
+    () => !supported || localStorage.getItem("floorcast-view") === "2d",
+  );
+  const selectView = (useElevation: boolean) => {
+    localStorage.setItem("floorcast-view", useElevation ? "2d" : "3d");
+    setFlat(useElevation);
+  };
   const [orbit, setOrbit] = useState(true);
   const labels = useRef<(HTMLButtonElement | null)[]>([]);
   const command = useRef<(action: CameraAction) => void>(() => {});
@@ -93,7 +99,7 @@ export default function Blueprint(props: Props) {
         <Elevation {...props} />
       ) : (
         <>
-          <Suspense fallback={<p className="loading">Loading building…</p>}>
+          <Suspense fallback={<Elevation {...props} />}>
             <Model
               {...props}
               orbit={orbit}
@@ -158,11 +164,11 @@ export default function Blueprint(props: Props) {
         <button
           disabled={!supported}
           aria-pressed={!flat}
-          onClick={() => setFlat(false)}
+          onClick={() => selectView(false)}
         >
           3D
         </button>
-        <button aria-pressed={flat} onClick={() => setFlat(true)}>
+        <button aria-pressed={flat} onClick={() => selectView(true)}>
           2D
         </button>
       </div>

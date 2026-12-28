@@ -2,15 +2,47 @@
 
 import asyncio
 import json
+import os
+import sys
 from collections.abc import Callable
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
 
 from .archive_api import export
-from .benchmarks import Manifest, report
+from .benchmarks import Manifest
 from .storage import Archive, owner_key, timestamp
 from .viewer import Viewer
+
+
+async def run_experiment(spec: Manifest) -> dict:
+    """Use a fresh interpreter without forwarding service credentials."""
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-m",
+        "floorcast.benchmarks",
+        "--stdin",
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+        env={"PATH": os.defpath, "PYTHONUTF8": "1"},
+    )
+    try:
+        stdout, _ = await asyncio.wait_for(
+            process.communicate(spec.model_dump_json().encode()), timeout=60
+        )
+    finally:
+        if process.returncode is None:
+            try:
+                process.kill()
+            except ProcessLookupError:
+                pass
+            await process.wait()
+    if process.returncode:
+        raise ValueError(
+            "Experiment could not complete. Check scenario size and parameters."
+        )
+    return json.loads(stdout)
 
 
 def register_benchmarks(
@@ -42,7 +74,11 @@ def register_benchmarks(
             raise HTTPException(429, "Another experiment is running")
         async with running:
             try:
-                result = await asyncio.to_thread(report, spec)
+                result = await run_experiment(spec)
+            except TimeoutError as exc:
+                raise HTTPException(
+                    504, "Experiment exceeded 60 seconds. Use the CLI for a longer run."
+                ) from exc
             except ValueError as exc:
                 raise HTTPException(422, str(exc)) from exc
             db = storage().db
