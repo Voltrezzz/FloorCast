@@ -568,3 +568,34 @@ test("saved elevation preference defers the Three.js model", async ({
   await expect(page.locator("canvas")).toBeVisible();
   expect(paths.some((path) => /\/Model-.*\.js$/.test(path))).toBe(true);
 });
+
+test("transfer a building to an isolated phone without sharing run history", async ({
+  browser,
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Building and demand" }).click();
+  const editor = page.getByRole("dialog");
+  await editor.getByLabel("Name", { exact: true }).fill("Transfer tower");
+  const pending = page.waitForEvent("download");
+  await editor.getByRole("button", { name: "Export JSON" }).click();
+  const file = await pending;
+  const desktop = await (await page.request.get("/api/archive")).json();
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await phone.goto(page.url());
+    await phone.getByRole("button", { name: "Building and demand" }).click();
+    await phone.getByLabel("Import JSON and restart").setInputFiles({
+      name: file.suggestedFilename(),
+      mimeType: "application/json",
+      buffer: await (await import("node:fs/promises")).readFile(await file.path()),
+    });
+    await expect(phone.getByText("Transfer tower", { exact: true })).toBeVisible();
+    const mobile = await (await phone.request.get(new URL("/api/archive", page.url()).href)).json();
+    expect(mobile.runs).toHaveLength(2);
+    expect(mobile.runs.map((run: { id: number }) => run.id)).not.toContain(desktop.runs[0].id);
+    expect(await (await page.request.get("/api/archive")).json()).toEqual(desktop);
+  } finally {
+    await phone.close();
+  }
+});
