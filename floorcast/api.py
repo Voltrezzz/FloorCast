@@ -175,7 +175,9 @@ def create_app(
         key = request.cookies["floorcast"]
         save(key, run)
         try:
-            run.configure(now, config.scenario)
+            run.configure(
+                now, config.scenario, archive.training_rows(key, config.scenario)
+            )
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
         run.last_seen = now

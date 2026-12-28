@@ -67,7 +67,7 @@ test("phone layout, no WebGL, pause, resync, manual call and reset", async ({
   await expect(page.locator(".clock time")).toHaveText(time);
   await page.getByLabel("Simulation speed").selectOption("10");
   await button("Play").click();
-  await expect(page.getByText("Complete")).toBeVisible();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
   await expect(page.locator(".clock time")).toHaveText("00:00:10");
   await button("Add request").click();
   const dialog = page.getByRole("dialog");
@@ -78,7 +78,7 @@ test("phone layout, no WebGL, pause, resync, manual call and reset", async ({
   await dialog.getByLabel("To", { exact: true }).selectOption("0");
   await dialog.getByRole("button", { name: "Add request" }).click();
   await button("Play").click();
-  await expect(page.getByText("Complete")).toBeVisible();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
   await expect(page.locator(".clock time")).toHaveText("00:00:20");
   await button("Reset simulation").click();
   await expect(page.locator(".clock time")).toHaveText("00:00:00");
@@ -132,7 +132,7 @@ test("edit a basement and serve a group in a configured run", async ({
   await request.getByRole("button", { name: "Add request" }).click();
   await page.getByLabel("Simulation speed").selectOption("360");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.getByText("Complete")).toBeVisible();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
   await expect(page.getByText("3 passengers exited")).toBeAttached();
   await expect(page.locator(".clock time").first()).toHaveText("00:01:00");
 
@@ -279,7 +279,7 @@ test("fleet controls, separate cabins, access denial and urgent service", async 
   await expect(page.locator(".car-row").last()).toContainText("moving");
   await page.getByLabel("Simulation speed").selectOption("10");
   await button("Play").click();
-  await expect(page.getByText("Complete")).toBeVisible();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
   await expect(page.locator(".pair strong").last()).toHaveText("4");
   await expect(page.getByText("Unserved calls").locator("..")).toContainText(
     "1",
@@ -302,4 +302,62 @@ test("fleet controls, separate cabins, access denial and urgent service", async 
   await expect(page.locator(".car-row")).toHaveCount(1);
   await expect(page.locator(".policy")).toHaveText("FCFS");
   expect(errors).toEqual([]);
+});
+
+test("learn pickup origins and rates without leaking a future party", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const dialog = page.getByRole("dialog");
+  const panel = page.getByRole("region", { name: "Demand forecast" });
+  await button("Building and demand").click();
+  await dialog.getByLabel("Mode").selectOption("hybrid");
+  await dialog.getByLabel("Demand window (min)").fill("2");
+  await dialog.getByLabel("Trips per person · hour").fill("0");
+  await dialog.getByLabel("Cabin capacity").fill("3");
+  await dialog.getByLabel("Cold start").selectOption("prior");
+  await dialog.getByLabel("Prior calls per hour").fill("60");
+  await dialog.getByLabel("Prior strength").fill("1");
+  await button("Apply and start new run").click();
+  await expect(panel.getByText("Prior only")).toBeVisible();
+  await expect(panel.getByText("Calls / min").locator("..")).toContainText(
+    "1.00",
+  );
+  await expect(
+    panel.getByText("Est. riders / min").locator(".."),
+  ).toContainText("—");
+  await button("Add request").click();
+  await dialog.getByLabel("Passengers").fill("3");
+  await dialog.getByRole("button", { name: "Add request" }).click();
+  await expect(panel.getByText("1 call", { exact: true })).toBeVisible();
+  await expect(panel.locator(".probability").last()).toContainText("58.3%");
+  await expect(
+    panel.getByText("Est. riders / min").locator(".."),
+  ).toContainText("—");
+  await page.getByLabel("Simulation speed").selectOption("360");
+  await button("Play").click();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
+  await panel.getByText("Model evidence").click();
+  await expect(panel.getByText("Observed minutes").locator("..")).toContainText(
+    "2",
+  );
+  await expect(panel.getByText("Call MAE").locator("..")).toContainText("0.50");
+  await expect(
+    panel.getByText("Est. riders / min").locator(".."),
+  ).toContainText("1.99");
+  await page.reload();
+  await expect(panel.getByText("1 call", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  await button("Data archive").click();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("link", { name: "Forecast JSON" }).click();
+  expect((await download).suggestedFilename()).toMatch(/forecast-\d+\.json$/);
+  await button("Close").click();
+  await button("Reset simulation").click();
+  await expect(panel.getByText("Prior only")).toBeVisible();
 });

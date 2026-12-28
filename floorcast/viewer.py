@@ -8,6 +8,7 @@ from statistics import mean, median
 from .config import Group, Role, Scenario
 from .demand import MAX_REQUESTS, generate
 from .domain import Event, Request
+from .forecast import HistoryRows, LiveForecast
 from .simulation import Simulation
 
 
@@ -20,18 +21,28 @@ class Viewer:
         self.revision = 1
         self.scenario = Scenario()
         self._arrivals: tuple[Request, ...] = ()
+        self._history: HistoryRows = ()
         self.reset(now)
 
-    def configure(self, now: int, scenario: Scenario) -> None:
+    def configure(
+        self, now: int, scenario: Scenario, history: HistoryRows = ()
+    ) -> None:
         arrivals = generate(scenario)
         self.scenario = scenario
         self._arrivals = arrivals
+        self._history = history
         self.revision += 1
         self.reset(now)
 
     def reset(self, now: int) -> None:
         building = self.scenario.building
         self.sim = Simulation(building=building)
+        self.forecast = LiveForecast(
+            building.floors,
+            self.scenario.learning,
+            self.scenario.demand.start(),
+            self._history,
+        )
         self.running = False
         self.speed = 1
         self.updated = now
@@ -173,6 +184,10 @@ class Viewer:
                 observed.update(car_id=event.car_id, reason=event.reason)
                 if event.car_id is None:
                     observed["target"] = None
+            if observed["kind"] == "arrival":
+                self.forecast.call(min(event.time_ms, self.horizon), observed["floor"])
+            elif observed["kind"] == "boarded":
+                self.forecast.boarded(observed["count"])
             self.events.append(observed)
             self.uncommitted.append(
                 (
@@ -188,6 +203,8 @@ class Viewer:
                     },
                 )
             )
+
+        self.forecast.advance(min(self.sim.now, self.horizon))
 
     def advance_to(self, target: int) -> None:
         if self.sim.now < self.horizon:
@@ -209,6 +226,7 @@ class Viewer:
         waits = sorted(self.waits)
         return {
             "cursor": self.cursor,
+            "forecast": self.forecast.snapshot(),
             "running": self.running,
             "speed": self.speed,
             "time_ms": self.sim.now,

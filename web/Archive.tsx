@@ -6,6 +6,7 @@ type Run = {
   state: string;
   time_ms: number;
   event_count: number;
+  has_forecast: number;
 };
 type Dataset = {
   id: number;
@@ -233,6 +234,15 @@ function Browse({
             download="floorcast-scenario.json"
           >
             Scenario JSON
+          </a>
+        )}
+        {"has_forecast" in item && !!item.has_forecast && (
+          <a
+            className="archive-action"
+            href={endpoint + "/forecast"}
+            download={"floorcast-forecast-" + item.id + ".json"}
+          >
+            Forecast JSON
           </a>
         )}
       </div>

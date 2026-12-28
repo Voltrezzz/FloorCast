@@ -134,7 +134,22 @@ class Demand(Settings):
         return self.minutes * 60_000
 
 
+class History(Settings):
+    dataset_id: int = Field(ge=1, le=2**53 - 1)
+    version: int = Field(ge=1, le=10000)
+    timezone: Label = "UTC"
+
+
+class Learning(Settings):
+    cold_start: Literal["pure", "prior"] = "pure"
+    prior_strength: float = Field(default=3, ge=0.1, le=100)
+    prior_calls_hour: float = Field(default=30, ge=0.1, le=6000)
+    half_life_minutes: int = Field(default=30, ge=1, le=1440)
+    history: History | None = None
+
+
 class Scenario(Settings):
+    learning: Learning = Learning()
     schema_version: Literal[1] = 1
     building: Building = Building()
     demand: Demand = Demand()

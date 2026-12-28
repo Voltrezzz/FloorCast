@@ -25,6 +25,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { Forecast } from "./Forecast";
 import { RequestForm } from "./RequestForm";
 import { recordedReplay, useSession, type Entry, type View } from "./session";
 import "@fontsource-variable/inter";
@@ -99,6 +100,7 @@ function Telemetry({
           <Metric label="Empty travel">{view.empty_floors} fl</Metric>
         </dl>
       </section>
+      {!recordedReplay && <Forecast view={view} />}
       <section>
         <h2>
           <ArrowUpDown />

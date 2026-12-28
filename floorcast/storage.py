@@ -6,8 +6,11 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .config import Scenario
+from .datasets import normalize_time
+from .forecast import MINUTE_MS, HistoryRows
 from .viewer import Viewer
 
 SCHEMA = """
@@ -76,11 +79,74 @@ class Archive:
                 PRAGMA user_version=2;
                 COMMIT;
             """)
-        elif version != 2:
+            version = 2
+        if version == 2:
+            self.db.executescript("""
+                BEGIN IMMEDIATE;
+                CREATE TABLE demand_models (
+                    run_id INTEGER PRIMARY KEY REFERENCES runs(id),
+                    parameters TEXT NOT NULL,
+                    forecast TEXT NOT NULL
+                );
+                PRAGMA user_version=3;
+                COMMIT;
+            """)
+        elif version != 3:
             raise RuntimeError("Unsupported FloorCast database version")
 
     def close(self) -> None:
         self.db.close()
+
+    def training_rows(self, key: str, scenario: Scenario) -> HistoryRows:
+        """Pin an owner-scoped import prefix and read only pre-run origins."""
+        history = scenario.learning.history
+        if history is None:
+            return ()
+        row = self.db.execute(
+            """
+            SELECT scenario FROM datasets
+            JOIN scenario_versions USING(owner, revision)
+            WHERE datasets.owner=? AND datasets.id=? AND datasets.version>=?
+        """,
+            (owner_key(key), history.dataset_id, history.version),
+        ).fetchone()
+        if row is None:
+            raise ValueError("No matching dataset version in this session")
+        building = Scenario.model_validate_json(row["scenario"]).building
+        if (building.name, building.floors) != (
+            scenario.building.name,
+            scenario.building.floors,
+        ):
+            raise ValueError(
+                "Use history from the same building and floor configuration"
+            )
+        try:
+            zone = ZoneInfo(history.timezone)
+            cutoff = normalize_time(scenario.demand.start(), zone)
+            rows = self.db.execute(
+                """
+                SELECT observed_at, origin FROM observations
+                WHERE dataset_id=? AND version<=? AND observed_at<?
+                ORDER BY observed_at,id
+            """,
+                (history.dataset_id, history.version, cutoff),
+            )
+            # Sort again by wall time across a possible autumn clock change.
+            return tuple(
+                sorted(
+                    (
+                        datetime.fromisoformat(r["observed_at"])
+                        .astimezone(zone)
+                        .replace(tzinfo=None),
+                        r["origin"],
+                    )
+                    for r in rows
+                )
+            )
+        except (ZoneInfoNotFoundError, OverflowError, ValueError) as error:
+            raise ValueError(
+                "Check the building time zone and choose an unambiguous start time"
+            ) from error
 
     def save(self, key: str, run: Viewer, *, new: bool = False) -> None:
         owner = owner_key(key)
@@ -137,6 +203,23 @@ class Archive:
                     for e, public in run.uncommitted
                 ),
             )
+            if (
+                new
+                or run.uncommitted
+                or run.sim.now // MINUTE_MS != run.saved_ms // MINUTE_MS
+            ):
+                self.db.execute(
+                    """
+                    INSERT INTO demand_models VALUES (?, ?, ?)
+                    ON CONFLICT(run_id) DO UPDATE SET
+                      parameters=excluded.parameters,forecast=excluded.forecast
+                """,
+                    (
+                        run_id,
+                        json.dumps(run.forecast.checkpoint()),
+                        json.dumps(run.forecast.snapshot()),
+                    ),
+                )
             state = (
                 "complete"
                 if not run.can_play
@@ -165,7 +248,8 @@ class Archive:
         if row is None:
             return None
         run = Viewer(now)
-        run.configure(now, Scenario.model_validate_json(row["scenario"]))
+        scenario = Scenario.model_validate_json(row["scenario"])
+        run.configure(now, scenario, self.training_rows(key, scenario))
         for entry in self.db.execute(
             "SELECT * FROM run_inputs WHERE run_id=? ORDER BY rowid", (row["id"],)
         ):
@@ -198,6 +282,16 @@ class Archive:
             for event in saved
         ]:
             raise RuntimeError("Saved simulation events differ from replay")
+        # As with the simulator, restore by replay and verify the saved parameters.
+        # Pre-v3 runs have no model record until the first new observation.
+        model = self.db.execute(
+            "SELECT parameters,forecast FROM demand_models WHERE run_id=?", (row["id"],)
+        ).fetchone()
+        if model and (
+            json.loads(model["parameters"]) != run.forecast.checkpoint()
+            or json.loads(model["forecast"]) != run.forecast.snapshot()
+        ):
+            raise RuntimeError("Saved demand model differs from replay")
         run.run_id = row["id"]
         run.saved_ms = row["time_ms"]
         run.revision = row["revision"]
@@ -227,6 +321,7 @@ class Archive:
                 dict(row)
                 for row in self.db.execute(
                     """SELECT id, revision, state, time_ms, recorded_at,
+                        EXISTS(SELECT 1 FROM demand_models WHERE run_id=runs.id) AS has_forecast,
                         (SELECT COUNT(*) FROM run_events WHERE run_id=runs.id) AS event_count
                         FROM runs WHERE owner=? ORDER BY id DESC""",
                     (owner,),

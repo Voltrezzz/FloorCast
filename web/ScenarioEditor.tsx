@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LearningEditor } from "./Forecast";
 import { FleetEditor } from "./FleetEditor";
 import { Numeric } from "./Numeric";
 import { type FloorConfig, type Scenario, type View } from "./session";
@@ -279,59 +280,70 @@ export function ScenarioEditor({
             <option value="hybrid">Hybrid</option>
           </select>
         </label>
-        {demand.mode !== "manual" && (
-          <div className="editor-grid">
-            <label>
-              Start (building time)
-              <input
-                required
-                type="datetime-local"
-                value={demand.starts_at}
-                onChange={(event) =>
-                  updateDemand({ starts_at: event.target.value })
+        <div className="editor-grid">
+          <label>
+            Start (building time)
+            <input
+              required
+              type="datetime-local"
+              value={demand.starts_at}
+              onChange={(event) =>
+                updateDemand({ starts_at: event.target.value })
+              }
+            />
+          </label>
+          {demand.mode !== "manual" && (
+            <>
+              <Numeric
+                label="Seed"
+                min={0}
+                max={4294967295}
+                value={demand.seed}
+                change={(seed) => updateDemand({ seed })}
+              />
+              <Numeric
+                label="Demand window (min)"
+                min={1}
+                max={1440}
+                value={demand.minutes}
+                change={(minutes) => updateDemand({ minutes })}
+              />
+              <Numeric
+                label="Trips per person · hour"
+                min={0}
+                max={2}
+                step={0.01}
+                value={demand.trips_per_person_hour}
+                change={(trips_per_person_hour) =>
+                  updateDemand({ trips_per_person_hour })
                 }
               />
-            </label>
-            <Numeric
-              label="Seed"
-              min={0}
-              max={4294967295}
-              value={demand.seed}
-              change={(seed) => updateDemand({ seed })}
-            />
-            <Numeric
-              label="Demand window (min)"
-              min={1}
-              max={1440}
-              value={demand.minutes}
-              change={(minutes) => updateDemand({ minutes })}
-            />
-            <Numeric
-              label="Trips per person · hour"
-              min={0}
-              max={2}
-              step={0.01}
-              value={demand.trips_per_person_hour}
-              change={(trips_per_person_hour) =>
-                updateDemand({ trips_per_person_hour })
-              }
-            />
-            <Numeric
-              label="Maximum party"
-              min={1}
-              max={
-                building.cars.length
-                  ? Math.max(...building.cars.map((c) => c.capacity))
-                  : Number.isFinite(building.capacity)
-                    ? building.capacity
-                    : 24
-              }
-              value={demand.max_party}
-              change={(max_party) => updateDemand({ max_party })}
-            />
-          </div>
-        )}
+              <Numeric
+                label="Maximum party"
+                min={1}
+                max={
+                  building.cars.length
+                    ? Math.max(...building.cars.map((c) => c.capacity))
+                    : Number.isFinite(building.capacity)
+                      ? building.capacity
+                      : 24
+                }
+                value={demand.max_party}
+                change={(max_party) => updateDemand({ max_party })}
+              />
+            </>
+          )}
+        </div>
       </fieldset>
+      <LearningEditor
+        settings={draft.learning}
+        change={(patch) =>
+          setDraft((current) => ({
+            ...current,
+            learning: { ...current.learning, ...patch },
+          }))
+        }
+      />
       {(fileError || error) && <p role="alert">{fileError || error}</p>}
       <button className="primary" disabled={disabled}>
         Apply and start new run

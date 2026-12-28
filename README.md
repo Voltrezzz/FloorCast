@@ -48,6 +48,16 @@ Each browser session has its own archive. Tabs sharing a cookie share controls, 
 
 The interactive controls require the Python server. The GitHub Pages build plays a recorded single-car simulation. It has no live control or archive API.
 
+### Watch demand learning
+
+Open **Building and demand** and choose automatic or hybrid mode. Under **Demand learning**, select **Pure** to learn from observations alone or **Residential prior** to start with adjustable assumptions. Apply the scenario, select 60× playback and press Play. In **Demand forecast**, watch pickup probabilities change with arriving calls. Expand **Model evidence** for uncertainty, monitored minutes, boarding samples and prediction errors.
+
+A dash means the estimate is unavailable. A quiet monitored minute contributes zero calls. Manual mode tracks origins without assuming that the time spent serving trips measures demand. Forecasts are advisory. Service continues under the selected dispatcher.
+
+To reuse an import, choose **Historical origins** and set the building time zone. Only pickup locations before the run start from the selected version and matching building are included. Reset restarts learning from the same settings and history. Download **Forecast JSON** for a saved run from **Data archive**. Back up a retained SQLite archive before upgrading to schema version 3.
+
+Run `.venv/bin/python -m scripts.compare_forecasts` for the chronological baseline comparison. See [evaluation](docs/EXPERIMENTS.md#phase-6-walk-forward-forecasts) and [the model equations](docs/THEORY.md#phase-6-forecast-mathematics).
+
 ### Inspect and import data
 
 Open **Data archive** in the header. **Simulation runs** shows observed events, supports floor and origin filters, and exports the event trace and its scenario revision. **Imported datasets** shows source versions, normalized rows, and import history, with CSV, JSON and Excel exports. Archive a dataset before replacing observations for the same source. Archived rows remain available.

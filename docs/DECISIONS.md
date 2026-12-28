@@ -45,3 +45,11 @@
 - Preserve non-preemptive service and one party per car. Reconsider queued calls as a batch when cars return. Never replace an onboard obligation. Dynamic withdrawals belong to Phase 8.
 - Use a fixed synthetic 75 kg per passenger when no total load is supplied and a 60-second waiting promotion for baseline fairness. Neither value is a calibrated real-world estimate. Log the pickup cost. Evaluate full parking and energy objectives in their respective phases.
 - Persist manual service requirements through an additive SQLite migration. Keep replay compatible with older rows and serve the existing single-car Pages replay unchanged.
+
+## Phase 6 — adaptive demand learning
+
+- Use versioned statistical models with one model per run and immutable scenario settings. Reset reproduces the same cold start or pinned history. Reusing earlier simulations automatically would train on future calls when replaying a seed. Imported history is an explicit choice.
+- Base floor demand on one observed pickup per hall call, including denied calls. Admit party size only at boarding. Estimate rider flow from the average observed party size and predicted call rate. Waiting and denied parties can bias this proxy. A future counting model needs its own uncertainty and missingness handling.
+- Learn rates on complete minutes of monitored automatic or hybrid demand. Avoid treating service time in manual mode, end-of-run drain or gaps in imported files as demand exposure. Keep current-minute locations useful for the live next-origin display while scoring only predictions made from earlier bins.
+- Make priors, recency and evidence inspectable. Use interpretable weighted counts, explicit uncertainty and a two-window shift detector. The category assumption is residential. Keep advanced categories and group-specific forecasting pending. No new packages, paid inference, optimization or parking.
+- Preserve the single-writer recovery design. Commit a model checkpoint alongside events and replay to verify it. Scope historical training to an owner, matching building, dataset version and strict time cutoff. A configuration change leaves the preceding run's model and event history intact.

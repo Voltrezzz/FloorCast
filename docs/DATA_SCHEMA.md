@@ -61,3 +61,23 @@ Manual commands may specify role (passenger or staff), group (passenger, staff, 
 Snapshot cars contains id, car state, group, capacity and optional motion per cabin. Top-level car, capacity and motion still describe E1. Unserved counts calls. Waiting and served count passengers. Fleet event logs and archive rows include nullable car_id and reason. Assignments identify the rule, effective priority, pickup floor, distance and approach time. No car owns arrivals or unserved events. Internal single-car records prior to this extension default both new fields to null during replay.
 
 On first open, SQLite user_version 1 advances to 2 transactionally by adding role, service_group, urgent and load_kg to run_inputs. Existing commands receive the original passenger defaults. Existing event rows stay intact. Back up a retained database before upgrade. Older servers cannot open version 2.
+
+## Phase 6 forecast contract
+
+Scenario v1 accepts a `learning` object. Omission preserves the default pure start. Parameters are independent of traffic generation.
+
+| Field | Values | Default |
+|---|---|---|
+| cold_start | pure or prior | pure |
+| prior_calls_hour | 0.1–6,000 | 30 |
+| prior_strength | 0.1–100 equivalent calls | 3 |
+| half_life_minutes | 1–1,440 covered minutes | 30 |
+| history | null or dataset_id, version and IANA timezone | null, timezone defaults to UTC |
+
+For history, use the current session's dataset and the same building name and ordered floor definitions. The server loads only origins and observed times through the chosen import version. It converts the scenario start to UTC and filters strictly before that instant. Ambiguous or nonexistent local start times are rejected. `history` is a session-local reference, so transferring a scenario to a new database requires selecting the intended data again. Archive or later additions leave older version prefixes available for replay. Imported records carry no verified coverage duration.
+
+The REST and WebSocket view now includes `forecast`. Fields include version, status, fallback, calls_per_minute, count_sd, passengers_per_minute, observed_calls, historical_calls, minutes, boarded_parties and shifts. Floors carry number, probability and sd as fractions. Scores report the minutes and calls actually scored, MAE, origin log loss and top-floor calibration error. Unavailable numbers are null. Observed calls include the open minute. Minutes count only covered, closed intervals.
+
+SQLite user_version 3 adds `demand_models`, keyed by run_id. Parameters hold model version, cutoff, discounted hourly statistics, recent windows, drift state, partial counts, boarding totals and accumulated scores. The public forecast column stores the corresponding snapshot. The archive writes this row in the same transaction as inputs, events and the clock whenever a run starts, events occur or a minute closes. Replay verifies both stored payloads. A mismatch fails recovery. Older runs can replay without the new row. The next event or minute boundary creates it for an active legacy run.
+
+GET /api/archive/runs/{run_id}/forecast returns the owner's last saved public forecast. Missing, unowned or pre-upgrade snapshots return 404. The archive exposes a Forecast JSON download when has_forecast is set. Back up a retained archive before opening with newer software.

@@ -87,6 +87,23 @@ def register_archive(
             raise HTTPException(404, "Scenario revision not found")
         return Response(row["scenario"], media_type="application/json")
 
+    @app.get("/api/archive/runs/{run_id}/forecast")
+    async def forecast(request: Request, run_id: int):
+        row = (
+            storage()
+            .db.execute(
+                """
+            SELECT forecast FROM demand_models JOIN runs ON runs.id=demand_models.run_id
+            WHERE runs.owner=? AND runs.id=?
+        """,
+                (owner_key(key_for(request)), run_id),
+            )
+            .fetchone()
+        )
+        if row is None:
+            raise HTTPException(404, "No forecast checkpoint for this run")
+        return Response(row["forecast"], media_type="application/json")
+
     @app.get("/api/archive/runs/{run_id}")
     async def events(
         request: Request,

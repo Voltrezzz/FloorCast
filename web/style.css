@@ -983,3 +983,65 @@ dialog:not(.scenario-dialog) input[type="number"] {
 .shaft button[aria-pressed="true"] {
   background: #135c78;
 }
+
+.forecast h2 {
+  margin-bottom: 14px;
+}
+.forecast-status,
+.probability,
+.uncertainty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 12px var(--mono);
+}
+.forecast-status {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--subtle);
+  margin-bottom: 14px;
+}
+.forecast-status strong {
+  color: var(--mint);
+  font-weight: 500;
+}
+.forecast-status strong[data-status="drift"] {
+  color: #f7bc77;
+}
+.forecast .metric + .metric {
+  margin-top: 9px;
+}
+.forecast .detail {
+  margin: 14px 0 7px;
+  line-height: 1.55;
+}
+.probability {
+  margin-bottom: 6px;
+}
+.probability span:first-child {
+  min-width: 26px;
+}
+.probability span:last-child {
+  min-width: 48px;
+  text-align: right;
+}
+.probability > div {
+  flex: 1;
+  background: #243342;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.probability > div > div {
+  background: var(--mint);
+  height: 100%;
+}
+.forecast summary {
+  margin-top: 14px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #afd0ea;
+}
+.uncertainty {
+  flex-wrap: wrap;
+}

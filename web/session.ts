@@ -37,7 +37,15 @@ export type Elevator = {
   floors: number[] | null;
   available: boolean;
 };
+export type Learning = {
+  cold_start: "pure" | "prior";
+  half_life_minutes: number;
+  prior_calls_hour: number;
+  prior_strength: number;
+  history: null | { dataset_id: number; version: number; timezone: string };
+};
 export type Scenario = {
+  learning: Learning;
   schema_version: 1;
   building: {
     name: string;
@@ -76,6 +84,27 @@ export type Cabin = {
 };
 
 export type View = {
+  forecast: {
+    version: string;
+    status: "cold" | "prior" | "learning" | "ready" | "drift";
+    fallback: boolean;
+    calls_per_minute: number | null;
+    count_sd: number | null;
+    passengers_per_minute: number | null;
+    minutes: number;
+    observed_calls: number;
+    historical_calls: number;
+    boarded_parties: number;
+    shifts: number;
+    scores: {
+      minutes: number;
+      calls: number;
+      mae: number | null;
+      log_loss: number | null;
+      calibration_error: number | null;
+    };
+    floors: { number: number; probability: number | null; sd: number | null }[];
+  };
   cars: Cabin[];
   unserved: number;
   scenario: Scenario;
