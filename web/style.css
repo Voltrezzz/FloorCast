@@ -945,12 +945,34 @@ dialog:not(.scenario-dialog) input[type="number"] {
   position: sticky;
   top: 0;
 }
-@media (max-width: 370px) {
+@media (max-width: 420px) {
   header {
     gap: 5px;
   }
   .connection {
     font-size: 11px;
+  }
+}
+
+@media (max-width: 370px) {
+  header .logo {
+    display: none;
+  }
+  header {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  header h1 {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 340px) {
+  header {
+    gap: 1px;
+  }
+  .connection::before {
+    display: none;
   }
 }
 

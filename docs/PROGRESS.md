@@ -1,8 +1,8 @@
 # Public release — GitHub Pages
 
-The owner authorized publication of all source on Voltrezzz/FloorCast main and the static Pages replay. Pushed the full Phase 12 history through 3e1814a. [Deployment 8900951945](https://github.com/Voltrezzz/FloorCast/actions/runs/52278334840) succeeded. The separate first CI job failed during scripts/check.sh. Follow the latest main checks for resolution.
+The owner authorized publication of all source on Voltrezzz/FloorCast main and the static Pages replay. Pushed the full Phase 12 history through 3e1814a. [Deployment 8900951945](https://github.com/Voltrezzz/FloorCast/actions/runs/52278334840) succeeded. The separate CI check failed while reconnecting at phone width. The 390 px viewport expanded to 399 px. Reproduced with a delayed WebSocket and fixed the header spacing and logo breakpoints. Added regression coverage at 390, 375, 360 and 320 px without weakening the original assertion. Local rerun passed 202 Python, 13 frontend, 15 live browser and one Pages test, both builds and the HTTPS smoke check. See the latest main checks for final release status.
 
-The release workflow now tests the public URL after deployment with the same Playwright scenario used locally. The test checks the recorded viewer, the 3D canvas, the 2D switch, accelerated playback, exit, reset and absence of backend calls. TypeScript and local playback passed. The Python service and PostgreSQL have not been deployed. No paid services were activated.
+The release workflow now tests the public URL after deployment with the same Playwright scenario used locally. The test checks the recorded viewer, the 3D canvas, the 2D switch, accelerated playback, exit, reset and absence of backend calls. TypeScript, local playback and the [public replay test at fff8e56](https://github.com/Voltrezzz/FloorCast/actions/runs/52278640724) passed. The Python service and PostgreSQL have not been deployed. No paid services were activated.
 
 ---
 

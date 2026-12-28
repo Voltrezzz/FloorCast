@@ -533,3 +533,17 @@ test("paired reports survive reload and replay on mobile", async ({ page }) => {
   await panel.getByRole("button", { name: "Replay manifest" }).click();
   await expect(panel.getByText("Replay verified")).toBeVisible();
 });
+
+test("phone header fits while the live socket reconnects", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.routeWebSocket("**/api/live", () => {});
+  await page.goto("/");
+  await expect(page.getByText("Reconnecting")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [390, 375, 360, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+});
