@@ -23,8 +23,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
 from .archive_api import register_archive
-from .config import Group, Role, Scenario
+from .config import Category, Group, Role, Scenario
 from .maintenance import MaintenanceCommand
+from .profiles import preset
 from .storage import Archive
 from .viewer import Viewer
 
@@ -165,6 +166,10 @@ def create_app(
         if not run:
             raise HTTPException(403, "Invalid session or origin")
         return run
+
+    @app.get("/api/presets/{category}")
+    async def building_preset(category: Category) -> Scenario:
+        return preset(category)
 
     @app.put("/api/config")
     async def configure(request: Request, config: Configuration):

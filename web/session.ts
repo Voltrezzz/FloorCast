@@ -24,7 +24,15 @@ export type Entry = {
   target: number | null;
   count: number;
 };
-export const groups = ["passenger", "staff", "service", "express"] as const;
+export const groups = [
+  "passenger",
+  "staff",
+  "service",
+  "express",
+  "medical",
+  "freight",
+  "custom",
+] as const;
 export type Group = (typeof groups)[number];
 export type Role = "passenger" | "staff";
 export type Elevator = {
@@ -71,12 +79,31 @@ export type Sensors = {
   lobby: boolean;
   telemetry: boolean;
 };
+export const categories = {
+  residential: "Residential",
+  hospital: "Hospital",
+  office: "Office",
+  mall: "Shopping mall",
+  hotel: "Hotel",
+  education: "Education",
+  custom: "Custom",
+} as const;
+export type TrafficPeriod = {
+  days: "daily" | "weekdays" | "weekends";
+  start_hour: number;
+  end_hour: number;
+  multiplier: number;
+  preference: number;
+  origin: string | null;
+  destination: string | null;
+};
 export type Scenario = {
   sensors: Sensors;
   parking: Parking;
   learning: Learning;
   schema_version: 1;
   building: {
+    category: keyof typeof categories;
     name: string;
     cars: Elevator[];
     policy: "group" | "nearest" | "directional";
@@ -89,6 +116,11 @@ export type Scenario = {
     close_ms: number;
   };
   demand: {
+    periods: TrafficPeriod[];
+    off_peak: number;
+    staff_share: number;
+    medical_share: number;
+    urgent_share: number;
     mode: "manual" | "automatic" | "hybrid";
     seed: number;
     starts_at: string;

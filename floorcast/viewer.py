@@ -47,6 +47,7 @@ class Viewer:
                 self.scenario.learning,
                 self.scenario.demand.start(),
                 self._history,
+                category=building.category,
             ),
         )
         self.running = False
@@ -86,7 +87,10 @@ class Viewer:
                 arrival.destination,
                 count=arrival.count,
                 at_ms=arrival.time_ms,
-                source="synthetic",
+                source=arrival.source,
+                role=arrival.role,
+                group=arrival.group,
+                urgent=arrival.urgent,
             )
         if self.scenario.demand.mode == "manual":
             levels = building.floor_numbers

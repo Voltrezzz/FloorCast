@@ -1,10 +1,16 @@
+import { TrafficEditor } from "./TrafficEditor";
 import { SensorEditor } from "./Sensors";
 import { useState } from "react";
 import { LearningEditor } from "./Forecast";
 import { FleetEditor } from "./FleetEditor";
 import { ParkingEditor } from "./ParkingEditor";
 import { Numeric } from "./Numeric";
-import { type FloorConfig, type Scenario, type View } from "./session";
+import {
+  categories,
+  type FloorConfig,
+  type Scenario,
+  type View,
+} from "./session";
 
 const purposes = [
   "Lobby",
@@ -13,6 +19,18 @@ const purposes = [
   "Reception",
   "Workspace",
   "Retail",
+  "Canteen",
+  "Cafeteria",
+  "Conference hall",
+  "Hospital ward",
+  "Diagnostics",
+  "Operating theatre",
+  "Emergency department",
+  "Staff-only floor",
+  "Cinema",
+  "Gym",
+  "Hotel rooms",
+  "Classroom",
   "Custom",
 ];
 
@@ -27,6 +45,21 @@ export function ScenarioEditor({
   error: string;
   apply: (revision: number, scenario: unknown) => Promise<void>;
 }) {
+  const [loading, setLoading] = useState(false);
+  const [preset, setPreset] = useState(view.scenario.building.category);
+  async function loadPreset() {
+    setLoading(true);
+    setFileError("");
+    try {
+      const response = await fetch("/api/presets/" + preset);
+      if (!response.ok) throw new Error();
+      setDraft(await response.json());
+    } catch {
+      setFileError("Could not load this preset. Try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
   const [draft, setDraft] = useState(view.scenario);
   const [revision] = useState(view.revision);
   const [fileError, setFileError] = useState("");
@@ -34,6 +67,14 @@ export function ScenarioEditor({
   function updateBuilding(changes: Partial<Scenario["building"]>) {
     setDraft((current) => ({
       ...current,
+      ...(changes.cars?.length === 0 && {
+        demand: {
+          ...current.demand,
+          medical_share: 0,
+          staff_share: 0,
+          urgent_share: 0,
+        },
+      }),
       building: {
         ...current.building,
         ...changes,
@@ -70,6 +111,7 @@ export function ScenarioEditor({
   return (
     <form
       className="scenario-editor"
+      inert={loading}
       onSubmit={(event) => {
         event.preventDefault();
         setFileError("");
@@ -126,6 +168,47 @@ export function ScenarioEditor({
       </div>
       <fieldset>
         <legend>Building</legend>
+        <div className="editor-row">
+          <label>
+            Building preset
+            <select
+              value={preset}
+              disabled={loading}
+              onChange={(e) => setPreset(e.target.value as typeof preset)}
+            >
+              {Object.entries(categories).map(([key, name]) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={disabled || loading}
+            onClick={loadPreset}
+          >
+            {loading ? "Loading…" : "Load preset"}
+          </button>
+        </div>
+        <p className="detail">
+          Loading replaces the editor draft. Apply to start the run.
+        </p>
+        <label>
+          Category
+          <select
+            value={building.category}
+            onChange={(e) =>
+              updateBuilding({ category: e.target.value as typeof preset })
+            }
+          >
+            {Object.entries(categories).map(([key, name]) => (
+              <option key={key} value={key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Name
           <input
@@ -337,6 +420,9 @@ export function ScenarioEditor({
           )}
         </div>
       </fieldset>
+      {demand.mode !== "manual" && (
+        <TrafficEditor scenario={draft} change={updateDemand} />
+      )}
       <LearningEditor
         settings={draft.learning}
         change={(patch) =>
@@ -365,7 +451,7 @@ export function ScenarioEditor({
         }
       />
       {(fileError || error) && <p role="alert">{fileError || error}</p>}
-      <button className="primary" disabled={disabled}>
+      <button className="primary" disabled={disabled || loading}>
         Apply and start new run
       </button>
     </form>

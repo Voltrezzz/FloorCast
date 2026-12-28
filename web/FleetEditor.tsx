@@ -98,7 +98,7 @@ export function FleetEditor({
           </div>
           <p>
             Each car serves one party at a time. Switching back to FCFS clears
-            fleet restrictions.
+            fleet restrictions and staff and medical traffic shares.
           </p>
         </>
       )}

@@ -131,7 +131,8 @@ class Archive:
         if row is None:
             raise ValueError("No matching dataset version in this session")
         building = Scenario.model_validate_json(row["scenario"]).building
-        if (building.name, building.floors) != (
+        if (building.category, building.name, building.floors) != (
+            scenario.building.category,
             scenario.building.name,
             scenario.building.floors,
         ):

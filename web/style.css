@@ -1083,3 +1083,7 @@ dialog:not(.scenario-dialog) input[type="number"] {
   color: var(--subtle);
   overflow-wrap: anywhere;
 }
+.scenario-editor fieldset.period {
+  margin-top: 14px;
+  min-width: 0;
+}

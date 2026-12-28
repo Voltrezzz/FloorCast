@@ -90,3 +90,19 @@ Reproduce with `.venv/bin/python -m scripts.compare_sensors`. Seeds 17, 42 and 9
 | 90 | 0.9583 | 0.4933 | 0.0592 |
 
 With zero cargo, weight alone won for seeds 17 and 91. For seed 42 hybrid averaged 0.065 versus 0.1225 for weight. With cargo, hybrid had the lowest error on each seed. The alternating empty stops favor reconciliation. The experiment combines extra sensors with filtering and cannot isolate their individual effects. These results describe synthetic counts and provide no estimate of dispatch wait savings.
+
+## Phase 10 preset checks
+
+For each category, configure a fresh Viewer with the unedited preset, advance to 3,600,000 ms to allow drain and count actual arrivals, boarded passengers and unserved calls. All presets use seed 42, a 30-minute hybrid demand window, 0.6 trips per person-hour before schedule adjustment and parties up to three. Mall starts Saturday at 14:00 and the others Monday at 08:00. Each run completed before the drain limit. See tests/test_profiles.py.
+
+| Preset | Calls | Passengers served | Unserved calls |
+|---|---:|---:|---:|
+| Residential | 84 | 166 | 0 |
+| Hospital | 134 | 267 | 0 |
+| Office | 212 | 427 | 0 |
+| Mall | 200 | 404 | 0 |
+| Hotel | 91 | 177 | 0 |
+| Education | 131 | 261 | 0 |
+| Custom | 30 | 68 | 0 |
+
+Hospital E1 served 72 calls, E2 served 37 and E3 served 25, including 11 urgent calls. Taking E3 offline preserved the generated requests and produced 25 unserved medical calls. A separate test denies urgent public access to L4. These checks measure routing and conservation under synthetic assumptions. The different populations and calendars preclude ranking these buildings by performance.

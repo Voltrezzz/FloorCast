@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from math import log
 
-from .config import Floor, Learning
+from .config import Category, Floor, Learning
 from .learning import MINUTE, VERSION, Counts, DemandModel, Forecast
 
 MINUTE_MS = 60_000
@@ -64,8 +64,10 @@ class LiveForecast:
         settings: Learning,
         start: datetime,
         history: HistoryRows = (),
+        *,
+        category: Category = "residential",
     ):
-        self.model = DemandModel(floors, settings)
+        self.model = DemandModel(floors, settings, category=category)
         self.start = start
         for at, origin in history:
             if at >= start:

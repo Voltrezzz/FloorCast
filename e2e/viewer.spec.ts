@@ -473,3 +473,40 @@ test("virtual sensors count transfers on the live dashboard", async ({
   await button("Reset simulation").click();
   await expect(panel).toContainText("Awaiting transfer");
 });
+
+test("hospital preset keeps draft edits, service roles and schedule", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("2D").click();
+  await button("Building and demand").click();
+  const panel = page.getByRole("dialog");
+  await panel.getByLabel("Building preset").selectOption("hospital");
+  await button("Load preset").click();
+  await expect(panel.getByLabel("Name", { exact: true })).toHaveValue(
+    "General hospital",
+  );
+  await expect(panel.getByLabel("Staff only L4")).toBeChecked();
+  await expect(panel.getByLabel("Service group").last()).toHaveValue("medical");
+  await panel.getByLabel("Urgent share of medical trips").fill("0.5");
+  await panel.getByLabel("Demand window (min)").fill("2");
+  await panel.getByLabel("Name", { exact: true }).fill("Teaching hospital");
+  await button("Apply and start new run").click();
+  await expect(panel).toHaveCount(0);
+  await page.getByLabel("Simulation speed").selectOption("360");
+  await button("Play").click();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
+  await button("Building and demand").click();
+  await expect(panel.getByLabel("Urgent share of medical trips")).toHaveValue(
+    "0.5",
+  );
+  await expect(panel.getByLabel("Name", { exact: true })).toHaveValue(
+    "Teaching hospital",
+  );
+  await expect(panel.getByLabel("Trip rate multiplier").first()).toHaveValue(
+    "1.6",
+  );
+});

@@ -75,3 +75,10 @@
 - Prefer interpretable bounded fusion. Expose the standalone baselines, missingness, uncertainty and reliable empty reset. Preserve real eligibility checks when estimates drift. Numerical confidence and synthetic noise assumptions require calibration.
 - Keep existing service ranking when current telemetry permits it. Use measured congestion to break simultaneous ordinary group ties. Fall back to eligible ID order during telemetry loss and suspend speculative movement at permitted landings. Sensor-enabled runs withhold the simulator boarding-size statistic from demand learning.
 - Persist delivered observations through the existing archive. Use deterministic replay for in-flight packets. Record acquisition and delivery times separately.
+
+## Phase 10 — advanced building categories
+
+- Keep templates server-side. Persist expanded scenarios for replay and let the editor preview and modify the selected configuration before application. Include hotel and education from FEATURES.md section 6 alongside the five acceptance profiles.
+- Use editable building-local windows and weighted purpose preferences. Keep residential replay compatible when new settings are absent. Model operating hours at whole-hour resolution and keep the existing 1,000-request guard.
+- Keep medical urgency distinct from permissions. Reserve the hospital medical car for group-specific synthetic clinical calls and retain ordinary aging rules. Simulated staff status describes a party, while session authentication controls access to the application.
+- Keep the predictor independent from generated labels and schedules. Match imported observations by category, name and floors. Use existing group dispatch, service access checks and adjustable parking objectives to express category preferences. The templates are illustrative, with no measured real-world calibration.

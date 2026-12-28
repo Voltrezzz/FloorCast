@@ -1,3 +1,4 @@
+import { categories } from "./session";
 import { SensorPanel } from "./Sensors";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -333,7 +334,7 @@ function App() {
         <span className="workspace">
           {recordedReplay
             ? "Residential scenario"
-            : mode[0].toUpperCase() + mode.slice(1) + " simulation"}
+            : categories[view.scenario.building.category] + " · " + mode}
         </span>
         <span
           role="status"

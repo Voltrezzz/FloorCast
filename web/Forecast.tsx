@@ -183,7 +183,7 @@ export function LearningEditor({
             }
           >
             <option value="pure">Pure · no building prior</option>
-            <option value="prior">Residential prior</option>
+            <option value="prior">Building category prior</option>
           </select>
         </label>
         <Numeric

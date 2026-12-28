@@ -15,7 +15,12 @@ class Settings(BaseModel):
 
 
 Role = Literal["passenger", "staff"]
-Group = Literal["passenger", "staff", "service", "express"]
+Group = Literal[
+    "passenger", "staff", "service", "express", "medical", "freight", "custom"
+]
+Category = Literal[
+    "residential", "hospital", "office", "mall", "hotel", "education", "custom"
+]
 Policy = Literal["group", "nearest", "directional"]
 
 
@@ -52,6 +57,7 @@ class Floor(Settings):
 
 
 class Building(Settings):
+    category: Category = "residential"
     cars: tuple[Elevator, ...] = Field(default=(), strict=False, max_length=4)
     policy: Policy = "group"
     name: Label = "Residential block"
@@ -107,6 +113,22 @@ class Building(Settings):
         return tuple(floor.number for floor in self.floors)
 
 
+class TrafficPeriod(Settings):
+    days: Literal["daily", "weekdays", "weekends"] = "daily"
+    start_hour: int = Field(ge=0, le=23)
+    end_hour: int = Field(ge=1, le=24)
+    multiplier: float = Field(ge=0, le=10)
+    origin: Label | None = None
+    destination: Label | None = None
+    preference: float = Field(default=6, ge=1, le=100)
+
+    def applies(self, at: datetime) -> bool:
+        day = "weekdays" if at.weekday() < 5 else "weekends"
+        return (
+            self.days in ("daily", day) and self.start_hour <= at.hour < self.end_hour
+        )
+
+
 class Demand(Settings):
     mode: Literal["manual", "automatic", "hybrid"] = "manual"
     seed: int = Field(default=42, ge=0, le=2**32 - 1)
@@ -114,6 +136,30 @@ class Demand(Settings):
     minutes: int = Field(default=15, ge=1, le=1440)
     trips_per_person_hour: float = Field(default=0.4, ge=0, le=2)
     max_party: int = Field(default=1, ge=1, le=24)
+
+    periods: tuple[TrafficPeriod, ...] = Field(default=(), strict=False, max_length=24)
+    off_peak: float = Field(default=1, ge=0, le=10)
+    staff_share: float = Field(default=0, ge=0, le=1)
+    medical_share: float = Field(default=0, ge=0, le=1)
+    urgent_share: float = Field(default=0, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def valid_periods(self):
+        for i, period in enumerate(self.periods):
+            if period.end_hour <= period.start_hour:
+                raise ValueError("Each period must end after it starts")
+            for other in self.periods[:i]:
+                if period.days != other.days and "daily" not in (
+                    period.days,
+                    other.days,
+                ):
+                    continue
+                if (
+                    period.start_hour < other.end_hour
+                    and other.start_hour < period.end_hour
+                ):
+                    raise ValueError("Traffic periods overlap")
+        return self
 
     @model_validator(mode="after")
     def valid_local_time(self):
@@ -199,6 +245,10 @@ class Scenario(Settings):
 
     @model_validator(mode="after")
     def party_fits(self):
+        if (
+            self.demand.medical_share or self.demand.staff_share
+        ) and not self.building.cars:
+            raise ValueError("Medical or staff traffic requires an explicit fleet")
         if (
             self.demand.mode != "manual"
             and self.demand.max_party > self.building.max_capacity

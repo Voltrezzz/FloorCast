@@ -50,7 +50,7 @@ The interactive controls require the Python server. The GitHub Pages build plays
 
 ### Watch demand learning
 
-Open **Building and demand** and choose automatic or hybrid mode. Under **Demand learning**, select **Pure** to learn from observations alone or **Residential prior** to start with adjustable assumptions. Apply the scenario, select 60× playback and press Play. In **Demand forecast**, watch pickup probabilities change with arriving calls. Expand **Model evidence** for uncertainty, monitored minutes, boarding samples and prediction errors.
+Open **Building and demand** and choose automatic or hybrid mode. Under **Demand learning**, select **Pure** to learn from observations alone or **Building category prior** to start with adjustable assumptions. Apply the scenario, select 60× playback and press Play. In **Demand forecast**, watch pickup probabilities change with arriving calls. Expand **Model evidence** for uncertainty, monitored minutes, boarding samples and prediction errors.
 
 A dash means the estimate is unavailable. A quiet monitored minute contributes zero calls. Manual mode tracks origins without assuming that the time spent serving trips measures demand. A ready forecast can guide idle parking. The selected dispatcher retains control of passenger service.
 
@@ -116,3 +116,11 @@ Expect boarding at 1000 ms, exit at 8000 ms and idle at floor 2 at 10000 ms. Flo
 In **Building and demand → Virtual sensors**, enable the instruments. Set missed, false and reversed detection probabilities to zero for a clean counter. Apply and play the manual fixture at 1×. Watch entries, exits, depth, load and the fused estimate for E1. The floor list shows the most recent observed queue. A dash means there is no usable reading. Simulated riders and waiting totals provide an evaluation reference.
 
 Try 90 kg of cargo or disable the depth and load channels. For a link outage submit a cabin sensor link value of 0 under **Maintenance**, then 1 to reconnect. In **Data archive**, filter simulation runs by **Sensor** to see delivered observations. Run `.venv/bin/python -m scripts.compare_sensors` for the [paired comparison](docs/EXPERIMENTS.md#phase-9-occupancy-estimates). See [the measurement assumptions](docs/THEORY.md#phase-9-sensor-fusion).
+
+### Run a building preset
+
+Open **Building and demand**, select a **Building preset** and choose **Load preset**. This replaces the draft. Edit the building, elevator permissions and traffic schedule, then choose **Apply and start new run**. The **Category** field changes the category of your current draft. Load a preset to replace its floors, fleet, schedule, learning and parking settings together.
+
+Try **Hospital** at 60×. E1 handles public traffic, E2 serves staff and E3 carries medical parties. L4 is restricted. To verify access, add an urgent passenger request from L0 to L4, then repeat with Staff and the medical group. The first becomes unserved. Only the authorized party reaches L4.
+
+Try **Office** at 08:00 and 12:00 or **Shopping mall** on a weekday and a weekend. Edit the hourly multipliers and preferred purposes to study changes in flow. See [profile assumptions](docs/THEORY.md#phase-10-traffic-profiles) and [seeded checks](docs/EXPERIMENTS.md#phase-10-preset-checks).

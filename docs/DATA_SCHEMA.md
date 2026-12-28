@@ -123,3 +123,17 @@ Scenario v1 accepts optional `sensors`. Defaults are enabled false, seed 17, del
 The REST and socket snapshot carries nullable sensors. Its cabins map exposes the last delivered reading, bounded estimate, sample_ms, rated_kg, telemetry and current flag. A reading carries entered, exited, depth and kg. The estimate includes standalone counter and weight estimates, fused riders, confidence and reconciled. Telemetry carries a sampled landing, door state, event heartbeat and timestamp. Queues map floor numbers to observed waiting people, sample_ms and confidence. A missing floor or null reading means unavailable. The sensor time is the acquisition instant. A packet becomes visible only upon delivery.
 
 SQLite v4 stores sensor_sample events with source and family sensor. Filter the run endpoint with `?source=sensor`. The reason column contains a JSON packet, time_ms is delivery time, request_ref is null and target is suppressed. Sensor rows with unavailable position have null public floor and use -6 internally outside supported floors for the existing non-null index field. Recovery reconstructs delayed callbacks and channel states from the scenario seed and ordered inputs and checks saved event equality.
+
+## Phase 10 profile fields
+
+GET /api/presets/{category} returns a fresh Scenario v1. Supported values for building.category are residential, hospital, office, mall, hotel, education and custom. An unknown path category returns 422. The read has no session side effects. Apply through the existing revision-checked PUT /api/config. New service group values are medical, freight and custom. A group label alone grants no floor access.
+
+| Demand field | Meaning |
+|---|---|
+| periods | Up to 24 nonoverlapping windows, empty by default |
+| off_peak | Rate multiplier outside custom periods, 0–10, default 1 |
+| staff_share | Probability of staff status on a regular trip, 0–1 |
+| medical_share | Probability of an authorized medical party, 0–1 |
+| urgent_share | Probability of urgency conditional on a medical party, 0–1 |
+
+Shares default to zero. Staff and medical generation require an explicit fleet. A period specifies days (daily, weekdays or weekends), start_hour (0–23), end_hour (1–24), multiplier (0–10), optional origin and destination purpose labels and preference (1–100, default 6). Use two windows across midnight. A zero multiplier pauses generation within a window. Unmatched purpose labels have no effect. A residential building without custom windows retains the historical weekday, weekend and night model. Category, demand and fleet settings persist inside the existing scenario JSON. SQLite remains at v4.

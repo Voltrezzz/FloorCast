@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from math import sqrt
 from typing import Literal
 
-from .config import Floor, Learning
+from .config import Category, Floor, Learning
 
 VERSION = "demand-v1"
 MINUTE = timedelta(minutes=1)
@@ -52,15 +52,37 @@ def _weight(source: int, target: int) -> float:
     return 0.75 if same_day_type else 0.25
 
 
-def _prior(floors: tuple[Floor, ...], at: datetime, strength: float) -> list[float]:
-    """Residential assumptions, independent of demand generator parameters."""
+def _prior(
+    floors: tuple[Floor, ...],
+    at: datetime,
+    strength: float,
+    category: Category = "residential",
+) -> list[float]:
+    """Purpose-based assumptions, independent of demand generator parameters."""
     evening = at.weekday() < 5 and 16 <= at.hour < 20
     weights = []
     for floor in floors:
         entrance = floor.purpose.casefold() in {"lobby", "parking", "reception"}
         # Diminishing occupancy effect, with a return-home bias at entrances.
         base = sqrt(1 + floor.occupants)
-        weights.append(base + (8 if evening else 1) if entrance else base)
+        if category == "residential":
+            weights.append(base + (8 if evening else 1) if entrance else base)
+            continue
+        # Weak calendar biases are independent of the configured traffic windows.
+        purpose = floor.purpose.casefold()
+        peak = False
+        if category in ("office", "education") and at.weekday() < 5:
+            peak = (entrance and 7 <= at.hour < 10) or (
+                purpose in {"workspace", "classroom"}
+                and (11 <= at.hour < 13 or 16 <= at.hour < 20)
+            )
+        elif category == "hospital":
+            peak = purpose in {"emergency department", "hospital ward"}
+        elif category == "mall":
+            peak = purpose == "retail" and at.weekday() >= 5
+        elif category == "hotel":
+            peak = purpose == "hotel rooms" and 6 <= at.hour < 11
+        weights.append(base * (2 if peak else 1))
     total = sum(weights)
     return [strength * w / total for w in weights]
 
@@ -83,7 +105,14 @@ def _shift(recent: deque[tuple[datetime, Counts]]) -> bool:
 class DemandModel:
     """Update once per completed local minute. None marks a coverage gap."""
 
-    def __init__(self, floors: tuple[Floor, ...], settings: Learning):
+    def __init__(
+        self,
+        floors: tuple[Floor, ...],
+        settings: Learning,
+        *,
+        category: Category = "residential",
+    ):
+        self.category = category
         self.floors = floors
         self.settings = settings
         self.slots: dict[int, Slot] = {}
@@ -139,7 +168,7 @@ class DemandModel:
         mass = sum(evidence)
         # Pure mode abstains before evidence, then uses Jeffreys smoothing.
         prior = (
-            _prior(self.floors, at, settings.prior_strength)
+            _prior(self.floors, at, settings.prior_strength, self.category)
             if informative
             else [0.5 if mass else 0.0] * len(self.floors)
         )
