@@ -319,7 +319,7 @@ class Viewer:
             "revision": self.revision,
             "scenario": self.scenario.model_dump(mode="json"),
             "motion": self.motions.get("E1"),
-            "floors": list(self.floors.values()),
+            "floors": [floor.copy() for floor in self.floors.values()],
             "events": list(self.events),
             "waiting": sum(f["waiting"] for f in self.floors.values()),
             "served": self.served,
