@@ -1,3 +1,33 @@
+# Phase 6 — adaptive demand learning
+
+**Status** Implementation complete in 6f71b26 on local main, based on 1aaa056. Find the subsequent documentation commit with `git log -1 --format=%H -- docs/HANDOVER.md`. At handover GitHub was public at 7512aad. Phase 5 and 6 remain local pending authorization to publish publicly or a private remote. No PR, remote CI or deployment for these commits.
+
+**Implemented** Choose a pure or configurable residential prior in Building and demand. Observe call rates, boarding-based passenger estimates, next-origin probabilities, uncertainty, drift flags and scoring in the dashboard. Historical origin learning is opt-in, pinned to a dataset version and strictly before the run. SQLite v3 retains model parameters and forecast snapshots, verifies them during recovery and supports owner-scoped JSON export. Reset replays the original inputs. Conventional scheduling remains authoritative.
+
+**Decisions** Use discounted hour-of-week counts, Gamma–Poisson rates with an optional prior, Dirichlet origin estimates, drift detection and conservative readiness checks. Exclude unavailable exposure, use real boarding observations for party size and score each completed minute before updating. See DECISIONS.md, THEORY.md and DATA_SCHEMA.md.
+
+**Validation** Ran bash scripts/check.sh with lock verification, Ruff lint and formatting, TypeScript, production build, 103 pytest, 13 Vitest and 8 Playwright tests passing. bash scripts/build-pages.sh and npx playwright test -c playwright.pages.config.ts passed the separate Pages build and 1 replay test. All 125 local tests passed, none skipped. A test found stale readiness after a coverage gap. Readiness now requires consecutive recent observations. Two browser checks initially matched explanatory text alongside the Complete status and passed with exact status selectors. A database created at 1aaa056 resumed at 125,500 ms, advanced to 230,000 ms and restored identically. Vite still warns about the large lazy 3D chunk.
+
+**Measurements** Repeated `.venv/bin/python -m scripts.compare_forecasts` produced identical JSON. In three paired synthetic replicates the expanding average won on stable test traffic. Pure adaptive learning had the lowest count error, origin log loss and calibration error on shifted traffic. See EXPERIMENTS.md for the split, seeds and results. These scores do not establish any elevator-service improvement.
+
+**Limits** Forecasts remain advisory and building-wide. Imported timestamps provide location evidence without coverage. The rider estimate can be biased by unserved parties. The heuristics and uncertainty estimates need external calibration. Category, destination, rider and service-group specific models, real sensor coverage, parking, cross-building evaluation and durable hosted storage remain pending. No paid LLM calls or training services are required.
+
+**Learning checkpoint** Follow a public pickup from floorcast/viewer.py through forecast.py into learning.py. Read tests/test_learning.py and tests/test_forecast_api.py alongside the equations. Inspect storage.py for the cutoff and recovery checks, web/Forecast.tsx for the dashboard and scripts/compare_forecasts.py for the independent experiment.
+
+1. Why can a CSV of call timestamps tell us about origins without proving how long the building was monitored?
+2. How does prior strength change the impact of the first call on floor probabilities?
+3. Why are a party's arrival and its observed boarding count separate inputs?
+4. What information would leak if a minute were scored after updating from its calls?
+5. Why might a stable building favor the expanding average?
+
+**Exercise** Add a third run to the half-life test using a much longer half-life. Predict how the first minute's calls affect the next floor distribution, then verify your answer.
+
+**Trade-off** Decay helps track changes but reduces the sample available to average away noise. The shifted and stable experiments illustrate both outcomes.
+
+**Next** Phase 7 predictive parking requires authorization. Recommend Astra 6.3 Medium and one primary agent. No specialist delegation is needed for the first timer tests. See HANDOVER.md for the first acceptance case.
+
+---
+
 # Phase 5 — multi-elevator scheduling
 
 **Status** Implementation and local validation complete on main in 6f09338, based on 7512aad. The following documentation checkpoint is identified by `git log -1 --format=%H -- docs/HANDOVER.md`. No pull request. Check origin/main and GitHub Actions for publication and CI status. The Pages workflow publishes only a static replay.
