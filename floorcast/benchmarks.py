@@ -21,6 +21,10 @@ from .simulation import Simulation
 
 PolicyName = Literal[
     "nearest",
+    "fcfs",
+    "collective",
+    "look",
+    "scan",
     "directional",
     "group",
     "lobby",
@@ -34,16 +38,16 @@ Seed = Annotated[int, Field(ge=0, le=2**32 - 1)]
 
 
 class Manifest(Settings):
-    version: Literal[1] = 1
+    version: Literal[1, 2] = 1
     scenario: Scenario
     seeds: tuple[Seed, ...] = Field(
-        default=(17, 42, 91), strict=False, min_length=1, max_length=10
+        default=(17, 42, 91), strict=False, min_length=1, max_length=20
     )
     policies: tuple[PolicyName, ...] = Field(
         default=("nearest", "group", "adaptive"),
         strict=False,
         min_length=2,
-        max_length=9,
+        max_length=13,
     )
     train_minutes: int = Field(default=0, ge=0)
     validation_minutes: int = Field(default=0, ge=0)
@@ -106,15 +110,32 @@ def trial(
     timing: list | None,
 ):
     s = spec.scenario
-    dispatch = policy if policy in ("nearest", "directional") else "group"
+    shared = policy in ("collective", "look", "scan")
+    dispatch = (
+        "directional"
+        if policy in ("look", "scan")
+        else policy
+        if policy in ("nearest", "directional", "fcfs")
+        else "group"
+    )
     building = s.building.model_copy(
-        update={"cars": s.building.fleet, "policy": dispatch}
+        update={
+            "cars": s.building.fleet,
+            "policy": dispatch,
+            "engine": "collective"
+            if shared
+            else "legacy"
+            if policy in ("nearest", "directional", "fcfs")
+            else s.building.engine,
+            "sweep_to_terminal": policy == "scan",
+        }
     )
     park = (
         "adaptive"
         if policy == "congestion"
         else "last"
-        if policy in ("nearest", "directional", "group")
+        if policy
+        in ("nearest", "directional", "group", "fcfs", "collective", "scan", "look")
         else policy
     )
     parking = s.parking.model_copy(update={"policy": park})
@@ -215,7 +236,13 @@ def trial(
             }
         )
     result = summarize(
-        building, requests, tuple(trace), cutoff, sim.now, spec.starvation_ms
+        building,
+        requests,
+        tuple(trace),
+        cutoff,
+        sim.now,
+        spec.starvation_ms,
+        observation_end=horizon if spec.version == 2 else None,
     )
     result["metrics"].update(
         forecast_mae=scores.summary()["mae"],
@@ -287,15 +314,19 @@ def report(spec: Manifest) -> dict:
 
 if __name__ == "__main__":
     import argparse
+    import sys
 
     from .profiles import preset
 
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--preset")
+    source.add_argument("--stdin", action="store_true")
     source.add_argument("--manifest", type=Path)
     args = parser.parse_args()
-    if args.manifest:
+    if args.stdin:
+        study = Manifest.model_validate_json(sys.stdin.buffer.read())
+    elif args.manifest:
         data = json.loads(args.manifest.read_text())
         study = Manifest.model_validate(data.get("manifest", data))
     else:

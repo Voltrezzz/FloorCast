@@ -14,7 +14,7 @@ def average(values):
     return mean(values) if values else None
 
 
-# Two-sided Student t quantiles at 97.5%, df 1–9. Manifests cap seeds at ten.
+# Two-sided Student t quantiles at 97.5%, df 1–19. Manifests cap seeds at twenty.
 T_CRITICAL = (
     12.7062,
     4.30265,
@@ -25,6 +25,16 @@ T_CRITICAL = (
     2.36462,
     2.306,
     2.26216,
+    2.22814,
+    2.20099,
+    2.17881,
+    2.16037,
+    2.14479,
+    2.13145,
+    2.11991,
+    2.10982,
+    2.10092,
+    2.09302,
 )
 
 
@@ -59,9 +69,16 @@ def compare(baseline: list[dict], contender: list[dict]) -> dict:
             "unserved_people",
             "energy_proxy",
             "throughput",
+            "window_throughput",
+            "unresolved_at_cutoff",
+            "starvation",
         ):
             if not same_service and key in ("wait_ms", "p95_ms"):
                 differences.setdefault(key, [])
+                continue
+            if key == "starvation" and "window_throughput" not in a["metrics"]:
+                continue
+            if key not in a["metrics"] or key not in b["metrics"]:
                 continue
             x, y = a["metrics"][key], b["metrics"][key]
             differences[key].extend([] if x is None or y is None else [y - x])
@@ -75,6 +92,7 @@ def summarize(
     cutoff: int,
     end: int,
     starvation_ms: int,
+    observation_end: int | None = None,
 ) -> dict:
     """Report a test arrival cohort through drain and resources during the test clock."""
     calls = {
@@ -113,6 +131,7 @@ def summarize(
     boarded = defaultdict(list)
     empty = moves = stops = 0
     started = False
+    complete_in_window = resolved_in_window = 0
     for e in events:
         key = e.car_id or "E1"
         t = e.time_ms
@@ -128,6 +147,15 @@ def summarize(
                 queues[floor] -= e.count
             if t >= cutoff:
                 peak[floor] = max(peak[floor], queues[floor])
+            if (
+                observation_end is not None
+                and row["time_ms"] >= cutoff
+                and t <= observation_end
+            ):
+                if e.kind == "exited":
+                    complete_in_window += e.count
+                if e.kind in ("exited", "unserved"):
+                    resolved_in_window += e.count
             if e.kind == "assigned":
                 row.update(
                     car=key,
@@ -249,6 +277,14 @@ def summarize(
         "sensor_samples": len(errors),
         "downtime_ms": sum(offline.values()),
     }
+    if observation_end is not None:
+        metrics.update(
+            window_throughput=complete_in_window
+            * 60
+            * MINUTE_MS
+            / (observation_end - cutoff),
+            unresolved_at_cutoff=metrics["arrived"] - resolved_in_window,
+        )
     return {
         "metrics": metrics,
         "calls": cohort,

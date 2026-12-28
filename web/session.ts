@@ -107,7 +107,7 @@ export type Scenario = {
     name: string;
     engine?: "legacy" | "collective";
     cars: Elevator[];
-    policy: "group" | "nearest" | "directional";
+    policy: "group" | "nearest" | "directional" | "fcfs";
     floors: FloorConfig[];
     floor_height_cm: number;
     capacity: number;

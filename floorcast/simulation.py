@@ -537,7 +537,7 @@ class Simulation:
     def _serve(self, unit: _Unit, target: int) -> None:
         distance = abs(target - unit.car.floor)
         if distance:
-            if self.collective and unit.riders:
+            if self.collective and unit.boarded_at is not None:
                 # Commit only as far as the next accessible landing. Requests
                 # arriving in flight can change the route after that landing.
                 stops = unit.profile.floors or self.building.floor_numbers
@@ -561,7 +561,7 @@ class Simulation:
         self._emit("landed", unit.trip, unit=unit)
         if unit.pickup_released:
             self._clock.schedule(0, Stage.SERVICE, lambda: self._continue_trip(unit))
-        elif self.collective and unit.riders:
+        elif self.collective and unit.boarded_at is not None:
             self._clock.schedule(0, Stage.SERVICE, lambda: self._shared_landing(unit))
         else:
             self._open(unit)
@@ -747,6 +747,22 @@ class Simulation:
             )
             self._serve(unit, target)
             return
+        if (
+            self.building.sweep_to_terminal
+            and unit.accepting
+            and unit.boarded_at is not None
+            and any(unit.id in t.eligible for t in self._waiting.values())
+            and not any(
+                unit.id in t.eligible and self.now - t.call.time_ms >= AGING_MS
+                for t in self._waiting.values()
+            )
+        ):
+            stops = unit.profile.floors or self.building.floor_numbers
+            terminal = max(stops) if unit.heading > 0 else min(stops)
+            if terminal != unit.car.floor:
+                self._serve(unit, terminal)
+                return
+            unit.heading *= -1
         unit.car = unit.car.transition(State.IDLE)
         self._emit("idle", unit.trip, unit=unit)
         unit.active = None

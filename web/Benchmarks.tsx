@@ -25,6 +25,10 @@ type Report = {
 type Entry = { id: number; building: string; recorded_at: string };
 const policies = [
   "nearest",
+  "fcfs",
+  "collective",
+  "look",
+  "scan",
   "directional",
   "group",
   "lobby",

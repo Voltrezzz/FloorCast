@@ -103,16 +103,26 @@ def dispatch(
         queue = queues[t.call.origin] if queues and priority(t) else 0
         return priority(t), t.call.time_ms, -queue, t.call.seq
 
-    tickets = sorted(waiting, key=order)
+    tickets = (
+        sorted(waiting, key=lambda t: t.call.seq)
+        if policy == "fcfs"
+        else sorted(waiting, key=order)
+    )
     pairs = []
     if policy == "group":
         pairs = _match(tickets, cars)
-    elif policy == "nearest":
+    elif policy in ("nearest", "fcfs"):
         free = list(cars)
         for ticket in tickets:
             options = [c for c in free if c.id in ticket.eligible]
             if options:
-                chosen = min(options, key=lambda c: (c.distance(ticket), c.id))
+                chosen = min(
+                    options,
+                    key=lambda c: (
+                        c.distance(ticket) if policy == "nearest" else 0,
+                        c.id,
+                    ),
+                )
                 free.remove(chosen)
                 pairs.append((ticket, chosen))
                 if not free:
@@ -132,9 +142,12 @@ def dispatch(
             tickets.remove(chosen)
             pairs.append((chosen, car))
 
-    criterion = {"group": "joint travel", "nearest": "nearest", "directional": "sweep"}[
-        policy
-    ]
+    criterion = {
+        "group": "joint travel",
+        "nearest": "nearest",
+        "directional": "sweep",
+        "fcfs": "FIFO",
+    }[policy]
     result = []
     for ticket, car in pairs:
         rank = "aged" if promoted(ticket) else "urgent" if ticket.urgent else "normal"

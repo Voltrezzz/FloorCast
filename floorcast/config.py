@@ -21,7 +21,7 @@ Group = Literal[
 Category = Literal[
     "residential", "hospital", "office", "mall", "hotel", "education", "custom"
 ]
-Policy = Literal["group", "nearest", "directional"]
+Policy = Literal["group", "nearest", "directional", "fcfs"]
 
 
 class Elevator(Settings):
@@ -61,6 +61,7 @@ class Building(Settings):
     cars: tuple[Elevator, ...] = Field(default=(), strict=False, max_length=4)
     policy: Policy = "group"
     engine: Literal["legacy", "collective"] = "legacy"
+    sweep_to_terminal: bool = False
     name: Label = "Residential block"
     floors: tuple[Floor, ...] = Field(
         default=(

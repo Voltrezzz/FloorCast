@@ -83,6 +83,7 @@ export function FleetEditor({
               }
             >
               <option value="group">Group assignment</option>
+              <option value="fcfs">FIFO eligible</option>
               <option value="nearest">Nearest eligible</option>
               <option value="directional">Directional sweep</option>
             </select>
