@@ -39,6 +39,8 @@ Open **Building and demand** in the header. Add basement or upper floors, edit p
 
 In automatic and hybrid modes the clock runs through the demand window and finishes any trips still queued. Reset replays the current configuration and seed. Manual calls can be added again as needed. The editor supports one to four cabins and 2–20 consecutive levels including ground floor 0.
 
+For an authorized seven-week observation study, use **Data archive → Imported datasets → Study ZIP · all rows**. The [field recording guide](docs/FIELD_STUDY.md) includes blank templates and the offline coverage check.
+
 Each browser session has its own archive. Tabs sharing a cookie share controls, and a backend restart restores the last saved run paused when the browser keeps that cookie. Reset starts a new archived run. The server uses one local SQLite file at `.floorcast/archive.sqlite3` by default. Set `FLOORCAST_DATABASE` to use a different file. Keep a backup or export datasets before disposing of the workspace.
 
 ### Try fleet dispatch

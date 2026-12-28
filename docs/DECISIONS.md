@@ -102,3 +102,8 @@ Keep legacy service as the default for documents without an engine field. Ship c
 
 - Give all candidates the same recorded minutes. Require four matching weekly blocks before using their mean. Otherwise count a fallback and use the existing rate forecast. Exclude targets with incomplete observation from every candidate.
 - Keep candidate selection offline. The repeating office advantage reversed when the peak ended early. Interval coverage fell below target, so a validation winner alone is insufficient evidence for live parking. Require authorized building observations and a separate paired service comparison before reconsidering this decision.
+
+## Field data readiness
+
+- A simulation calendar and import timezone cannot establish actual recording times. Leave the study calendar and uptime blank on export. Convert verified intervals to UTC, merge them, and censor partial minutes. Reject unsupported sub-microsecond precision to avoid false coverage.
+- Bind snapshots to archive versions and normalized CSV bytes to catch accidental mixing. These checksums do not authenticate the recorder. Verify against independent collection records. Keep incomplete plans visible in diagnostics without inspecting held-out scores. Use the original chronological protocol unchanged.

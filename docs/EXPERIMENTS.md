@@ -186,3 +186,9 @@ Prepare a JSON document with the following fields.
 - `coverage` is an array with seven lists of observed minute ranges, one per week. For a 240-minute window, `[[0,240]]` certifies complete monitoring, `[[0,60],[120,240]]` excludes the second hour, and `[]` marks an outage for the entire window. Ends are exclusive. Provide ranges only for known complete minutes.
 
 Run `.venv/bin/python -m scripts.calibrate --observed study.json calls.csv > report.json` with private paths. Input limits are 1 MiB for the manifest and 4 MiB for CSV. Inspect observed_minutes, outside_windows, censored, evaluated blocks and fallback_blocks before interpreting metrics. Missing validation yields no selection. Fewer than nine complete calibration blocks yield no radius. Missing test targets yield no error estimate. The report retains input digests and aggregate statistics. Handle these as private too. The CSV path was exercised with generated exports only. No authorized real traffic records were available.
+
+### Field workflow verification at 6ce5c70
+
+No building records or independent uptime logs were available. A generated integration fixture supplied seven CSV imports of 240 one-call minutes. The session archive returned all 1,680 records across seven versions despite a direction filter on the request. The preflight reported 16 complete 15-minute blocks per split with no fallbacks. Input digests agreed between the preflight and scoring commands. This exercises the pipeline only. All 80 previous synthetic trials and lock digests matched e3a84de when excluding the Git revision field. No field performance estimates were produced.
+
+Use [the field guide](FIELD_STUDY.md) and freeze the local observation windows before inspecting outcomes. An independent recording log is required to distinguish silence from missing data. Position snapshots, maintenance events and load-derived passenger totals lack the hall-call timing and exposure required for this study.

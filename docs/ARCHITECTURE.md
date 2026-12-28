@@ -145,3 +145,7 @@ The experiment API keeps its synchronous response contract while the event loop 
 ## Offline forecast validation
 
 The calibration command converts synthetic calls or a complete dataset export with independent monitoring records into seven weekly windows. Each local minute is a vector of hall calls by floor. An observed quiet minute has all zeros. An unobserved minute has no vector. The evaluator projects rates at block start, then advances one completed minute at a time. Validation chooses by horizon, calibration supplies an error radius and the final week measures both error and empirical interval coverage. The command runs outside the API, requires no database or network, and never writes model or controller state. See EXPERIMENTS.md for the protocol and input contract.
+
+## Field observation boundary
+
+A read-only archive route pins the calling session's dataset version and joins it with the original scenario revision. It checks the observation count against the import ledger. Database reads remain on the API owner. A thread serializes detached rows and the configuration into an in-memory ZIP with caching disabled. No model training or study evaluation occurs on the API. The offline reader checks the digests, version coverage, timestamps and row count. It combines recording intervals in UTC and maps each local study minute to the union. Only a full minute of monitoring permits an observed count. The preflight uses this exposure mask to identify available blocks, expected fallback and interval feasibility. It does not fit or select a model.

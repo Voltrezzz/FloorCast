@@ -1,3 +1,26 @@
+# Field data collection and validation
+
+**Status** Collection and preflight tooling completed on local main at 6ce5c70. Real-world evaluation is blocked on de-identified hall calls with independent uptime records. The owner confirmed no building logs are available yet. No deployment, model change, PR or paid infrastructure.
+
+**Implementation** Study ZIP captures an unfiltered dataset, original building revision, import version and content digests. The offline CLI accepts independent monitoring periods and checks complete observation blocks at 1, 5 and 15 minutes before running any forecasts. Start with FIELD_STUDY.md and floorcast/field_study.py, then trace the archive through floorcast/calibration_input.py and tests/test_field_study.py.
+
+**Review and validation** The independent review reproduced date misalignment passing preflight, unchecked archive metadata and timestamp normalization overclaiming uptime. Added regression tests and corrected all three. Also checked the import ledger against exported rows. Full scripts/check.sh with disposable PostgreSQL passed 233 Python tests, 13 frontend tests, 16 browser tests, lock checks, lint, format checks, TypeScript and production build. Local hosted HTTPS/WSS, Pages build and one replay test passed. No final skips or failures. Existing Vite chunk warnings remain. Seven generated imports passed both CLI paths. All 80 synthetic studies reproduced. See EXPERIMENTS.md.
+
+**Interview checkpoint**
+
+1. Why can a row count agree with an archive while the original recording is incomplete?
+2. How can a one-second outage bias an estimate of the demand rate?
+3. Why pin a dataset version before exporting, and what can a checksum verify?
+4. Why does the preflight avoid showing held-out prediction errors?
+
+**Exercise** Split a monitoring interval at the half-minute mark and add a one-second gap. Predict how many 1, 5 and 15 minute blocks become unavailable, then extend the interval regression test.
+
+**Trade-off** Requiring complete minutes discards some genuine calls around outages. It avoids reporting partially observed minutes as low demand. Missingness correlated with traffic can still bias the sample.
+
+**Next** Sol High for the first authorized study. Use Astra Medium for independent statistical review before considering any paired service experiment. Use `git log -1 --oneline -- docs/PROGRESS.md` for the documentation checkpoint.
+
+---
+
 # Forecast calibration and transfer
 
 **Status** Implemented the offline study on main at e3a84de following the protocol at d57abf6. The representative building assessment is pending access to authorized observations and independent monitoring records. There is no change to live model selection, APIs, schema or hosted services.

@@ -2,11 +2,11 @@
 
 ## Current checkpoint
 
-The engineering correction at de3e3e6 follows the public release at 9ac6fce. Forecast calibration was frozen at d57abf6 and implemented at e3a84de. The documentation commit follows it. The implementation and research commits are on local main. Run `git log -1 --oneline -- docs/HANDOVER.md` and `git status -sb` to identify the checkpoint. Public main still serves the prior static replay. No hosted Python or PostgreSQL has been provisioned. Existing pushes to main trigger CI and Pages, so verify rollout authorization before publishing the correction.
+The engineering correction at de3e3e6 follows the public release at 9ac6fce. Forecast calibration was frozen at d57abf6 and implemented at e3a84de. Field collection and coverage checks were added at 6ce5c70. The documentation commit follows it. The implementation and research commits are on local main. Run `git log -1 --oneline -- docs/HANDOVER.md` and `git status -sb` to identify the checkpoint. Public main still serves the prior static replay. No hosted Python or PostgreSQL has been provisioned. Existing pushes to main trigger CI and Pages, so verify rollout authorization before publishing the correction.
 
 ## Run and verify
 
-Use Python 3.12 and Node 24. Run `bash scripts/setup.sh` and `bash scripts/check.sh`. For full backend coverage set FLOORCAST_TEST_POSTGRES to a disposable PostgreSQL 16 database and run `bash scripts/check-hosted.sh` after the full checks. Run `bash scripts/build-pages.sh` and `npx playwright test -c playwright.pages.config.ts` for static playback. The latest checkpoint passed 222 Python, 13 frontend, 16 live browser and one Pages test. Local HTTPS and secure WebSockets also passed.
+Use Python 3.12 and Node 24. Run `bash scripts/setup.sh` and `bash scripts/check.sh`. For full backend coverage set FLOORCAST_TEST_POSTGRES to a disposable PostgreSQL 16 database and run `bash scripts/check-hosted.sh` after the full checks. Run `bash scripts/build-pages.sh` and `npx playwright test -c playwright.pages.config.ts` for static playback. The latest checkpoint passed 233 Python, 13 frontend, 16 live browser and one Pages test. Local HTTPS and secure WebSockets also passed.
 
 After building, start the local dashboard with `.venv/bin/python -m uvicorn floorcast.api:app --port 8100`. Under Building and demand, choose Shared-car collective in Cabin sharing and apply. Historic configurations omit the engine field and continue on legacy service. Select Predictive · 1/5/15 minutes for the research parking policy. Keep local development bound to loopback.
 
@@ -20,6 +20,8 @@ Run `.venv/bin/python -m scripts.calibrate` to reproduce 80 seven-week synthetic
 
 The weekly candidate won the 15-minute repeating office comparison but failed after the peak moved. Actual coverage dropped to 70.9%. Keep selection offline. No real observation export or coverage log was present. Synthetic study results cannot establish service improvement.
 
-## Next
+## Field checkpoint and next task
 
-No numbered roadmap phase remains. Use Sol High to validate an authorized building dataset with seven matching windows, known recording uptime, the correct building revision and timezone. Verify the full row count, run `.venv/bin/python -m scripts.calibrate --observed study.json calls.csv` with private paths and inspect missing blocks, fallback, bias, coverage and error by horizon. Never commit source records. Request Astra Medium review of the resulting evidence before a separate paired parking experiment. Only consider a live selector after that service evaluation. Hosted database network latency and external rollout remain separate tasks.
+The owner has no building records yet. The field workflow is tested using generated inputs only. Read FIELD_STUDY.md and use docs/field-templates/ outside Git. The new Study ZIP action exports a full dataset and scenario snapshot. See floorcast/field_study.py and tests/test_field_study.py for exposure checks. A seven-version generated CSV study passed the CLI, all 80 synthetic runs matched the prior checkpoint, and independent review findings were fixed. See PROGRESS.md for limitations and interview questions.
+
+No numbered roadmap phase remains. Use Sol High for the first authorized study. Freeze seven weekly windows, gather de-identified calls and independent uptime from the matching building, and run the documented command with --check-only. Verify archive row counts, input alignment, exposure and fallback blocks. Record departures from the frozen plan. Score and compare input digests before an Astra Medium review of bias, MAE, interval coverage and leakage. No genuine building claims or live selector until the evidence is available and a separate paired service study is reviewed. Hosted database latency and public rollout remain separate tasks.
