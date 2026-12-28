@@ -66,7 +66,8 @@ def test_withdrawal_finishes_onboard_service_without_new_boarding():
 
 
 @pytest.mark.parametrize("hosted", [False, True])
-def test_shared_checkpoint_replays_active_split(tmp_path, hosted):
+@pytest.mark.parametrize("two_cars", [False, True])
+def test_shared_checkpoint_replays_active_split(tmp_path, hosted, two_cars):
     db_url = os.getenv("FLOORCAST_TEST_POSTGRES")
     if hosted and db_url is None:
         pytest.skip("Requires a dedicated PostgreSQL test database")
@@ -78,15 +79,26 @@ def test_shared_checkpoint_replays_active_split(tmp_path, hosted):
     key = secrets.token_urlsafe()
     archive = Archive(path)
     run = Viewer(0)
+    layout = building()
+    if two_cars:
+        layout = layout.model_copy(
+            update={"cars": (Elevator(capacity=2), Elevator(capacity=3, start=3))}
+        )
     run.configure(
         0,
         Scenario(
-            building=building(), demand=Demand(mode="hybrid", trips_per_person_hour=0.0)
+            building=layout, demand=Demand(mode="hybrid", trips_per_person_hour=0.0)
         ),
     )
-    run.add(0, 3, 2)
-    run.add(1, 2, 2)
-    run.advance_to(8_000)
+    if two_cars:
+        run.add(0, 3, 3)
+        run.advance_to(12_000)
+        assert run.served == 2 and run.sim.cars["E2"].occupancy == 1
+    else:
+        run.add(0, 3, 2)
+        run.add(1, 2, 2)
+        run.advance_to(8_000)
+        assert run.snapshot()["waiting"] == 1 and run.sim.car.occupancy == 3
     archive.save(key, run, new=True)
     archive.close()
     archive = Archive(path)
@@ -97,7 +109,7 @@ def test_shared_checkpoint_replays_active_split(tmp_path, hosted):
         restored.advance_to(120_000)
         run.advance_to(120_000)
         assert restored.uncommitted == run.uncommitted
-        assert restored.served == run.served == 4
+        assert restored.served == run.served == (3 if two_cars else 4)
     finally:
         archive.close()
 

@@ -6,7 +6,7 @@ from math import ceil, sqrt
 from statistics import mean, median, stdev
 
 from .config import Building
-from .domain import Event, Request
+from .domain import Event, Request, State
 from .forecast import MINUTE_MS
 
 
@@ -85,6 +85,12 @@ def compare(baseline: list[dict], contender: list[dict]) -> dict:
     return {key: interval(values) for key, values in differences.items()}
 
 
+def _imbalance(event: Event) -> ValueError:
+    return ValueError(
+        f"Passenger balance mismatch for {event.request_id} at event {event.seq}"
+    )
+
+
 def summarize(
     building: Building,
     requests: tuple[Request, ...],
@@ -93,6 +99,8 @@ def summarize(
     end: int,
     starvation_ms: int,
     observation_end: int | None = None,
+    *,
+    portion_reasons: bool = True,
 ) -> dict:
     """Report a test arrival cohort through drain and resources during the test clock."""
     calls = {
@@ -128,7 +136,11 @@ def summarize(
     shared = building.engine == "collective"
     portions = defaultdict(list)
     rejected = defaultdict(int)
-    boarded = defaultdict(list)
+    # Reconstruct transfers from the trace independently of dispatcher state.
+    requested_groups = {r.request_id: r.group for r in requests}
+    waiting = {}
+    loads = defaultdict(int)
+    boarded = {}
     empty = moves = stops = 0
     started = False
     complete_in_window = resolved_in_window = 0
@@ -139,6 +151,39 @@ def summarize(
             peak.update(queues)
             started = True
         row = calls.get(e.request_id)
+        if shared and e.kind in {"arrival", "boarded", "unserved", "exited"}:
+            rid = e.request_id
+            if not row or e.count <= 0:
+                raise _imbalance(e)
+            if e.kind == "arrival":
+                if rid in waiting or e.count != row["count"] or t != row["time_ms"]:
+                    raise _imbalance(e)
+                waiting[rid] = e.count
+            elif e.kind in {"boarded", "unserved"}:
+                if waiting.get(rid, 0) < e.count:
+                    raise _imbalance(e)
+                waiting[rid] -= e.count
+            if e.kind in {"boarded", "exited"}:
+                entering = e.kind == "boarded"
+                floor = row["origin" if entering else "destination"]
+                if (
+                    key not in profiles
+                    or e.car.floor != floor
+                    or e.car.state != State.OPEN
+                    or not e.car.available
+                    or (
+                        entering
+                        and (t < row["time_ms"] or e.wait_ms != t - row["time_ms"])
+                    )
+                    or (not entering and (e.ride_ms is None or e.ride_ms < 0))
+                ):
+                    raise _imbalance(e)
+                loads[key] += e.count if entering else -e.count
+                if (
+                    loads[key] != e.car.occupancy
+                    or not 0 <= loads[key] <= profiles[key].capacity
+                ):
+                    raise _imbalance(e)
         if row:
             floor = row["origin"]
             if e.kind == "arrival":
@@ -157,6 +202,8 @@ def summarize(
                 if e.kind in ("exited", "unserved"):
                     resolved_in_window += e.count
             if e.kind == "assigned":
+                if key not in profiles:
+                    raise _imbalance(e)
                 row.update(
                     car=key,
                     group=profiles[key].group,
@@ -168,21 +215,31 @@ def summarize(
                     starts[key] = t
             elif e.kind == "unserved":
                 row.update(unserved=True, reason=e.reason, car=None)
+                if shared and portion_reasons:
+                    row["group"] = requested_groups[e.request_id]
                 rejected[e.request_id] += e.count
             elif e.kind == "boarded":
                 row["wait_ms"] = e.wait_ms
                 if shared:
-                    boarded[e.request_id, key, t].append(e.wait_ms)
+                    # A residual party may be reassigned before this car arrives.
+                    token = (e.request_id, key, t)
+                    if token in boarded or row["car"] != key:
+                        raise _imbalance(e)
+                    boarded[token] = (e.count, e.wait_ms, row["reason"])
             elif e.kind == "exited":
                 row.update(ride_ms=e.ride_ms, exited_ms=t)
                 if shared:
-                    wait = boarded[e.request_id, key, t - e.ride_ms].pop(0)
+                    transfer = boarded.pop((e.request_id, key, t - e.ride_ms), None)
+                    if transfer is None or transfer[0] != e.count:
+                        raise _imbalance(e)
+                    _, wait, reason = transfer
                     portions[e.request_id].append(
                         {
                             "car": key,
                             "group": profiles[key].group,
                             "count": e.count,
                             "wait_ms": wait,
+                            **({"reason": reason} if portion_reasons else {}),
                             "ride_ms": e.ride_ms,
                         }
                     )
@@ -211,6 +268,8 @@ def summarize(
         if e.kind in ("parking_started", "parking_decision", "parking_cancelled"):
             moves += int(e.kind == "parking_started")
             parking.append({"time_ms": t, "car": key, "reason": e.reason})
+    if shared and (boarded or any(waiting.values()) or len(waiting) != len(requests)):
+        raise ValueError("Drain incomplete")
     for key, t in down.items():
         offline[key] += end - max(cutoff, t)
     cohort = [r for r in calls.values() if r["time_ms"] >= cutoff]

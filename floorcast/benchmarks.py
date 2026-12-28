@@ -38,7 +38,7 @@ Seed = Annotated[int, Field(ge=0, le=2**32 - 1)]
 
 
 class Manifest(Settings):
-    version: Literal[1, 2] = 1
+    version: Literal[1, 2, 3] = 1
     scenario: Scenario
     seeds: tuple[Seed, ...] = Field(
         default=(17, 42, 91), strict=False, min_length=1, max_length=20
@@ -242,7 +242,8 @@ def trial(
         cutoff,
         sim.now,
         spec.starvation_ms,
-        observation_end=horizon if spec.version == 2 else None,
+        observation_end=horizon if spec.version >= 2 else None,
+        portion_reasons=spec.version >= 3,
     )
     result["metrics"].update(
         forecast_mae=scores.summary()["mae"],
@@ -331,6 +332,9 @@ if __name__ == "__main__":
         study = Manifest.model_validate(data.get("manifest", data))
     else:
         study = Manifest(
-            scenario=preset(args.preset), train_minutes=5, validation_minutes=5
+            version=3,
+            scenario=preset(args.preset),
+            train_minutes=5,
+            validation_minutes=5,
         )
     print(json.dumps(report(study), allow_nan=False))
