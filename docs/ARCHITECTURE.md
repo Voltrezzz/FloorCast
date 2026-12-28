@@ -70,7 +70,7 @@ One Simulation owns the clock, the request ledger and one independent state mach
 
 A car is busy until final door closure. A compatible busy car keeps a call waiting. If all cars are permanently incompatible, the engine records one unserved call at arrival and removes it from pending work. It retains the demand event. Phase 8 recomputes eligibility at availability changes and records incompatible queued calls as unserved.
 
-Simultaneous physical completions and calls precede service callbacks, then a single dispatch pass observes all released cars. Commands accepted after that pass can only affect remaining work. The engine checks eligibility and ownership again on assignment and validates the landing and constraints before boarding. The next target comes from the cabin selection after boarding. Each unit carries one intact party per trip. Assignment is non-preemptive and waiting calls are reconsidered at the next arrival or release.
+Simultaneous physical completions and calls precede service callbacks, then a single dispatch pass observes all released cars. Commands accepted after that pass can only affect remaining work. The engine checks eligibility and ownership again on assignment and validates the landing and constraints before boarding. The next target comes from the cabin selection after boarding. In the legacy engine each unit carries one intact party per trip. For collective boarding, see Shared-car service below. Assignment is non-preemptive and waiting calls are reconsidered at the next arrival or release.
 
 See floorcast/dispatch.py for pure ranking, floorcast/simulation.py for application, and tests/test_dispatch.py for simultaneous releases, access, aging and a small exhaustive matching oracle. Both renderers use per-car motion intervals from the server. The viewer aggregates waits per passenger and counts unserved calls separately.
 
@@ -135,6 +135,11 @@ For private hosted operation serve the frontend and API from a single HTTPS orig
 The same Archive implements local SQLite and hosted PostgreSQL. postgres.py uses a dedicated psycopg connection and bound parameters. postgres.sql defines the initial persistent schema. The connection takes an exclusive advisory lock on startup and reconnect. Updates compare the saved cursor before advancing. Losing the worker invalidates stream tickets and the next authenticated view restores the committed event prefix paused. See CLOUD.md for operational constraints and DATA_SCHEMA.md for duplicate-command semantics.
 
 ## Shared-car service and research execution
+
+Admission still caps each original request at the largest configured seat count. An admitted party may board in parts across eligible cars. The benchmark independently reconstructs each transfer after the run. At boarding it records the active assignment reason, passenger count and wait under (request ID, car ID, boarding millisecond). At exit it reconstructs the boarding instant from the ride duration and consumes that record once. A later assignment or rejection of waiting riders cannot change the record. Positive door and travel times separate successive visits by the same car. No offline ledger data enters dispatch.
+
+The trace checker validates arrival totals, waiting balances, transfer floors, available open doors, timing, occupancy and capacity at transfers, then checks full drain. Seeded tests also check mass, access and per-call conservation across the event stream. A delayed sensor packet describes acquisition time and cannot replace current physical state.
+
 
 Scenario building.engine selects legacy or opt-in collective service. Each active collective car keeps a pickup anchor and onboard portions with boarding timestamps. It commits motion one permitted landing at a time while serving a sweep. At a stop the safety layer unloads due portions and checks eligibility, rider capacity and weight before boarding. Residual riders retain their parent call, arrival time and priority. Passenger and mass accounting do not depend on sensor estimates. Public hall calls continue to expose origin and direction. Checkpoint recovery replays original inputs under the stored engine.
 

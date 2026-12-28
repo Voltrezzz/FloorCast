@@ -157,3 +157,9 @@ Authenticated POST and PUT requests require the exact Origin. With PostgreSQL su
 GET `/api/datasets/{id}/study.zip` returns a private, unfiltered snapshot for the owning browser session, including archived datasets. Other sessions receive 404. A count or version total inconsistent with the import ledger returns 409. Query filters on the regular CSV export do not affect this ZIP. No schema migration.
 
 The ZIP contains calls.csv, study.json, an empty uptime.csv template and instructions. The optional archive object on a study binds revision, version and the normalized CSV digest to the frozen configuration. Only demand.starts_at and demand.minutes are excluded from the configuration digest. Supply timezone and the window explicitly. Legacy studies continue to accept explicit coverage ranges. Use either ranges or an independent uptime CSV. See [the field guide](FIELD_STUDY.md).
+
+## Benchmark manifest v3
+
+New dashboard studies and CLI presets request version 3. Omitted versions still mean v1. Saved v1 and v2 manifests retain their response shapes. Version 3 keeps v2 cutoff metrics and adds the assignment reason to each collective `calls[].portions[]` object. The parent ID identifies demand. Each portion represents a completed boarding and exit with car, group, count, wait_ms, ride_ms and reason. A rejected remainder appears in unserved_people with the rejection reason and originally requested group on the parent. Parent car and reason are final disposition fields and cannot explain every portion.
+
+The inspector filters service rows first and counts distinct parent IDs in the result. People include rejected riders. Served portions exclude the rejection row. Group and elevator filters both identify rejected riders as Unserved. For older mixed or split reports, the inspector marks missing assignment details unavailable. No stored event or database migration is required.

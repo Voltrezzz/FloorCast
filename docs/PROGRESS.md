@@ -1,3 +1,24 @@
+# Correction Phase 1 • deterministic simulation and passenger accounting
+
+**Complete locally.** bash scripts/check.sh passed lock and Ruff checks, 252 Python tests, TypeScript, 15 frontend tests, production build and 17 live browser tests. bash scripts/check-hosted.sh passed HTTPS, WSS and PostgreSQL controls locally. bash scripts/build-pages.sh and the Pages Playwright configuration passed one static playback test. No final failures or skips. Vite still warns about chunk size.
+
+**Scope** Local main, backend 176043b and inspector 8dc478f following 6d6f277. Existing shared-car simulation preserved. No scheduling, motion, admission, model, replay event or storage changes. No external publication.
+
+**Problem and correction** Splits inflated the displayed call count and the last assignment or rejection could overwrite an earlier explanation. Manifest v3 records evidence at boarding, reconciles transfers independently and filters people by actual service. The inspector retains parent identities and labels unavailable evidence in older reports. Versions 1 and 2 retain their historical output. Independent review found a group attribution error and gaps in rejecting malformed transfers. Regression tests reproduced these before correction.
+
+**Evidence** Withdrawal seed 61201 yielded 421 calls and 422 served portions in both tested arms. The v2 archived runs and the v3 runs without added explanation fields matched. In a separate check all 100 generated scenarios replayed identically and conserved passengers. SQLite and disposable PostgreSQL recovered splits both while waiting and after partial delivery. See EXPERIMENTS.md for commands and limitations.
+
+**Learning checkpoint** Study floorcast/benchmark_metrics.py, tests/test_accounting.py, tests/test_collective.py and web/RunDetails.tsx. Preserving per-boarding evidence costs additional report space but makes a split auditable without replaying dispatch.
+
+1. Why can a request have more than one valid assignment without double service?
+2. Why check conservation after each event when the final totals agree?
+3. Why does a delayed sensor packet sometimes disagree with the current car occupancy?
+4. Which fields can a legacy replay recover without the original event stream?
+
+**Exercise** Compute the weighted wait for auto-265. Then change the example so E2 rejects its rider. Which denominator changes and which counts remain constant?
+
+**Next** Phase 2 with Sol High after authorization. Verify both renderers against a two-car server trace through pause and reconnect. No specialist required by default. See HANDOVER.md. Largest-car admission limits remain. No field-data or provider claims.
+
 # Live deployment and recovery rehearsal
 
 **Status** Partially complete on local main. The isolated deployment drill at bf2a1b6 passed. The current cloud network blocked both provider API requests with HTTP 403. No provider credentials were present in the workspace. External publication and service provisioning remain pending. No paid resources were activated.

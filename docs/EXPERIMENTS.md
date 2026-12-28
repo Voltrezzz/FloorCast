@@ -211,3 +211,34 @@ The isolated comparison excludes earlier exploratory runs with different code or
 ## Local deployment rehearsal at bf2a1b6
 
 Run `bash scripts/check-staging.sh` using the prerequisites in CLOUD.md. A generated residential fixture was paused after boarding behind Nginx 1.26.3. The PostgreSQL 17.12 logical backup restored into a second database in the temporary cluster. The source database stopped accepting connections. With the original test session, the second worker matched the paused display clock, archive, view, complete fixture event history and forecast. Playback reached 10 simulated seconds and the recovered database recorded more events for the same run. The test verified the application's TLS database connection and writer lock in both databases. It does not measure public latency, disaster recovery time, provider sleep or remote availability.
+
+## Correction Phase 1 • withdrawal attribution regression
+
+Use the frozen withdrawal scenario in scripts/validate_research.py. Compare each selected run with the corresponding v2 research run by seed and policy. This is a regression fixture selected because a split occurred. It cannot estimate a policy effect.
+
+```python
+from floorcast.benchmarks import run
+from scripts.validate_research import studies
+
+spec = dict(studies())["withdrawal"]
+for version in (2, 3):
+    result = run(spec.model_copy(update=dict(
+        seeds=(61201,), policies=("collective", "horizon"), version=version
+    )))
+    for trial in result["runs"]:
+        calls = trial["calls"]
+        print(trial["policy"], len(calls), sum(len(c["portions"]) for c in calls))
+        print(next(c for c in calls if c["id"] == "auto-265"))
+```
+
+Each arm had 421 test calls and 422 served portions. E1 took two riders from L5 to L6 on its sweep after 3,629 ms. E2 took one by joint travel assignment after 10,188 ms. The passenger-weighted wait was (2 × 3,629 + 10,188) / 3 = 5,815.33 ms. Each v2 run matched the corresponding archived JSON run. Removing the added portion reasons from each v3 run gave the identical JSON run, including events and metrics. No full policy study or real-world measurement was performed for this correction.
+
+Additional deterministic stress check from the repository root, outside the regular three-seed regression set, passed for seeds 0 through 99. Each scenario submits 33 requests and runs twice, checking identical events, per-request balances, seat and rated mass limits, restricted access and withdrawal alongside delayed sensors. These are generated test cases with known, equally distributed integer masses. They do not cover every possible input or establish a service advantage.
+
+```sh
+.venv/bin/python - <<'PY'
+from tests.test_accounting import test_conservation_with_delayed_sensors_and_withdrawal
+for seed in range(100):
+    test_conservation_with_delayed_sensors_and_withdrawal(seed)
+PY
+```

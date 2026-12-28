@@ -115,3 +115,7 @@ Keep the single writer. Reduce database exchanges for clock-only writes without 
 ## Testing deployment recovery
 
 Keep the recovery drill isolated from user databases and external hosts. Before starting the restored worker, disable connections to the source database in the temporary test cluster. Verify the connected database, TLS and writer lock, then resume service and check the new checkpoint. This prevents a worker silently using its original data from passing the recovery test. Same-cluster recovery does not establish disaster recovery across provider outages.
+
+## Preserve assignment evidence when parties split
+
+Capture the assignment when riders board. A later assignment can happen before those riders exit. Snapshotting only at exit loses attribution. Use a versioned report extension because replay compares report data exactly. Retain historical manifest defaults and keep trace verification offline to avoid changing dispatch inputs, event order or checkpoint bytes. The trade-off is extra report space and a temporary ledger proportional to requests and active portions.
