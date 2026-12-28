@@ -97,3 +97,8 @@ Pair the same generated traffic across fresh policy instances. Preserve the firs
 ## Shared-car correction
 
 Keep legacy service as the default for documents without an engine field. Ship collective service behind explicit scenario selection and make dispatch and parking controls separate. Keep the same event contract and parent request IDs for split parties. The benchmark report adds portions only for shared-car runs. Store new experiments concurrently with legacy ones. Use subprocess isolation for benchmark computation while maintaining the existing API and database ownership rules.
+
+## Forecast transfer study
+
+- Give all candidates the same recorded minutes. Require four matching weekly blocks before using their mean. Otherwise count a fallback and use the existing rate forecast. Exclude targets with incomplete observation from every candidate.
+- Keep candidate selection offline. The repeating office advantage reversed when the peak ended early. Interval coverage fell below target, so a validation winner alone is insufficient evidence for live parking. Require authorized building observations and a separate paired service comparison before reconsidering this decision.

@@ -1,3 +1,26 @@
+# Forecast calibration and transfer
+
+**Status** Implemented the offline study on main at e3a84de following the protocol at d57abf6. The representative building assessment is pending access to authorized observations and independent monitoring records. There is no change to live model selection, APIs, schema or hosted services.
+
+**Findings** After giving all three models the same history, the weekly model still reduced office 15-minute MAE from 5.172 to 3.775 calls. With an unexpected early peak end it raised MAE from 5.126 to 8.067 and covered only 70.9% of outcomes with nominal 90% intervals. A four-week template can miss an abrupt change. See EXPERIMENTS.md for all conditions, paired uncertainty and private CSV input instructions.
+
+**Validation** Two full calibration runs across four conditions and 20 seeds each produced byte-identical JSON. The CLI read a generated seven-week dataset export and returned the expected count error without source identifiers. Independent review found no causal leakage in the protocol. Regression tests reproduced missing calibration fallback totals, a timestamp overflow and a diagnostic that printed input values. The evaluator now reports each split and the CLI caps inputs and suppresses sensitive values. All ten new tests passed. Full checks with temporary PostgreSQL passed 222 Python, 13 frontend, 16 live browser and one Pages test, including both builds and the local HTTPS/WSS smoke check. No skips or failures. The existing Vite chunk warning remains.
+
+**Study** Follow scripts/calibrate.py through floorcast/calibration_input.py and floorcast/calibration.py to tests/test_calibration.py.
+
+1. How does a recording outage differ from a quiet minute in the model's denominator?
+2. Why use separate weeks for selection, interval estimation and testing?
+3. Why does a nominal 90% interval fail under an unexpected schedule shift?
+4. Why pair by seed instead of treating all blocks as independent replicates?
+
+**Exercise** In a copy of the synthetic study, move the outage to week six and predict the number of calibration targets and fallback blocks at each horizon. Verify the prediction against the report. Keep the frozen experiment unchanged.
+
+**Trade-off** Exact weekly matches capture predictable shifts at a time boundary. They require more history and adapt slowly to surprises. A recent-rate estimate responds sooner but can be noisier.
+
+**Next** Sol High for authorized data validation. Use Astra Medium for independent review of transfer and leakage before making any deployment claim. The documentation commit is discoverable with `git log -1 --oneline -- docs/PROGRESS.md`.
+
+---
+
 # Engineering correction and research validation
 
 | Phase | Implemented and verified | Interview checkpoint |

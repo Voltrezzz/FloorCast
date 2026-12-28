@@ -156,3 +156,33 @@ Freeze this design before seeing outcomes. Score hall calls (one per party), nev
 Use absolute residual order statistic ceil(0.90 × (n + 1)) on calibration blocks, abstaining when the rank exceeds n. Report test coverage and width for continuous intervals truncated below at zero, alongside MAE, RMSE and signed forecast minus actual. Dependence and drift preclude a distribution-free coverage promise. Report paired 95% Student intervals over 20 seed-level MAE differences to FloorCast. Treat each family separately.
 
 Use office, hospital, office with a peak ending one hour earlier only in week 7, and office with minutes [60,120) missing in week 4. Set trips per person-hour to 0.14 before profile multipliers. Use seeds 73101–73120 plus 1000 times the zero-based week index. Reuse seeds across conditions for controlled perturbations. No live policy changes based on synthetic performance. An authorized, complete observation export and independent coverage records are required for a building-specific assessment.
+
+### Calibration results at e3a84de
+
+Protocol commit d57abf6 preceded the first study run. Run `.venv/bin/python -m scripts.calibrate > calibration.json` outside the tracked tree or redirect into an ignored directory. Two runs at e3a84de produced identical JSON, SHA-256 `87f357dae187fd113a06739a4b6026911c3e40d71b2e364f63a1be23d1770372`. Later commits change the revision field. Compare the conditions object and lock hashes for numerical replay. The report includes input window hashes, scenario templates, per-seed selection, fallback counts, error measures, empirical coverage and widths. Each trial starts fresh. The forecast sees only counts and observation coverage after each minute closes. The pilot uses DemandModel point estimates regardless of live dispatch readiness. There is no simulated dispatch in this study.
+
+Each row averages 20 seeds. MAE is in calls per 15-minute block. The last three columns refer to the rolling weekly candidate including fallback. A negative paired difference favors that candidate.
+
+| Synthetic windows | FloorCast MAE | Weekly MAE | EWMA MAE | Validation pick MAE | Weekly minus FloorCast, 95% CI | Coverage | Mean width |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Office | 5.172 | 3.775 | 5.762 | 3.775 | −1.397 [−1.768, −1.026] | 93.1% | 18.60 |
+| Hospital | 3.105 | 2.670 | 3.918 | 2.735 | −0.435 [−0.735, −0.135] | 92.5% | 13.60 |
+| Office peak ends at 09:00 in test | 5.126 | 8.067 | 5.986 | 8.067 | +2.941 [2.556, 3.326] | 70.9% | 18.60 |
+| Office history gap | 5.172 | 3.723 | 5.762 | 3.723 | −1.449 [−1.737, −1.161] | 94.4% | 21.78 |
+
+Weekly won 15-minute validation in 20/20 office, 16/20 hospital, 20/20 shifted and 20/20 gap trials. An unannounced shift defeated selection even with a separate calibration week. Weekly overpredicted by 5.261 calls on average during the shifted test. FloorCast coverage there was 94.1% with wider intervals averaging 28.79 calls. At one minute FloorCast had lower mean MAE than weekly in every condition. At five minutes weekly minus FloorCast was −0.052 [−0.146, 0.042] for office and +1.357 [1.230, 1.484] after the shift. In the gap study weekly used FloorCast for 25% of each split at each horizon. That row measures the combined strategy. Removing data cannot be credited with a general improvement.
+
+These are synthetic Monday windows. Each seed has just 16 calibration blocks at 15 minutes, making the radius the largest absolute residual. The seed intervals quantify variation within a fixed generator. They do not estimate performance differences across real buildings. Better count forecasts alone do not establish accurate origin probabilities, useful parking moves or lower rider waits. Keep automatic selection disabled.
+
+### Running a private building study
+
+Use an authorized dataset containing one record per independent hall call. Verify source completeness and detector uptime separately. A row count cannot prove uptime. Use one matching building revision and export the entire dataset without direction or floor filters. The dataset endpoint defaults to 100 rows. Request `/api/datasets/{id}?format=csv&limit=10000` and verify the dataset's row_count from `/api/datasets`. Keep raw input and results outside Git. Use the canonical export columns, including unique source_event_id, offset-aware observed_at, origin and direction or destination. Passenger count never multiplies a call.
+
+Prepare a JSON document with the following fields.
+
+- `scenario` holds a full FloorCast scenario object with matching floors and learning settings. Set demand.starts_at to week one's local start (YYYY-MM-DDTHH:MM) and demand.minutes to a multiple of 15. Ignore synthetic rate and seed settings for imported data.
+- `timezone` is the building's IANA zone, for example `Asia/Kolkata`. Choose windows without ambiguous or nonexistent local minutes.
+- `row_count` is the independently checked full dataset count, from 1 to 10,000.
+- `coverage` is an array with seven lists of observed minute ranges, one per week. For a 240-minute window, `[[0,240]]` certifies complete monitoring, `[[0,60],[120,240]]` excludes the second hour, and `[]` marks an outage for the entire window. Ends are exclusive. Provide ranges only for known complete minutes.
+
+Run `.venv/bin/python -m scripts.calibrate --observed study.json calls.csv > report.json` with private paths. Input limits are 1 MiB for the manifest and 4 MiB for CSV. Inspect observed_minutes, outside_windows, censored, evaluated blocks and fallback_blocks before interpreting metrics. Missing validation yields no selection. Fewer than nine complete calibration blocks yield no radius. Missing test targets yield no error estimate. The report retains input digests and aggregate statistics. Handle these as private too. The CSV path was exercised with generated exports only. No authorized real traffic records were available.
