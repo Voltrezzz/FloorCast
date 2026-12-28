@@ -1,8 +1,8 @@
 # Cloud operations
 
-Commits and CI on the private GitHub main branch are the durable development record. From a phone use Codex Cloud to assign a documented task on main and review CI in GitHub. On a college or personal machine open main in Codespaces. Sign out on shared devices. No home machine is needed. Rebuild dependencies with the README commands. The container requires Microsoft Container Registry and GHCR. Setup needs PyPI, files.pythonhosted.org and registry.npmjs.org.
+Commits and CI on the GitHub main branch are the durable development record. From a phone use Codex Cloud to assign a documented task on main and review CI in GitHub. On a college or personal machine open main in Codespaces. Sign out on shared devices. No home machine is needed. Rebuild dependencies with the README commands. The container requires Microsoft Container Registry and GHCR. Setup needs PyPI, files.pythonhosted.org and registry.npmjs.org.
 
-For Codex Cloud select the private checkout and use the following setup from its root. Update the checkout to the latest main before starting a new task.
+For Codex Cloud select the FloorCast checkout and use the following setup from its root. Update the checkout to the latest main before starting a new task.
 
 ```sh
 bash scripts/setup.sh
@@ -28,6 +28,6 @@ Phase 4 uses SQLite for local and private development. Point FLOORCAST_DATABASE 
 
 The GitHub Pages workflow builds an interactive replay of the standard synthetic residential trip. It generates snapshots from a fresh Python viewer and publishes only the static build. The replay supports the 3D camera, 2D elevation, and play, pause, reset and speed controls. Live requests, building edits and the private archive require the FastAPI server.
 
-A repository admin can select **GitHub Actions** as the Pages source in **Settings → Pages** when the existing GitHub plan supports it. The repository remains private. Push to main or run the **GitHub Pages** workflow manually. The deploy job reports the site URL if GitHub accepts the deployment.
+A repository admin can select **GitHub Actions** as the Pages source in **Settings → Pages** when the existing GitHub plan supports it. Check repository visibility separately. A public repository exposes committed source code as well as the Pages build. With authorization, push to main or run the **GitHub Pages** workflow manually. The deploy job reports the site URL if GitHub accepts the deployment.
 
 Run `bash scripts/build-pages.sh` after the normal setup to create dist-pages. Run `npx playwright test -c playwright.pages.config.ts` to check playback without an API server. The standard app continues to use the normal Vite build and backend.

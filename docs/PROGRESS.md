@@ -1,3 +1,33 @@
+# Phase 5 — multi-elevator scheduling
+
+**Status** Implementation and local validation complete on main in 6f09338, based on 7512aad. The following documentation checkpoint is identified by `git log -1 --format=%H -- docs/HANDOVER.md`. No pull request. Check origin/main and GitHub Actions for publication and CI status. The Pages workflow publishes only a static replay.
+
+**Implemented** The scenario editor configures 1–4 independent elevators. A central dispatcher considers only arrived calls, eligibility, urgency and idle-car summaries. Group assignment preserves feasible simultaneous pickups and minimizes total approach time for those calls. Nearest eligible and directional sweep provide comparators. Active trips keep their owner. Busy but compatible calls wait, urgent calls receive priority and aging prevents indefinite overtaking. Unserviceable requests stay visible in demand history. The dashboard renders separate cabins, capacity, motion, unserved calls and assignment explanations. SQLite saves service options and replays fleet history.
+
+**Decisions and source** See DECISIONS.md and THEORY.md. Trace the subset search in floorcast/dispatch.py, eligibility and callbacks in floorcast/simulation.py, validation in floorcast/config.py and recovery in floorcast/storage.py. Follow floorcast/viewer.py into web/FleetEditor.tsx, RequestForm.tsx, Blueprint.tsx and Model.tsx. The original single-car FCFS fixture remains the default.
+
+**Validation** Ran bash scripts/check.sh with lock verification, Ruff lint and format, TypeScript, Vite build, 78 pytest, 13 Vitest and 7 Playwright tests passing. bash scripts/build-pages.sh and npx playwright test -c playwright.pages.config.ts passed another browser test. No skipped or failing local checks. Vite warns about the lazy 3D chunk exceeding 500 kB. The initial tests failed before fleet configuration existed. A browser test needed accessible-role selectors. Review found a fleet reset issue when returning to FCFS, now covered in e2e/viewer.spec.ts. A database created by the pre-change code at 7512aad resumed at 4,200 ms and completed both trips under the new schema.
+
+**Evidence** tests/test_dispatch.py compares 60 deterministic small matching problems against exhaustive enumeration and replays seeded trips in different time slices. tests/test_storage.py covers two active motion intervals and a denied call across restart. Running `.venv/bin/python -m scripts.compare_dispatch` twice reproduced the results in EXPERIMENTS.md. Each policy completed 347 trips over three seeds. Directional had the shortest average waits but longer worst waits than both other policies.
+
+**Limits** One intact party per trip, static availability, shared door times, two simulated rider roles, four service groups and no in-motion pickups. Simulated access flags do not authenticate human operators. Automatic traffic uses ordinary riders. The 75 kg fallback and 60-second priority promotion are synthetic assumptions. No real-world validation, adaptive prediction, parking, maintenance transitions or hosted backend in this phase.
+
+**Next** Stop until Phase 6 approval. Recommend Astra 6.3 Medium for adaptive demand learning, especially cold-start assumptions, chronological evaluation and leakage review. Use one primary agent. No specialist is needed for the first tests.
+
+## Learning checkpoint
+
+1. Why can a greedy nearest-car choice leave a second request waiting while an eligible car sits idle?
+2. Why does a subset of used cars suffice to compare partial assignments?
+3. How can urgency change queue order without granting access?
+4. Why do all simultaneous releases need to be visible before assignment?
+5. What does a shorter average wait conceal about fairness on seed 93?
+
+**Exercise** Modify the simultaneous pickup test so E2 also seats three riders. Predict the assignment from approach time, completed trips and ID order, then run the test.
+
+**Trade-off** Retaining several feasible car subsets avoids a premature greedy choice. Its cost grows exponentially in car count. Four cars need at most 16 subsets. A larger fleet would justify reviewing a different matching algorithm.
+
+---
+
 # Phase 4 — dataset infrastructure
 
 **Status** Implemented directly on main from 1bad696. Verify the latest checkpoint and main CI before beginning Phase 5.
