@@ -1,3 +1,8 @@
+import os
+import secrets
+
+import pytest
+
 from floorcast.config import Building, Elevator, Floor
 from floorcast.simulation import Simulation
 
@@ -60,12 +65,17 @@ def test_withdrawal_finishes_onboard_service_without_new_boarding():
     assert sim.pending == 0
 
 
-def test_shared_checkpoint_replays_active_split(tmp_path):
+@pytest.mark.parametrize("hosted", [False, True])
+def test_shared_checkpoint_replays_active_split(tmp_path, hosted):
+    db_url = os.getenv("FLOORCAST_TEST_POSTGRES")
+    if hosted and db_url is None:
+        pytest.skip("Requires a dedicated PostgreSQL test database")
     from floorcast.config import Demand, Scenario
     from floorcast.storage import Archive
     from floorcast.viewer import Viewer
 
-    path = tmp_path / "shared.db"
+    path = db_url if hosted else tmp_path / "shared.db"
+    key = secrets.token_urlsafe()
     archive = Archive(path)
     run = Viewer(0)
     run.configure(
@@ -77,11 +87,11 @@ def test_shared_checkpoint_replays_active_split(tmp_path):
     run.add(0, 3, 2)
     run.add(1, 2, 2)
     run.advance_to(8_000)
-    archive.save("test", run, new=True)
+    archive.save(key, run, new=True)
     archive.close()
     archive = Archive(path)
     try:
-        restored = archive.restore("test", 0)
+        restored = archive.restore(key, 0)
         assert restored is not None
         assert restored.snapshot() == run.snapshot()
         restored.advance_to(120_000)
@@ -164,3 +174,28 @@ def test_horizon_projection_does_not_consume_future_minutes():
     bins = forecast.parking_outlook()
     assert len(bins) == 15 and all(not estimate.fallback for estimate in bins)
     assert forecast.checkpoint() == checkpoint
+
+
+def test_opposite_direction_riders_wait_for_a_new_sweep():
+    sim = Simulation(building=building())
+    sim.request("up", 0, 3)
+    sim.request("down", 1, 0, at_ms=500)
+    events = sim.advance_until_idle(120_000)
+    up_exit = next(e for e in events if e.kind == "exited" and e.request_id == "up")
+    down_enter = next(
+        e for e in events if e.kind == "boarded" and e.request_id == "down"
+    )
+    assert up_exit.time_ms < down_enter.time_ms
+    assert sim.pending == 0
+
+
+def test_aged_call_reserves_next_eligible_car_before_younger_pickups():
+    sim = Simulation(
+        building=building(open_ms=10_000, dwell_ms=10_000, close_ms=10_000)
+    )
+    sim.request("occupied", 0, 3, count=3)
+    sim.request("aged", 2, 0, at_ms=500)
+    sim.request("newer", 3, 2, at_ms=62_000, urgent=True)
+    events = sim.advance_until_idle(200_000)
+    assigned = [e.request_id for e in events if e.kind == "assigned"]
+    assert assigned == ["occupied", "aged", "newer"]
