@@ -1,3 +1,11 @@
+# Public release — GitHub Pages
+
+The owner authorized publication of all source on Voltrezzz/FloorCast main and the static Pages replay. Pushed the full Phase 12 history through 3e1814a. [Deployment 8900951945](https://github.com/Voltrezzz/FloorCast/actions/runs/52278334840) succeeded. The separate first CI job failed during scripts/check.sh. Follow the latest main checks for resolution.
+
+The release workflow now tests the public URL after deployment with the same Playwright scenario used locally. The test checks the recorded viewer, the 3D canvas, the 2D switch, accelerated playback, exit, reset and absence of backend calls. TypeScript and local playback passed. The Python service and PostgreSQL have not been deployed. No paid services were activated.
+
+---
+
 # Phase 12 — hardening and deployment readiness
 
 **Status** Implementation and local acceptance complete on main at c714375 after 85fb893. External rollout and hosted CI remain pending. The following documentation commit records this checkpoint. GitHub reported Voltrezzz/FloorCast public with Pages enabled. No push, PR, paid resource or deployment.

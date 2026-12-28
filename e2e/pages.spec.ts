@@ -5,10 +5,10 @@ test("Pages subdirectory plays an authentic replay without API calls", async ({
 }) => {
   const api: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/api/"))
+    if (new URL(request.url()).pathname.includes("/api/"))
       api.push(request.url());
   });
-  await page.goto("/dist-pages/");
+  await page.goto(process.env.FLOORCAST_PAGES_URL ?? "/dist-pages/");
   await expect(page.getByText("Recorded replay")).toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.getByRole("button", { name: "Data archive" })).toHaveCount(

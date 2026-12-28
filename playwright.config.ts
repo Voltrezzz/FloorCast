@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "e2e",
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
   testIgnore: "**/pages.spec.ts",
   workers: 1,
   timeout: 45_000,

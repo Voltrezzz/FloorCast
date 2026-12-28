@@ -40,3 +40,16 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+  verify-public:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright test -c playwright.pages.config.ts --retries=2
+        env:
+          FLOORCAST_PAGES_URL: https://voltrezzz.github.io/FloorCast/
