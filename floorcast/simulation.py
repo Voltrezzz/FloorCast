@@ -22,7 +22,7 @@ from .maintenance import (
     Withdraw,
     anomaly,
 )
-from .parking import Position, Standby, choose, delay_ms
+from .parking import Position, Standby, choose, choose_horizon, delay_ms
 from .sensors import SensorSuite
 
 
@@ -884,7 +884,35 @@ class Simulation:
             if (u.idle and (not self.sensors or self.sensors.ready(u.id)))
             or u.standby.target is not None
         )
-        plan = choose(self.parking, position, fleet, self._prediction(), idle.previous)
+        prediction = self._prediction()
+        if self.parking.policy == "horizon":
+            projections = []
+            if not self.sensors:
+                for other in self._units.values():
+                    if (
+                        not other.accepting
+                        or not other.car.occupancy
+                        or other.car.target is None
+                    ):
+                        continue
+                    # The committed segment is public. Treat its duration plus
+                    # the door cycle as a lower bound on availability.
+                    projected = self._position(other)
+                    delay = (
+                        projected.travel(other.car.target)
+                        + self.building.open_ms
+                        + self.building.dwell_ms
+                        + self.building.close_ms
+                    )
+                    projections.append(
+                        replace(projected, floor=other.car.target, available_ms=delay)
+                    )
+            outlook = self.forecast.parking_outlook() if self.forecast else ()
+            plan = choose_horizon(
+                self.parking, position, (*fleet, *projections), outlook, idle.previous
+            )
+        else:
+            plan = choose(self.parking, position, fleet, prediction, idle.previous)
         idle.reason = plan.reason
         elapsed = self.now - idle.since_ms
         self._parking_event(

@@ -28,6 +28,7 @@ PolicyName = Literal[
     "fixed",
     "adaptive",
     "congestion",
+    "horizon",
 ]
 Seed = Annotated[int, Field(ge=0, le=2**32 - 1)]
 
@@ -42,7 +43,7 @@ class Manifest(Settings):
         default=("nearest", "group", "adaptive"),
         strict=False,
         min_length=2,
-        max_length=8,
+        max_length=9,
     )
     train_minutes: int = Field(default=0, ge=0)
     validation_minutes: int = Field(default=0, ge=0)

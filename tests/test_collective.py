@@ -131,3 +131,19 @@ def test_sensor_reads_total_cabin_mass():
         100,
         0,
     ]
+
+
+def test_horizon_outlook_holds_without_evidence_and_prices_relocation():
+    from floorcast.config import Parking
+    from floorcast.learning import FloorEstimate, Forecast
+    from floorcast.parking import Position, choose_horizon
+
+    car = Position("E1", 0, 2000, (0, 1, 2), "passenger")
+    settings = Parking(policy="horizon")
+    assert choose_horizon(settings, car, (car,), (), None).target is None
+    peak = Forecast("ready", False, 10.0, 1.0, (FloorEstimate(2, 0.95, 0.02),))
+    assert choose_horizon(settings, car, (car,), (peak,) * 15, None).target == 2
+    covered = Position("E2", 2, 2000, (0, 1, 2), "passenger")
+    assert (
+        choose_horizon(settings, car, (car, covered), (peak,) * 15, None).target is None
+    )

@@ -196,7 +196,9 @@ class Learning(Settings):
 
 
 class Parking(Settings):
-    policy: Literal["last", "lobby", "immediate", "fixed", "adaptive"] = "last"
+    policy: Literal["last", "lobby", "immediate", "fixed", "adaptive", "horizon"] = (
+        "last"
+    )
     idle_seconds: int = Field(default=180, ge=1, le=3600)
     min_seconds: int = Field(default=30, ge=1, le=3600)
     max_seconds: int = Field(default=360, ge=1, le=3600)

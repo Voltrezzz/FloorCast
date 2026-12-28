@@ -41,6 +41,7 @@ export function ParkingEditor({
             <option value="last">Stay at last landing</option>
             <option value="lobby">Return to lobby</option>
             <option value="fixed">Predictive · fixed delay</option>
+            <option value="horizon">Predictive · 1/5/15 minutes</option>
             <option value="adaptive">Predictive · adaptive delay</option>
             <option value="immediate">Predictive · immediate experiment</option>
           </select>

@@ -53,7 +53,7 @@ export type Learning = {
   history: null | { dataset_id: number; version: number; timezone: string };
 };
 export type Parking = {
-  policy: "last" | "lobby" | "immediate" | "fixed" | "adaptive";
+  policy: "last" | "lobby" | "immediate" | "fixed" | "adaptive" | "horizon";
   idle_seconds: number;
   min_seconds: number;
   max_seconds: number;

@@ -32,6 +32,7 @@ const policies = [
   "fixed",
   "adaptive",
   "congestion",
+  "horizon",
 ];
 const path = "/api/experiments";
 async function request(url: string, body?: unknown) {

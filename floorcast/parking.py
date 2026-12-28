@@ -14,6 +14,7 @@ class Position:
     floor_ms: int
     stops: tuple[int, ...]
     group: str
+    available_ms: int = 0
 
     def travel(self, target: int) -> int:
         return abs(target - self.floor) * self.floor_ms
@@ -168,3 +169,67 @@ def choose(
         f" · cost {cost:.0f} ms + margin {margin} ms"
     )
     return Decision(target if score > 0 else None, reason, saving, cost)
+
+
+def choose_horizon(
+    settings: Parking,
+    car: Position,
+    fleet: tuple[Position, ...],
+    outlook: tuple[Forecast, ...],
+    previous: int | None,
+) -> Decision:
+    """Compare conservative savings in disjoint 1, 4 and 10 minute bands."""
+    if not outlook:
+        return Decision(None, "Hold · insufficient forecast evidence")
+    others = [c for c in fleet if c.id != car.id and c.group == car.group]
+    reserved = {c.floor for c in others if c.available_ms == 0}
+    best = Decision(None, "Hold · travel costs exceed forecast savings")
+    best_score = 0.0
+    # Prefer near-term service. Give each band a fixed share of the score.
+    bands = ((0, 1, 0.5), (1, 5, 0.3), (5, 15, 0.2))
+    for target in car.stops:
+        if target == car.floor or target in reserved:
+            continue
+        travel = car.travel(target)
+        cost = travel * settings.move_cost
+        saving = 0.0
+        for start, stop, weight in bands:
+            for minute, forecast in enumerate(outlook[start:stop], start):
+                arrival_ms = 60_000 * minute + 30_000
+                rate = max(
+                    0, (forecast.calls_per_minute or 0) - (forecast.count_sd or 0)
+                )
+                chance = -expm1(-rate)
+                expected = 0.0
+                for floor in forecast.floors:
+                    if floor.number not in car.stops or floor.probability is None:
+                        continue
+                    alternative = min(
+                        (
+                            c.travel(floor.number) + max(0, c.available_ms - arrival_ms)
+                            for c in others
+                            if floor.number in c.stops
+                        ),
+                        default=float("inf"),
+                    )
+                    before = min(car.travel(floor.number), alternative)
+                    after = min(
+                        abs(target - floor.number) * car.floor_ms
+                        + max(0, travel - arrival_ms),
+                        alternative,
+                    )
+                    delta = before - after
+                    expected += floor.probability * delta - (floor.sd or 0) * abs(delta)
+                saving += weight * chance * expected / (stop - start)
+        score = saving - cost - settings.min_benefit_ms
+        if target == previous:
+            score -= settings.hysteresis_ms
+        if score > best_score:
+            best_score = score
+            best = Decision(
+                target,
+                f"Move · L{car.floor} → L{target} · 1/5/15 min saving {saving:.0f} ms · cost {cost:.0f} ms",
+                saving,
+                cost,
+            )
+    return best

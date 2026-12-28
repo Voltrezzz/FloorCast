@@ -134,6 +134,15 @@ class LiveForecast:
             )
         return self.model.predict(self.minute, tuple(self.pending))
 
+    def parking_outlook(self) -> tuple[Forecast, ...]:
+        """Project 15 minute bins from observed history without advancing it."""
+        now = self.predict()
+        if now.fallback:
+            return ()
+        return (now,) + tuple(
+            self.model.predict(self.minute + MINUTE * offset) for offset in range(1, 15)
+        )
+
     def snapshot(self) -> dict:
         forecast = self.predict()
         rate = forecast.calls_per_minute
