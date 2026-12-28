@@ -79,3 +79,14 @@ The synthetic residential profiles have five levels and 120 people. Concentrated
 Immediate prediction had the shortest observed waits and made the most moves. Fixed delay preserved the last-floor baseline's total empty travel. Adaptive saved 0.484 s of mean wait with concentrated demand and 0.056 s with distributed demand relative to last-floor parking, adding 12 and 4 empty floor intervals respectively. Adaptive left the mean p95 unchanged in both profiles. For distributed seed 91, fixed had the shorter mean wait (3.491 s versus 3.539 s adaptive). Lobby return added travel without a wait reduction on the distributed profile.
 
 For each profile take the three paired differences of mean wait (adaptive minus last). An illustrative 95% Student t interval uses the mean difference plus or minus 4.303 times the sample standard deviation divided by √3 (two degrees of freedom). This gives [−0.723, −0.244] s concentrated and [−0.148, 0.036] s distributed. Three seeds give little information about the distribution of differences, and these two profiles share a generator. Treat the intervals as exploratory. These runs establish neither a universal winner nor real-world energy savings. Broader held-out evaluation belongs to Phase 11.
+
+## Phase 9 occupancy estimates
+
+Reproduce with `.venv/bin/python -m scripts.compare_sensors`. Seeds 17, 42 and 91 each generate 200 independent parties uniformly sized from 1 to 8. An eight-seat cabin boards one party, then empties. Compare all three estimators against the actual rider count after each transfer. Replay each sequence with 0 and 90 kg cargo per party using default noise and no dropouts. Ground truth enters measurement generation and scoring only. All estimators use the same readings. The counter baseline carries drift across transfers. Hybrid adds depth and an empty-cabin reset. Errors below are mean absolute errors in riders over 1,200 samples per row.
+
+| Cargo kg | Counter | Weight | Hybrid |
+|---|---:|---:|---:|
+| 0 | 0.9583 | 0.0967 | 0.0867 |
+| 90 | 0.9583 | 0.4933 | 0.0592 |
+
+With zero cargo, weight alone won for seeds 17 and 91. For seed 42 hybrid averaged 0.065 versus 0.1225 for weight. With cargo, hybrid had the lowest error on each seed. The alternating empty stops favor reconciliation. The experiment combines extra sensors with filtering and cannot isolate their individual effects. These results describe synthetic counts and provide no estimate of dispatch wait savings.

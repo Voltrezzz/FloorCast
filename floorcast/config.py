@@ -168,7 +168,29 @@ class Parking(Settings):
         return self
 
 
+Probability = Annotated[float, Field(ge=0, le=1)]
+
+
+class Sensors(Settings):
+    enabled: bool = False
+    seed: int = Field(default=17, ge=0, le=2**32 - 1)
+    miss: Probability = 0.05
+    reverse: Probability = 0.01
+    false_positive: Probability = 0.02
+    outage: Probability = 0
+    delay_ms: int = Field(default=0, ge=0, le=60000)
+    average_kg: float = Field(default=75, ge=20, le=200)
+    noise_kg: float = Field(default=5, ge=0, le=500)
+    cargo_kg: float = Field(default=0, ge=0, le=1000)
+    counter: bool = True
+    depth: bool = True
+    load: bool = True
+    lobby: bool = True
+    telemetry: bool = True
+
+
 class Scenario(Settings):
+    sensors: Sensors = Sensors()
     parking: Parking = Parking()
     learning: Learning = Learning()
     schema_version: Literal[1] = 1

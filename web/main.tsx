@@ -1,3 +1,4 @@
+import { SensorPanel } from "./Sensors";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -89,7 +90,7 @@ function Telemetry({
         </h2>
         <div className="pair">
           <div>
-            <span>Waiting</span>
+            <span>{view.sensors ? "Sim. waiting" : "Waiting"}</span>
             <strong>{view.waiting}</strong>
           </div>
           <div>
@@ -113,6 +114,7 @@ function Telemetry({
           )}
         </dl>
       </section>
+      <SensorPanel view={view} cabin={active} />
       {!recordedReplay && <Forecast view={view} />}
       <section>
         <h2>
@@ -150,7 +152,7 @@ function Telemetry({
           <Metric label="Target">
             {car.target === null ? "—" : "L" + car.target}
           </Metric>
-          <Metric label="Occupancy">
+          <Metric label={view.sensors ? "Simulated riders" : "Occupancy"}>
             {car.occupancy} / {capacity}
           </Metric>
         </dl>
@@ -385,7 +387,8 @@ function App() {
           <section>
             <h2>
               <Layers />
-              Floors<span className="floor-total">{view.floors.length}</span>
+              {view.sensors ? "Queue estimates" : "Floors"}
+              <span className="floor-total">{view.floors.length}</span>
             </h2>
             {view.floors.toReversed().map((f) => (
               <div key={f.number}>
@@ -398,11 +401,26 @@ function App() {
                   {f.purpose}
                   {f.staff_only ? " · Staff" : ""}
                   <span
-                    className={f.waiting ? "waiting" : ""}
-                    aria-label={f.waiting + " waiting"}
+                    className={
+                      (
+                        view.sensors
+                          ? view.sensors.queues[f.number]?.waiting
+                          : f.waiting
+                      )
+                        ? "waiting"
+                        : ""
+                    }
+                    aria-label={
+                      view.sensors
+                        ? (view.sensors.queues[f.number]?.waiting ??
+                            "Unknown") + " estimated waiting"
+                        : f.waiting + " waiting"
+                    }
                   >
                     <UsersRound />
-                    {f.waiting}
+                    {view.sensors
+                      ? (view.sensors.queues[f.number]?.waiting ?? "—")
+                      : f.waiting}
                   </span>
                 </button>
                 {selected === f.number && (

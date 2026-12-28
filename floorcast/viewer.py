@@ -40,6 +40,7 @@ class Viewer:
         self.sim = Simulation(
             building=building,
             parking=self.scenario.parking,
+            sensors=self.scenario.sensors,
             horizon_ms=self.horizon,
             forecast_factory=lambda: LiveForecast(
                 building.floors,
@@ -111,6 +112,7 @@ class Viewer:
         return bool(
             self.sim.pending
             or self.sim.parking_pending
+            or self.sim.sensor_pending
             or self.sim.maintenance_pending
             or self.sim.now < self.horizon
         )
@@ -220,13 +222,18 @@ class Viewer:
             if (
                 self.scenario.building.cars
                 or self.scenario.parking.policy != "last"
+                or self.sim.sensors
                 or event.source == "maintenance"
                 or event.kind == "pickup_released"
             ):
                 observed.update(car_id=event.car_id, reason=event.reason)
                 if event.car_id is None:
                     observed["target"] = None
-            self.events.append(observed)
+            if event.source == "sensor":
+                observed["target"] = None
+                observed["floor"] = event.origin
+            else:
+                self.events.append(observed)
             if event.source == "maintenance" or event.kind == "pickup_released":
                 self.operational_events.append(observed)
             self.uncommitted.append(
@@ -266,6 +273,19 @@ class Viewer:
         waits = sorted(self.waits)
         return {
             "cursor": self.cursor,
+            "sensors": {
+                "cabins": {
+                    key: {
+                        **row,
+                        "rated_kg": self.profiles[key].rated_kg,
+                        "current": self.sim.sensors.ready(key),
+                    }
+                    for key, row in self.sim.sensors.cabins.items()
+                },
+                "queues": self.sim.sensors.queues.copy(),
+            }
+            if self.sim.sensors
+            else None,
             "forecast": self.forecast.snapshot(),
             "maintenance": {
                 "feed_online": self.sim.feed_online,

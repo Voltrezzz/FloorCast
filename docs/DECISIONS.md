@@ -68,3 +68,10 @@
 - Preserve existing committed motion and door cycles in virtual withdrawal. An unboarded request can be assigned elsewhere while the empty cabin settles. An onboard request must finish before the car goes offline. The simulated diagnostic rules classify observations. They do not model mechanical failure physics.
 - Score demand from complete monitored minutes regardless of whether riders are served. Treat a partial or full hall-call feed outage as a missing interval. Use the explicit missing-data path in the predictor to reset recent evidence while retaining earlier learned statistics.
 - Store accepted maintenance controls and their position among manual requests in SQLite v4. Reconstruct schedules and state by replay. Keep writes under the current session and same-origin checks. Preserve archived event evidence for research and recovery. Production operator roles remain a deployment concern.
+
+## Phase 9 — virtual sensors
+
+- Opt in per scenario to preserve existing runs and their exact event histories. Use distinct deterministic random streams for synthetic mass, counter, depth, load, queue and telemetry. Represent ToF as a count and heartbeat as event-driven connectivity. Keep physical simulation and measurement processing separate.
+- Prefer interpretable bounded fusion. Expose the standalone baselines, missingness, uncertainty and reliable empty reset. Preserve real eligibility checks when estimates drift. Numerical confidence and synthetic noise assumptions require calibration.
+- Keep existing service ranking when current telemetry permits it. Use measured congestion to break simultaneous ordinary group ties. Fall back to eligible ID order during telemetry loss and suspend speculative movement at permitted landings. Sensor-enabled runs withhold the simulator boarding-size statistic from demand learning.
+- Persist delivered observations through the existing archive. Use deterministic replay for in-flight packets. Record acquisition and delivery times separately.

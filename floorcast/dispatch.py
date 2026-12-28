@@ -86,7 +86,11 @@ def _sweep(car: IdleCar, ticket: Ticket) -> tuple[int, int, int]:
 
 
 def dispatch(
-    policy: Policy, now: int, waiting: tuple[Ticket, ...], cars: tuple[IdleCar, ...]
+    policy: Policy,
+    now: int,
+    waiting: tuple[Ticket, ...],
+    cars: tuple[IdleCar, ...],
+    queues: dict[int, int] | None = None,
 ) -> list[Assignment]:
     def promoted(ticket: Ticket) -> bool:
         return now - ticket.call.time_ms >= AGING_MS
@@ -94,7 +98,12 @@ def dispatch(
     def priority(ticket: Ticket) -> int:
         return 0 if ticket.urgent or promoted(ticket) else 1
 
-    tickets = sorted(waiting, key=lambda t: (priority(t), t.call.seq))
+    # Break simultaneous ordinary ties only when every queue was observed.
+    def order(t: Ticket) -> tuple[int, int, int, int]:
+        queue = queues[t.call.origin] if queues and priority(t) else 0
+        return priority(t), t.call.time_ms, -queue, t.call.seq
+
+    tickets = sorted(waiting, key=order)
     pairs = []
     if policy == "group":
         pairs = _match(tickets, cars)
@@ -131,5 +140,26 @@ def dispatch(
         rank = "aged" if promoted(ticket) else "urgent" if ticket.urgent else "normal"
         distance = car.distance(ticket)
         reason = f"{criterion} · {rank} · L{ticket.call.origin} · {distance} fl / {distance * car.floor_ms / 1000:g} s"
+        if queues and rank == "normal":
+            reason += f" · estimated queue {queues[ticket.call.origin]}"
         result.append(Assignment(ticket, car, reason))
     return result
+
+
+def degraded_dispatch(
+    now: int, waiting: tuple[Ticket, ...], available: tuple[str, ...]
+) -> list[tuple[str, HallCall]]:
+    """Keep serving eligible calls without consulting stale positions."""
+    free = list(available)
+    assignments = []
+    for ticket in sorted(
+        waiting,
+        key=lambda t: (not (t.urgent or now - t.call.time_ms >= AGING_MS), t.call.seq),
+    ):
+        key = next((key for key in free if key in ticket.eligible), None)
+        if key:
+            free.remove(key)
+            assignments.append((key, ticket.call))
+        if not free:
+            break
+    return assignments

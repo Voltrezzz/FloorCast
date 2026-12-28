@@ -441,3 +441,35 @@ test("inspect, confirm and clear a simulated elevator fault", async ({
   await panel.getByRole("button", { name: "Simulate feed outage" }).click();
   await expect(panel.getByText(/Feed unavailable/)).toBeVisible();
 });
+
+test("virtual sensors count transfers on the live dashboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("2D").click();
+  await button("Building and demand").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Enable virtual sensors").check();
+  for (const name of [
+    "Miss probability",
+    "False detection",
+    "Direction error",
+    "Load noise SD (kg)",
+  ])
+    await dialog.getByLabel(name).fill("0");
+  await button("Apply and start new run").click();
+  const panel = page.getByRole("region", { name: "Virtual sensors" });
+  await expect(panel).toContainText("Awaiting transfer");
+  await page.getByLabel("Simulation speed").selectOption("10");
+  await button("Play").click();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
+  await expect(panel).toContainText("Empty confirmed");
+  await expect(panel.getByText("Entered / exited").locator("..")).toContainText(
+    "0 / 1",
+  );
+  await button("Reset simulation").click();
+  await expect(panel).toContainText("Awaiting transfer");
+});

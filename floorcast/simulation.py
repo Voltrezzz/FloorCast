@@ -1,5 +1,6 @@
 """Headless, single-writer simulation with non-preemptive service per car."""
 
+import json
 import re
 from collections import deque
 from collections.abc import Callable
@@ -7,8 +8,8 @@ from dataclasses import dataclass, field, replace
 from typing import Literal, get_args
 
 from .clock import Clock, Stage, milliseconds
-from .config import Building, Elevator, Group, Parking, Role
-from .dispatch import IdleCar, Ticket, dispatch
+from .config import Building, Elevator, Group, Parking, Role, Sensors
+from .dispatch import IdleCar, Ticket, degraded_dispatch, dispatch
 from .domain import Car, Event, HallCall, Request, State
 from .forecast import MINUTE_MS, LiveForecast
 from .learning import Forecast
@@ -22,6 +23,7 @@ from .maintenance import (
     anomaly,
 )
 from .parking import Position, Standby, choose, delay_ms
+from .sensors import SensorSuite
 
 
 class FCFS:
@@ -82,6 +84,7 @@ class Simulation:
         building: Building | None = None,
         policy: Callable[[], FCFS] = FCFS,
         parking: Parking | None = None,
+        sensors: Sensors | None = None,
         horizon_ms: int = 0,
         forecast_factory: Callable[[], LiveForecast] | None = None,
     ):
@@ -92,6 +95,7 @@ class Simulation:
         if self.building.cars and policy is not FCFS:
             raise ValueError("Select a fleet policy on the building")
         self._policy_factory = policy
+        self.sensor_settings = sensors
         self.parking = parking or Parking()
         self.horizon_ms = milliseconds(horizon_ms)
         self._forecast_factory = forecast_factory
@@ -126,7 +130,15 @@ class Simulation:
         self._requests: dict[str, Request] = {}
         self._pending = 0
         self.forecast = self._forecast_factory() if self._forecast_factory else None
+        self.sensors = None
+        if self.sensor_settings and self.sensor_settings.enabled:
+            self.sensors = SensorSuite(
+                self.sensor_settings,
+                {k: u.profile.capacity for k, u in self._units.items()},
+            )
         for unit in self._units.values():
+            if self.sensors:
+                self._sample(Event(-1, 0, "initial", None, unit.car, car_id=unit.id))
             self._observe(unit)
 
     @property
@@ -175,9 +187,12 @@ class Simulation:
             return self.advance(until_ms)
         milliseconds(until_ms)
         events = []
-        while (self.pending or self.parking_pending or self.maintenance_pending) and (
-            self.now < until_ms or self._clock.next_deadline == self.now
-        ):
+        while (
+            self.pending
+            or self.parking_pending
+            or self.maintenance_pending
+            or self.sensor_pending
+        ) and (self.now < until_ms or self._clock.next_deadline == self.now):
             events.extend(self.advance(min(until_ms, self._clock.next_deadline)))
         return tuple(events)
 
@@ -277,7 +292,63 @@ class Simulation:
         )
         self._next_seq += 1
 
+        if self.sensors and kind in {
+            "arrival",
+            "unserved",
+            "boarded",
+            "exited",
+            "opening",
+            "open",
+            "closing",
+            "closed",
+            "landed",
+            "idle",
+            "departed",
+        }:
+            self._sample(self._events[-1], request.load_kg)
+
+    @property
+    def sensor_pending(self) -> bool:
+        return bool(self.sensors and self.sensors.pending)
+
+    def _sample(self, event: Event, load: int | None = None) -> None:
+        suite = self.sensors
+        if not suite:
+            return
+        key = event.car_id or "E1"
+        packet = suite.measure(key, event, load)
+        suite.pending += 1
+
+        def deliver():
+            suite.pending -= 1
+            suite.deliver(key, event.seq, packet)
+            self._events.append(
+                Event(
+                    self._next_seq,
+                    self.now,
+                    "sensor_sample",
+                    None,
+                    event.car,
+                    car_id=key if "telemetry" in packet else None,
+                    origin=packet.get("lobby", packet.get("telemetry", {})).get(
+                        "floor"
+                    ),
+                    source="sensor",
+                    reason=json.dumps(packet, sort_keys=True),
+                )
+            )
+            self._next_seq += 1
+
+        if suite.settings.delay_ms:
+            self._clock.schedule(suite.settings.delay_ms, Stage.PHYSICAL, deliver)
+        else:
+            deliver()
+
     def _arrive(self, request: Request) -> None:
+        if self.sensors and request.load_kg is None:
+            request = replace(
+                request, load_kg=self.sensors.instruments.party_mass(request.count)
+            )
         self._emit("arrival", request)
         seq = len(self._calls)
         # Opaque IDs prevent caller-provided labels from revealing destinations.
@@ -361,15 +432,48 @@ class Simulation:
                 else:
                     self._waiting.pop(key)
                     self._reject(self._requests.pop(key))
+        free = [u for u in self._units.values() if u.idle]
+        if self.sensors and any(not self.sensors.ready(u.id) for u in free):
+            for key, call in degraded_dispatch(
+                self.now, tuple(self._waiting.values()), tuple(u.id for u in free)
+            ):
+                self._assign(
+                    self._units[key],
+                    call,
+                    "Telemetry unavailable · eligible service by priority and car ID",
+                )
+            return
         idle = tuple(
-            IdleCar(u.id, u.car.floor, u.profile.floor_ms, u.heading, u.trips)
-            for u in self._units.values()
-            if u.idle
+            IdleCar(
+                u.id,
+                self.sensors.position(u.id) if self.sensors else u.car.floor,
+                u.profile.floor_ms,
+                u.heading,
+                u.trips,
+            )
+            for u in free
         )
         if not idle or not self._waiting:
             return
+        queues = {}
+        if self.sensors and self.building.policy == "group":
+            for ticket in self._waiting.values():
+                floor = ticket.call.origin
+                row = self.sensors.queues.get(floor)
+                if (
+                    not row
+                    or row["sample_ms"] < ticket.call.time_ms
+                    or row["confidence"] < 0.5
+                ):
+                    queues.clear()
+                    break
+                queues[floor] = row["waiting"]
         for choice in dispatch(
-            self.building.policy, self.now, tuple(self._waiting.values()), idle
+            self.building.policy,
+            self.now,
+            tuple(self._waiting.values()),
+            idle,
+            queues or None,
         ):
             self._assign(self._units[choice.car.id], choice.ticket.call, choice.reason)
 
@@ -438,7 +542,7 @@ class Simulation:
             unit.car = unit.car.transfer(trip.count, capacity=unit.profile.capacity)
             unit.boarded_at = self.now
             self._emit("boarded", trip, unit=unit, wait_ms=self.now - trip.time_ms)
-            if self.forecast:
+            if self.forecast and not self.sensors:
                 self.forecast.boarded(self._events[-1].count)
         else:
             if unit.car.floor != trip.destination:
@@ -507,6 +611,9 @@ class Simulation:
         )
         self._next_seq += 1
 
+        if kind in {"parking_landed", "parking_departed"}:
+            self._sample(self._events[-1])
+
     def _position(self, unit: _Unit) -> Position:
         profile = unit.profile
         stops = tuple(
@@ -516,9 +623,11 @@ class Simulation:
             and (not f.staff_only or profile.roles == ("staff",))
         )
         target = unit.standby.target
+        if target is None:
+            target = self.sensors.position(unit.id) if self.sensors else unit.car.floor
         return Position(
             unit.id,
-            unit.car.floor if target is None else target,
+            target,
             profile.floor_ms,
             stops,
             profile.group,
@@ -536,6 +645,10 @@ class Simulation:
             or not unit.idle
             or (self.horizon_ms and self.now >= self.horizon_ms)
         ):
+            return
+        if self.sensors and not self.sensors.ready(unit.id):
+            unit.standby.since_ms = self.now
+            self._arm(unit, self.parking.idle_seconds * 1000)
             return
         # Estimate recent intervals using only calls which have already arrived.
         recent = (
@@ -584,11 +697,17 @@ class Simulation:
         if token != idle.generation or not unit.idle:
             return
         idle.deadline_ms = None
+        if self.sensors and not self.sensors.ready(unit.id):
+            idle.reason = "Hold · telemetry unavailable"
+            self._parking_event(unit, "parking_decision", idle.reason)
+            self._review_later(unit)
+            return
         position = self._position(unit)
         fleet = tuple(
             self._position(u)
             for u in self._units.values()
-            if u.idle or u.standby.target is not None
+            if (u.idle and (not self.sensors or self.sensors.ready(u.id)))
+            or u.standby.target is not None
         )
         plan = choose(self.parking, position, fleet, self._prediction(), idle.previous)
         idle.reason = plan.reason
@@ -636,6 +755,17 @@ class Simulation:
         self._schedule_dispatch()
         if unit.maintenance.status == "draining":
             self._offline(unit)
+            return
+        if (
+            self.sensors
+            and not self.sensors.ready(unit.id)
+            and unit.car.floor != idle.target
+        ):
+            idle.clear()
+            idle.since_ms = self.now
+            idle.reason = "Hold · awaiting position after landing"
+            self._parking_event(unit, "parking_cancelled", idle.reason)
+            self._review_later(unit)
             return
         if unit.car.floor == idle.target:
             idle.target = None
@@ -743,6 +873,21 @@ class Simulation:
 
     def _diagnose(self, unit: _Unit, sample: Diagnostic, reason: str | None) -> None:
         faults = unit.maintenance.faults
+        if self.sensors and sample.signal == "sensor_link":
+            if reason:
+                self.sensors.disconnected.add(unit.id)
+            else:
+                self.sensors.disconnected.discard(unit.id)
+                self._sample(
+                    Event(
+                        self._next_seq,
+                        self.now,
+                        "reconnect",
+                        None,
+                        unit.car,
+                        car_id=unit.id,
+                    )
+                )
         if reason is not None:
             faults[sample.signal] = reason
             kind = "fault_suspected"

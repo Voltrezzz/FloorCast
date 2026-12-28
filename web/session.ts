@@ -54,7 +54,25 @@ export type Parking = {
   min_benefit_ms: number;
   hysteresis_ms: number;
 };
+export type Sensors = {
+  enabled: boolean;
+  seed: number;
+  delay_ms: number;
+  miss: number;
+  reverse: number;
+  false_positive: number;
+  outage: number;
+  average_kg: number;
+  noise_kg: number;
+  cargo_kg: number;
+  counter: boolean;
+  depth: boolean;
+  load: boolean;
+  lobby: boolean;
+  telemetry: boolean;
+};
 export type Scenario = {
+  sensors: Sensors;
   parking: Parking;
   learning: Learning;
   schema_version: 1;
@@ -132,6 +150,33 @@ export type Cabin = {
 };
 
 export type View = {
+  sensors: null | {
+    queues: Record<number, { waiting: number | null; sample_ms: number }>;
+    cabins: Record<
+      string,
+      {
+        current: boolean;
+        rated_kg: number;
+        sample_ms?: number;
+        telemetry?: {
+          heartbeat: boolean;
+          floor: number | null;
+          door: string | null;
+        };
+        reading?: {
+          entered: number | null;
+          exited: number | null;
+          depth: number | null;
+          kg: number | null;
+        };
+        estimate?: {
+          riders: number | null;
+          confidence: number;
+          reconciled: boolean;
+        };
+      }
+    >;
+  };
   maintenance: {
     feed_online: boolean;
     censored_minutes: number;

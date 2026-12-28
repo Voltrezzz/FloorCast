@@ -110,3 +110,9 @@ Expect boarding at 1000 ms, exit at 8000 ms and idle at floor 2 at 10000 ms. Flo
 - [Architecture](docs/ARCHITECTURE.md) · [Event contracts](docs/DATA_SCHEMA.md) · [Theory](docs/THEORY.md)
 - [Experiment protocol](docs/EXPERIMENTS.md) · [Cloud operations and cost](docs/CLOUD.md)
 - [Decisions](docs/DECISIONS.md) · [Progress and learning](docs/PROGRESS.md) · [Agent instructions](AGENTS.md)
+
+### Try virtual sensors
+
+In **Building and demand → Virtual sensors**, enable the instruments. Set missed, false and reversed detection probabilities to zero for a clean counter. Apply and play the manual fixture at 1×. Watch entries, exits, depth, load and the fused estimate for E1. The floor list shows the most recent observed queue. A dash means there is no usable reading. Simulated riders and waiting totals provide an evaluation reference.
+
+Try 90 kg of cargo or disable the depth and load channels. For a link outage submit a cabin sensor link value of 0 under **Maintenance**, then 1 to reconnect. In **Data archive**, filter simulation runs by **Sensor** to see delivered observations. Run `.venv/bin/python -m scripts.compare_sensors` for the [paired comparison](docs/EXPERIMENTS.md#phase-9-occupancy-estimates). See [the measurement assumptions](docs/THEORY.md#phase-9-sensor-fusion).

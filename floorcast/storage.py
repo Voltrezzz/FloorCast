@@ -220,13 +220,13 @@ class Archive:
                         e.seq,
                         e.time_ms,
                         e.source
-                        if e.source in {"parking", "maintenance"}
+                        if e.source in {"parking", "maintenance", "sensor"}
                         else "demand"
                         if e.kind == "arrival"
                         else "service",
                         e.kind,
                         e.source,
-                        public["floor"],
+                        public["floor"] if public["floor"] is not None else -6,
                         json.dumps(public),
                         json.dumps(asdict(e)),
                         recorded,

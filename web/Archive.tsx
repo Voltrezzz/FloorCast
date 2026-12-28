@@ -99,7 +99,7 @@ const runEvents: [string, string][] = [
   ["time_ms", "Virtual ms"],
   ["kind", "Event"],
   ["car_id", "Car"],
-  ["reason", "Dispatch"],
+  ["reason", "Details"],
   ["floor", "Floor"],
   ["target", "Target"],
   ["count", "Count"],
@@ -195,6 +195,7 @@ function Browse({
               <>
                 <option value="manual">Manual</option>
                 <option value="synthetic">Synthetic</option>
+                <option value="sensor">Sensor</option>
                 <option value="parking">Parking</option>
                 <option value="maintenance">Maintenance</option>
               </>

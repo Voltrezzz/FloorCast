@@ -1,3 +1,4 @@
+import { SensorEditor } from "./Sensors";
 import { useState } from "react";
 import { LearningEditor } from "./Forecast";
 import { FleetEditor } from "./FleetEditor";
@@ -342,6 +343,15 @@ export function ScenarioEditor({
           setDraft((current) => ({
             ...current,
             learning: { ...current.learning, ...patch },
+          }))
+        }
+      />
+      <SensorEditor
+        settings={draft.sensors}
+        change={(patch) =>
+          setDraft((current) => ({
+            ...current,
+            sensors: { ...current.sensors, ...patch },
           }))
         }
       />
