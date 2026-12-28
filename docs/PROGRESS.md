@@ -1,3 +1,30 @@
+# Phase 8 — maintenance and fault management
+
+**Status** Complete on local main. Implementation 8130227 follows the Phase 7 handover at 29c8073. Find the latest checkpoint with `git log -1 --oneline -- docs/HANDOVER.md`.
+
+**Implemented** Schedule inspection windows, withdraw cars, cancel pending orders and restore service from the Maintenance panel. The simulator detects eight classes of diagnostic anomalies from submitted readings. A suspected fault becomes a withdrawal when the operator confirms it. The dashboard shows current availability, active alerts and recent transitions. SQLite v4 retains accepted controls and their effects for replay and export.
+
+**Decisions** Withdrawal takes precedence over same-time calls and parking. It releases unboarded pickups with the original request identity and keeps cars responsible for boarded riders until their authorized destination. Separate dispatch eligibility from the cabin state during controlled closure. Distinguish a lack of available cars from unavailable hall-call observations. Valid calls under maintenance still count toward demand. A feed gap censors overlapping minutes. See ARCHITECTURE.md and THEORY.md.
+
+**Validation** `bash scripts/check.sh` passed lock verification, Ruff, 153 Python tests, TypeScript, 13 Vitest tests, the production build and 10 dashboard Playwright tests. Added 21 Python tests and one browser test. `bash scripts/build-pages.sh` and `npx playwright test -c playwright.pages.config.ts` passed the Pages build and one static replay test. The builds retain the Three.js large chunk warning. A Phase 7 SQLite v3 archive recovered at 900,321 ms, migrated to v4 and replayed through a new order to 1,050,000 ms. The Phase 7 parking report remained byte-identical. A test found the occupancy mismatch comparison was wired to the inactivity rule during development. The corrected rule and regression test pass. No local skips or failures remain.
+
+**Limits** Diagnostic readings are simulated inputs. Confirmed faults use controlled withdrawal with operable doors and motion. Emergency rescue and mechanical failures that physically interrupt travel remain outside the simulator. The fleet settles an empty car at its committed permitted landing, even when other cars can immediately claim its pickup. The local session cookie and origin check scope control access. Hosted operator accounts and durable PostgreSQL storage remain future work. GitHub remained public at 7512aad with Pages enabled. Local main holds Phases 5–8. Remote CI and deployment await authorized publication.
+
+**Learning checkpoint** Start with the tests in tests/test_maintenance.py and tests/test_maintenance_api.py. Follow the availability stage in floorcast/clock.py into simulation.py, anomaly rules in maintenance.py, the observation clock in forecast.py and input ordering in storage.py.
+
+1. Why does the physical cabin state need a separate dispatch eligibility check during withdrawal?
+2. How can the old car finish an empty trip while a second car serves the same request exactly once?
+3. Why does a valid unserved call count toward demand while an observation gap breaks a minute's evidence?
+4. How does recovery preserve the order of maintenance controls and passenger commands accepted at one virtual timestamp?
+
+**Exercise** Extend the withdrawal-and-parking tie test with one car restricted to a different service group. Predict which request stays eligible and which is recorded as unserved. Assert there is only one terminal outcome per request.
+
+**Trade-off** Controlled withdrawal avoids inventing emergency motion and keeps replay deterministic. A car can stay in the withdrawing state for the remainder of its onboard trip, extending actual downtime beyond the planned window.
+
+**Next** Phase 9 covers virtual sensors, fusion and floor congestion. Recommend Astra 6.3 Medium for statistical review, then Sol High for implementation. Keep one primary engineer. A separate reviewer becomes useful if measurement bias, missingness or controller leakage remains unresolved after deterministic tests.
+
+---
+
 # Phase 7 — predictive parking
 
 **Status** Complete locally on main. Implementation 55c8bf5 follows fdfa763. The handover commit is the next commit on main. Run `git log -1 --oneline -- docs/HANDOVER.md` for its ID. No Phase 8 code. GitHub reported a public repository at 7512aad with Pages enabled. Phases 5–7 remain local pending permission to publish publicly or a private remote. No PR, push, remote CI or deployment.
