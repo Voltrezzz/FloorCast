@@ -40,7 +40,10 @@ async function request(url: string, body?: unknown) {
     body
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": crypto.randomUUID(),
+          },
           body: JSON.stringify(body),
         }
       : undefined,

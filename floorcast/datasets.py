@@ -15,6 +15,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
+from .postgres import Postgres
+
 MAX_BYTES = 1_048_576
 MAX_ROWS = 2000
 MAX_DATASET_ROWS = 10_000
@@ -191,7 +193,7 @@ def normalize(fields: dict, floors: tuple[int, ...], zone: ZoneInfo | None) -> d
 
 
 def preview(
-    db: sqlite3.Connection,
+    db: sqlite3.Connection | Postgres,
     owner: str,
     revision: int,
     floors: tuple[int, ...],
@@ -295,7 +297,7 @@ def preview(
 
 
 def commit(
-    db: sqlite3.Connection,
+    db: sqlite3.Connection | Postgres,
     owner: str,
     revision: int,
     source: str,
@@ -310,9 +312,9 @@ def commit(
         with db:
             if dataset_id is None:
                 dataset_id = db.execute(
-                    "INSERT INTO datasets VALUES (NULL, ?, ?, ?, 0, ?, NULL)",
+                    "INSERT INTO datasets(owner,source,revision,version,created_at,archived_at) VALUES (?, ?, ?, 0, ?, NULL) RETURNING id",
                     (owner, source, revision, recorded),
-                ).lastrowid
+                ).fetchone()["id"]
             version += 1
             db.execute(
                 "INSERT INTO imports VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

@@ -2,7 +2,14 @@
 name = "floorcast"
 version = "0.0.0"
 requires-python = ">=3.12,<3.13"
-dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "websockets>=14,<17", "simpy>=4.1,<5", "openpyxl>=3.1.5,<4"]
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+    "websockets>=14,<17",
+    "simpy>=4.1,<5",
+    "openpyxl>=3.1.5,<4",
+    "psycopg[binary]>=3.2,<4",
+]
 
 [dependency-groups]
 dev = ["httpx2>=2,<3", "jsonschema>=4.23,<5", "pytest>=8,<10", "ruff>=0.12,<1"]

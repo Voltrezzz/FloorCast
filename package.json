@@ -13,23 +13,24 @@
     "e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "^1.56.0",
     "@types/node": "^24",
-    "ajv": "^8.17.1",
-    "typescript": "^5.9",
-    "vitest": "^4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.180.0",
-    "@playwright/test": "^1.56.0",
-    "vite": "^7.2.0"
+    "ajv": "^8.17.1",
+    "typescript": "^5.9",
+    "vite": "^7.2.0",
+    "vitest": "^4"
   },
   "dependencies": {
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "three": "^0.180.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0",
     "@react-three/fiber": "^9.4.0",
     "lucide-react": "^0.562.0",
-    "@fontsource-variable/inter": "^5.2.0",
-    "@fontsource/ibm-plex-mono": "^5.2.0"
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.180.0"
   }
 }

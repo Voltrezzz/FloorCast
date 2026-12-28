@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
+import psycopg
 from fastapi import (
     FastAPI,
     HTTPException,
@@ -26,6 +27,7 @@ from .archive_api import register_archive
 from .benchmark_api import register_benchmarks
 from .config import Category, Group, Role, Scenario
 from .maintenance import MaintenanceCommand
+from .operator_access import protect, stream_allowed, stream_ticket
 from .profiles import preset
 from .storage import Archive
 from .viewer import Viewer
@@ -72,7 +74,7 @@ def create_app(
     def save(key: str, run: Viewer, *, new: bool = False):
         try:
             archive.save(key, run, new=new)
-        except sqlite3.Error as error:
+        except (sqlite3.Error, psycopg.Error, RuntimeError) as error:
             sessions.pop(key, None)
             logger.exception("Could not checkpoint FloorCast run")
             raise HTTPException(
@@ -92,7 +94,7 @@ def create_app(
                 raise HTTPException(503, "Too many active sessions")
             try:
                 run = archive.restore(key, clock())
-            except (RuntimeError, ValueError, sqlite3.Error) as error:
+            except (RuntimeError, ValueError, sqlite3.Error, psycopg.Error) as error:
                 logger.exception("Could not restore FloorCast run")
                 raise HTTPException(503, "Saved run could not be recovered") from error
             if run is not None:
@@ -122,6 +124,7 @@ def create_app(
     async def lifespan(app: FastAPI):
         nonlocal archive
         archive = Archive(database)
+        app.state.archive = archive
         try:
             async with asyncio.TaskGroup() as group:
                 task = group.create_task(tick())
@@ -134,6 +137,16 @@ def create_app(
             archive.close()
 
     app = FastAPI(lifespan=lifespan)
+    protect(app, database)
+
+    @app.exception_handler(psycopg.Error)
+    @app.exception_handler(sqlite3.Error)
+    async def unavailable(request: Request, error: Exception):
+        return Response(
+            '{"detail":"Archive temporarily unavailable"}',
+            status_code=503,
+            media_type="application/json",
+        )
 
     @app.get("/api/view")
     async def view(request: Request, response: Response):
@@ -154,6 +167,16 @@ def create_app(
                 samesite="strict",
                 secure=request.url.scheme == "https",
                 max_age=90 * 24 * 60 * 60,
+            )
+        if hasattr(app.state, "stream_key"):
+            response.set_cookie(
+                "floorcast_stream",
+                stream_ticket(app, key, int(time.time()) + 300),
+                max_age=300,
+                httponly=True,
+                secure=True,
+                samesite="strict",
+                path="/api/live",
             )
         response.headers["Cache-Control"] = "no-store"
         run.last_seen = now
@@ -242,6 +265,9 @@ def create_app(
     @app.websocket("/api/live")
     async def live(socket: WebSocket):
         key = socket.cookies.get("floorcast")
+        if not stream_allowed(socket, key):
+            await socket.close(code=1008)
+            return
         try:
             run = restore(key) if same_origin(socket) else None
         except HTTPException:
@@ -282,5 +308,6 @@ def create_app(
 
 
 app = create_app(
-    database=os.environ.get("FLOORCAST_DATABASE", ".floorcast/archive.sqlite3")
+    database=os.getenv("DATABASE_URL")
+    or os.environ.get("FLOORCAST_DATABASE", ".floorcast/archive.sqlite3")
 )

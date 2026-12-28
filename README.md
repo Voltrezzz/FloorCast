@@ -137,3 +137,17 @@ For a portable study, run from the project root
 ```
 
 The second command accepts a report downloaded from the dashboard or its manifest alone. Compare runs and paired differences separately from host timing. See [experiment results](docs/EXPERIMENTS.md) and [metric definitions](docs/THEORY.md). GitHub Pages remains a recorded replay. The live API and its session history require the Python backend.
+
+## Verify hosted operation locally
+
+The default SQLite server is for private local development. Keep it bound to loopback. For the PostgreSQL checks set `FLOORCAST_TEST_POSTGRES` to a dedicated, disposable PostgreSQL 16 database using the environment secret store. These tests create tables and test records. Never use a production database for them.
+
+```sh
+bash scripts/setup.sh
+bash scripts/check.sh
+bash scripts/check-hosted.sh
+bash scripts/build-pages.sh
+npx playwright test -c playwright.pages.config.ts
+```
+
+Without the test URL pytest marks three PostgreSQL tests skipped. The hosted smoke test uses OpenSSL, curl and a temporary loopback HTTPS server. See [cloud operations](docs/CLOUD.md) for the required secrets, supported account roles, recovery checks and release gates.

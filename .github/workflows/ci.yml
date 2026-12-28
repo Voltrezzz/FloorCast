@@ -9,6 +9,16 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,3 +29,10 @@ jobs:
           node-version: '24'
       - run: bash scripts/setup.sh
       - run: bash scripts/check.sh
+        env:
+          FLOORCAST_TEST_POSTGRES: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
+      - run: bash scripts/check-hosted.sh
+        env:
+          FLOORCAST_TEST_POSTGRES: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
+      - run: bash scripts/build-pages.sh
+      - run: npx playwright test -c playwright.pages.config.ts

@@ -86,3 +86,10 @@
 ## Phase 11 — reproducible reports
 
 Pair the same generated traffic across fresh policy instances. Preserve the first selected policy as reference. Compare withdrawal with a separate healthy trial of the final policy, keeping the input unchanged. Exclude wall-clock latency and Git metadata from deterministic replay checks. Reject incomplete drains. Retain reports in a separate owner-scoped table so replaying an experiment cannot change a running viewer. No new services or dependencies.
+
+## Phase 12 — protected single-worker hosting
+
+- Keep the live frontend and API on one origin. Use optional role logins backed by platform secrets and session-scoped archives. Production startup requires PostgreSQL, an exact HTTPS origin and administrator credentials. Access checks run before request validation. Local SQLite remains available.
+- Use psycopg with a dedicated PostgreSQL session, an exclusive advisory lock and expected cursor updates. This preserves the existing simulation ownership model. Scaling to multiple writers requires a separate design review.
+- Reserve mutation keys before dispatch. If a worker dies, require reconciliation for pending keys. Keep the command journal separate from the transaction that persists simulation state.
+- The independent Astra 6.3 Medium review flagged competing writers, persistent-cookie stream access, missing model checkpoints, unbounded database waits and incomplete authorization. Added exclusive ownership, signed stream tickets, role checks, audit records, timeouts, and recovery tests. No new controller leakage or benchmark pairing issue was identified in that review.

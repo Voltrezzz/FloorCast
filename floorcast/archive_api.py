@@ -158,8 +158,8 @@ def register_archive(
                 """SELECT observations.id AS observation_id, source_event_id, observed_at, origin, destination, direction, count,
             observations.version, row_number, imports.sha256 AS import_sha256
             FROM observations JOIN imports USING(dataset_id, version)
-            WHERE dataset_id=? AND observations.id>? AND (? IS NULL OR origin=?)
-            AND (? IS NULL OR direction=?) ORDER BY observations.id LIMIT ?""",
+            WHERE dataset_id=? AND observations.id>? AND (CAST(? AS TEXT) IS NULL OR origin=?)
+            AND (CAST(? AS TEXT) IS NULL OR direction=?) ORDER BY observations.id LIMIT ?""",
                 (dataset_id, after, floor, floor, direction, direction, limit),
             )
         ]

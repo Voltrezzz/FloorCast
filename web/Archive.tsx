@@ -28,6 +28,11 @@ type Preview = {
 };
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  if (options?.method === "POST") {
+    const headers = new Headers(options.headers);
+    headers.set("Idempotency-Key", crypto.randomUUID());
+    options = { ...options, headers };
+  }
   const response = await fetch(url, options);
   if (!response.ok) {
     const body = await response.json();

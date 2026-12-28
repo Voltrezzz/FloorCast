@@ -48,15 +48,15 @@ def register_benchmarks(
             db = storage().db
             with db:
                 row = db.execute(
-                    "INSERT INTO experiments(owner,recorded_at,building,report) VALUES(?,?,?,?)",
+                    "INSERT INTO experiments(owner,recorded_at,building,report) VALUES(?,?,?,?) RETURNING id",
                     (
                         key,
                         timestamp(),
                         spec.scenario.building.name,
                         json.dumps(result, allow_nan=False),
                     ),
-                )
-            return {"id": row.lastrowid, **result}
+                ).fetchone()
+            return {"id": row["id"], **result}
 
     @app.get("/api/experiments/{study_id}")
     async def read(

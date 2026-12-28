@@ -1,4 +1,4 @@
-"""Transactional SQLite archive for one local FloorCast server."""
+"""Transactional archive for one FloorCast server."""
 
 import json
 import sqlite3
@@ -15,6 +15,7 @@ from .config import Scenario
 from .datasets import normalize_time
 from .forecast import MINUTE_MS, HistoryRows
 from .maintenance import MaintenanceCommand
+from .postgres import Postgres
 from .viewer import Viewer
 
 CONTROL = TypeAdapter(MaintenanceCommand)
@@ -59,6 +60,9 @@ def owner_key(cookie: str) -> str:
 
 class Archive:
     def __init__(self, path: Path | str):
+        if str(path).startswith(("postgresql://", "postgres://")):
+            self.db = Postgres(str(path))
+            return
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, autocommit=sqlite3.LEGACY_TRANSACTION_CONTROL)
@@ -187,13 +191,13 @@ class Archive:
                         (owner, run_id),
                     )
                 self.db.execute(
-                    "INSERT OR IGNORE INTO scenario_versions VALUES (?, ?, ?, ?)",
+                    "INSERT INTO scenario_versions VALUES (?, ?, ?, ?) ON CONFLICT(owner, revision) DO NOTHING",
                     (owner, run.revision, run.scenario.model_dump_json(), recorded),
                 )
                 run_id = self.db.execute(
-                    "INSERT INTO runs VALUES (NULL, ?, ?, 0, 0, 1, 'paused', ?)",
+                    "INSERT INTO runs(owner,revision,time_ms,cursor,speed,state,recorded_at) VALUES (?, ?, 0, 0, 1, 'paused', ?) RETURNING id",
                     (owner, run.revision, recorded),
-                ).lastrowid
+                ).fetchone()["id"]
             self.db.executemany(
                 "INSERT INTO run_inputs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
@@ -206,7 +210,7 @@ class Archive:
                         r.count,
                         r.role,
                         r.group,
-                        r.urgent,
+                        int(r.urgent),
                         r.load_kg,
                     )
                     for r in run.inputs
@@ -267,10 +271,21 @@ class Archive:
                 if run.running
                 else "paused"
             )
-            self.db.execute(
-                "UPDATE runs SET time_ms=?, cursor=?, speed=?, state=? WHERE id=? AND owner=?",
-                (run.sim.now, run.cursor, run.speed, state, run_id, owner),
+            updated = self.db.execute(
+                "UPDATE runs SET time_ms=?, cursor=?, speed=?, state=? WHERE id=? AND owner=? AND cursor=?",
+                (
+                    run.sim.now,
+                    run.cursor,
+                    run.speed,
+                    state,
+                    run_id,
+                    owner,
+                    0 if new else run.saved_cursor,
+                ),
             )
+            if updated.rowcount != 1:
+                raise RuntimeError("Checkpoint cursor changed")
+        run.saved_cursor = run.cursor
         run.run_id = run_id
         run.saved_ms = run.sim.now
         run.inputs.clear()
@@ -292,7 +307,8 @@ class Archive:
         scenario = Scenario.model_validate_json(row["scenario"])
         run.configure(now, scenario, self.training_rows(key, scenario))
         requests = self.db.execute(
-            "SELECT * FROM run_inputs WHERE run_id=? ORDER BY rowid", (row["id"],)
+            "SELECT * FROM run_inputs WHERE run_id=? ORDER BY CAST(substr(request_id,8) AS BIGINT)",
+            (row["id"],),
         )
         controls = self.db.execute(
             "SELECT * FROM run_controls WHERE run_id=? ORDER BY seq", (row["id"],)
@@ -341,6 +357,8 @@ class Archive:
         model = self.db.execute(
             "SELECT parameters,forecast FROM demand_models WHERE run_id=?", (row["id"],)
         ).fetchone()
+        if model is None and isinstance(self.db, Postgres):
+            raise RuntimeError("Missing model checkpoint")
         if model and (
             json.loads(model["parameters"]) != run.forecast.checkpoint()
             or json.loads(model["forecast"]) != run.forecast.snapshot()
@@ -349,7 +367,7 @@ class Archive:
         run.run_id = row["id"]
         run.saved_ms = row["time_ms"]
         run.revision = row["revision"]
-        run.cursor = row["cursor"]
+        run.cursor = run.saved_cursor = row["cursor"]
         run.speed = row["speed"]
         run.inputs.clear()
         run.controls.clear()
@@ -376,7 +394,7 @@ class Archive:
                 dict(row)
                 for row in self.db.execute(
                     """SELECT id, revision, state, time_ms, recorded_at,
-                        EXISTS(SELECT 1 FROM demand_models WHERE run_id=runs.id) AS has_forecast,
+                        CASE WHEN EXISTS(SELECT 1 FROM demand_models WHERE run_id=runs.id) THEN 1 ELSE 0 END AS has_forecast,
                         (SELECT COUNT(*) FROM run_events WHERE run_id=runs.id) AS event_count
                         FROM runs WHERE owner=? ORDER BY id DESC""",
                     (owner,),
@@ -408,8 +426,8 @@ class Archive:
             }
             for row in self.db.execute(
                 """SELECT observed, source, family, recorded_at FROM run_events
-                   WHERE run_id=? AND seq>? AND (? IS NULL OR floor=?)
-                   AND (? IS NULL OR kind=?) AND (? IS NULL OR source=?)
+                   WHERE run_id=? AND seq>? AND (CAST(? AS TEXT) IS NULL OR floor=?)
+                   AND (CAST(? AS TEXT) IS NULL OR kind=?) AND (CAST(? AS TEXT) IS NULL OR source=?)
                    ORDER BY seq LIMIT ?""",
                 (run_id, after, floor, floor, kind, kind, source, source, limit),
             )

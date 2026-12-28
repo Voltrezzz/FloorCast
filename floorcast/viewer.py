@@ -18,6 +18,7 @@ class Viewer:
         self.cursor = 0
         self.run_id: int | None = None
         self.saved_ms = 0
+        self.saved_cursor = 0
         self.last_seen = now
         self.revision = 1
         self.scenario = Scenario()
