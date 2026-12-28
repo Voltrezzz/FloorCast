@@ -1,6 +1,6 @@
 # FloorCast
 
-[Open the GitHub Pages replay](https://voltrezzz.github.io/FloorCast/) · Press Play to watch the recorded elevator trip. Building edits, new passenger requests and experiments require the Python backend.
+[Open the GitHub Pages replay](https://voltrezzz.github.io/FloorCast/) · Press Play to watch the recorded fleet scenario. Building edits, new passenger requests and experiments require the Python backend.
 
 A research project for simulating elevator traffic and evaluating building-specific dispatch policies. FloorCast simulates up to four independently moving elevators with manual, seeded automatic or hybrid demand. Compare group assignment, nearest eligible and directional dispatch, or run the original single-car FCFS fixture.
 
@@ -50,7 +50,7 @@ Each browser session has its own archive. Tabs sharing a cookie share controls, 
 3. To test restricted access, mark L1 staff-only and start a new run. Compare an urgent passenger request to L1 with a staff request. Only staff can use that floor. Service group and rider permissions are independent. A valid call that no car can serve appears under **Unserved calls**.
 4. For a paired comparison run `.venv/bin/python -m scripts.compare_dispatch`. See [measured results](docs/EXPERIMENTS.md) and [policy rules](docs/THEORY.md#phase-5-dispatch-rules).
 
-The interactive controls require the Python server. The GitHub Pages build plays a recorded single-car simulation. It has no live control or archive API.
+The interactive controls require the Python server. The GitHub Pages build plays a recorded two-car simulation with five passengers and an intermediate pickup. It has no live control or archive API.
 
 ### Watch demand learning
 

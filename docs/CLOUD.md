@@ -26,7 +26,7 @@ Phase 4 uses SQLite for local and private development. Point FLOORCAST_DATABASE 
 
 ## GitHub Pages replay
 
-The GitHub Pages workflow builds an interactive replay of the standard synthetic residential trip. It generates snapshots from a fresh Python viewer and publishes only the static build. The replay supports the 3D camera, 2D elevation, and play, pause, reset and speed controls. Live requests, building edits and the private archive require the FastAPI server.
+The GitHub Pages workflow builds an interactive replay of a six-level residential scenario with two cars moving at different speeds. It generates snapshots from a fresh Python viewer every 100 simulated milliseconds using scripts/pages_replay.py and publishes only the static build. The replay supports the 3D camera, 2D elevation, and play, pause, reset and speed controls. Live requests, building edits and the private archive require the FastAPI server.
 
 A repository admin can select **GitHub Actions** as the Pages source in **Settings → Pages** when the existing GitHub plan supports it. Check repository visibility separately. A public repository exposes committed source code as well as the Pages build. With authorization, push to main or run the **GitHub Pages** workflow manually. The deploy job reports the site URL if GitHub accepts the deployment.
 

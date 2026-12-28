@@ -119,3 +119,7 @@ Keep the recovery drill isolated from user databases and external hosts. Before 
 ## Preserve assignment evidence when parties split
 
 Capture the assignment when riders board. A later assignment can happen before those riders exit. Snapshotting only at exit loses attribution. Use a versioned report extension because replay compares report data exactly. Retain historical manifest defaults and keep trace verification offline to avoid changing dispatch inputs, event order or checkpoint bytes. The trade-off is extra report space and a temporary ledger proportional to requests and active portions.
+
+## Demonstrate coordinated motion without a second simulation engine
+
+Replace the single-trip Pages recording with a two-car trace from Viewer. Retain the original live reset fixture and the existing playback controls. The larger JSON download buys a reproducible intermediate pickup, opposite travel and independent stops without hosting an API or reimplementing dispatch in JavaScript. The recorded example cannot accept new hall calls.

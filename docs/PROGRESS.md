@@ -1,3 +1,21 @@
+# Correction Phase 2 • multi-car visualization
+
+**Complete locally on main.** Trace ef12d3f, rendering cab099f, Pages 323e61f. The local build shows two elevators and five passengers in a six-level building. No external rollout. The static version accepts playback and camera controls only. A backend is required to change demand.
+
+**Corrections** A measured 0.07-floor center offset came from placing a shorter cabin against the bottom of the floor band. Align cabin and floor centers. Independent review also identified shared mutable floor counters in the initial export. Copy each floor before storing a frame. No changes to the dispatch algorithm or car travel timing.
+
+**Validation** Initial regressions exposed the displacement and leaked counts. One browser run also failed on signed zero and an obsolete CSS bottom-edge assertion. Compare actual centers against rendered floor rows within 0.005 floors. Final bash scripts/check.sh passed lock checks, Ruff, 253 Python tests with PostgreSQL, TypeScript, 15 frontend tests, build and 18 live-app browser tests. The controlled two-car reconnect uses recorded snapshots. A separate test exercises actual live recovery. Local bash scripts/check-hosted.sh passed HTTPS, WSS and PostgreSQL. bash scripts/build-pages.sh and the Pages Playwright configuration passed one browser test without API calls or sockets. No final skips or failures. The Three.js chunk warning remains. The standalone HTML was tested in offline Chromium through a local Playwright response because the managed browser blocked file URLs. Its embedded replay matches the Pages build.
+
+**Study** Read scripts/pages_replay.py, floorcast/viewer.py, web/Blueprint.tsx and e2e/motion.spec.ts. Storing 221 snapshots increases download size but allows direct playback without a second dispatcher.
+
+1. How do you reconstruct cabin position from a landing, target and interval?
+2. Why can a snapshot change after capture when its containing list is new?
+3. Why compare physical coordinates instead of CSS offsets?
+
+**Exercise** Derive both positions at 4.5 seconds, then add a browser assertion. Use EXPERIMENTS.md for assumptions.
+
+**Next** Phase 3 with Sol Medium after authorization. Verify existing building presets and configuration round trips. No specialist needed by default.
+
 # Correction Phase 1 • deterministic simulation and passenger accounting
 
 **Complete locally.** bash scripts/check.sh passed lock and Ruff checks, 252 Python tests, TypeScript, 15 frontend tests, production build and 17 live browser tests. bash scripts/check-hosted.sh passed HTTPS, WSS and PostgreSQL controls locally. bash scripts/build-pages.sh and the Pages Playwright configuration passed one static playback test. No final failures or skips. Vite still warns about chunk size.

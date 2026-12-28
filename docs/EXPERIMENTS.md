@@ -242,3 +242,13 @@ for seed in range(100):
     test_conservation_with_delayed_sensors_and_withdrawal(seed)
 PY
 ```
+
+## Correction Phase 2 • cabin position and replay consistency
+
+Run `.venv/bin/python -m pytest -q tests/test_pages_replay.py` and `npx playwright test e2e/motion.spec.ts` after the normal build. The Pages build runs the same Python trace. There are 221 snapshots from 0 to 22 seconds at 100 ms intervals. E1 starts at L0 with one rider bound for L5. At 0.5 seconds two riders call E2 from L5 for L0. At one second two riders call from L1 for L3 and board E1 on its upward sweep.
+
+At four seconds E1 has moved (4 − 3) / 2 = 0.5 floors. E2 has moved (4 − 3.5) / 1.5 = 1/3 floor downward. At five seconds they land on L1 and L4. At six seconds occupancies are three and two. The last door closes at 22 seconds with five delivered. A second run with 700 ms sensor delay yields matching car states for every sampled time in the original run and drains the last delayed packet at 22.7 seconds.
+
+The first 2D measurement gave 0.93 and 3.93 at five seconds. The old test asserted CSS bottom positions, missing the displacement of the cabin centers. Measure center displacement in actual row pitches instead. For 3D compare screen-space displacement of projected cabin labels to the front camera's floor pitch within two pixels. The controlled WebSocket fixture supplies paused server snapshots and reconnects at four seconds. A separate live test exercises real connection recovery. These checks sample selected states and do not measure frame rate.
+
+Independent review caught mutable floor counters in the initial export. Retained snapshots could show final floor totals at time zero. Copy the floor entries before retaining each snapshot. Check every frame after capture for waiting, boarding, exit and occupancy consistency. No service or policy improvement follows from this visualization test.

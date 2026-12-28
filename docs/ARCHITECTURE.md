@@ -162,3 +162,7 @@ The archive compares owner, latest run ID, previously persisted time and event c
 ## Recovery verification boundary
 
 The staging drill exercises the production entry point on loopback without changing the application or production credentials. A TLS reverse proxy fronts one ASGI worker. The worker uses a schema-scoped PostgreSQL login and holds the database writer lock. The test harness alone manages the temporary cluster and backups. Browser recovery requires the original session and a fresh stream ticket. Exact archive equality and a new post-restore checkpoint are distinct checks.
+
+## Two-car replay and elevation coordinates
+
+The Pages build uses scripts/pages_replay.py to run the existing manual viewer and record snapshots every 100 simulated milliseconds. The snapshot determines each car's current landing, target and allowed motion interval. Both renderers use web/session.ts for travel interpolation. A paused view uses its exact snapshot time. In the 2D elevation, the cabin height is 86% of a floor band, so its lower edge sits 7% above the band boundary at a landing. This puts its center on the floor centerline. The 3D cabin already uses the shaft's actual floor pitch. Sensor acquisition and delivery times never set the animation clock.
