@@ -106,3 +106,23 @@ For each category, configure a fresh Viewer with the unedited preset, advance to
 | Custom | 30 | 68 | 0 |
 
 Hospital E1 served 72 calls, E2 served 37 and E3 served 25, including 11 urgent calls. Taking E3 offline preserved the generated requests and produced 25 unserved medical calls. A separate test denies urgent public access to L4. These checks measure routing and conservation under synthetic assumptions. The different populations and calendars preclude ranking these buildings by performance.
+
+## Phase 11 paired study at 3ce665b
+
+Six synthetic studies, each with demand seeds 101, 202, 303, 404, 505. Each uses the preset 30 minutes, first five training, next five validation, remaining twenty for testing. No tuning during evaluation. Sensor seed 17 where enabled. All 145 trials including healthy controls reproduced exactly after JSON manifest reload, including event hashes, calls and metrics. Host timing is diagnostic only. These results do not establish performance on real buildings.
+
+The main three studies use ordered policies group, nearest, directional, lobby, immediate, fixed, adaptive. The first three hold the last floor and change dispatch. Remaining policies use group dispatch and vary parking. Group is the baseline. The legacy single-car FCFS fixture and full collective/SCAN variants are outside this fleet comparison. Directional is a sweep heuristic. Each cell below averages five per-seed passenger mean waits in seconds. Intervals cover the paired difference in milliseconds.
+
+| Preset | Group | Nearest | Directional | Lobby | Immediate | Fixed | Adaptive | Adaptive − group, 95% CI (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| Hospital | 6.820 | 6.820 | 6.713 | 6.867 | 6.782 | 6.820 | 6.820 | 0 [0, 0] |
+| Office | 9.233 | 9.841 | 9.411 | 9.280 | 9.068 | 9.211 | 9.194 | −38.9 [−114.6, 36.8] |
+| Residential | 6.150 | 6.187 | 6.866 | 6.180 | 5.788 | 6.150 | 6.092 | −58.4 [−126.3, 9.5] |
+
+No rejected parties in these three studies. Hospital directional dispatch had a lower point estimate than adaptive, with a paired difference against group of −107 ms [−495, 281]. Residential immediate parking produced the shortest average wait and increased empty travel from 106.8 to 115 floors. No evidence of a consistent adaptive advantage across these conditions.
+
+- **Sensitivity** Residential with parking.idle_seconds 60 and policies group, fixed, adaptive. Adaptive minus group was −53.4 ms [−92.7, −14.0] and +1 empty floor. This exploratory contrast reuses seeds and does not justify changing the 180 s default.
+- **Maintenance** Hospital with group and adaptive, E1 withdrawn from 600000 to 1200000 ms, reason "Benchmark service". Against healthy adaptive service, unserved people increased by 45.6 [37.5, 53.7]. All five seeds had different served sets. The lower raw served wait of 6.432 s cannot support a service improvement claim.
+- **Sensor loss** Office with sensors.outage 0.1 and policies adaptive, congestion. Selecting congestion enables sensors on both sides and enables observed queue tie-breaking only for congestion. Both means were 9.491 s. Mean run counting MAE was 0.049 riders over available samples. Simultaneous calls are rare here.
+
+To reproduce, extract each JSON report and run `.venv/bin/python -m floorcast.benchmarks --manifest hospital.json > repeat.json`. To regenerate without the artifact, use the settings above with floorcast.profiles.preset, floorcast.benchmarks.Manifest and report. See THEORY.md for drain, weighting and exclusion rules.

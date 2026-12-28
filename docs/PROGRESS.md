@@ -1,3 +1,28 @@
+# Phase 11 — analytics and benchmarking
+
+**Status** Complete locally on main at 3ce665b after 4d6105a. The following commit records this checkpoint. Direct main workflow, no PR. The last known GitHub repository was public with Pages enabled at 7512aad. No public push, remote CI or deployment.
+
+**Implemented** floorcast/benchmarks.py runs isolated paired trials, benchmark_metrics.py measures outcomes and computes uncertainty, benchmark_api.py and storage.py persist session reports. web/Benchmarks.tsx and RunDetails.tsx provide interactive comparisons, route matrices, filtering, calls, explanations, fleet utilization, forecast history and exports. Study the API and decision records in DATA_SCHEMA.md and DECISIONS.md.
+
+**Validation** bash scripts/check.sh passed lock verification, Ruff, 196 Python tests, TypeScript, 13 frontend tests, Vite and 13 live browser tests. bash scripts/build-pages.sh and npx playwright test -c playwright.pages.config.ts passed the static build and one Pages test. No failed or skipped tests. The CLI reproduced nine hospital trials. Six separate reports reproduced all 145 trials from their manifests. See EXPERIMENTS.md for results and limitations. The Three.js chunk warning remains.
+
+**Interpretation** The five-seed default studies found no consistent wait advantage from adaptive parking. Service withdrawal changed which hospital passengers were served, so paired wait differences were excluded. The dashboard groups calls by simulated calendar, with a 120-minute web limit and 24-hour CLI limit per study. Longitudinal multiweek aggregation, permanent hosted storage and independent statistical review remain outside these results.
+
+**Study** Trace one seed from generate through trial to summarize and compare. Read tests/test_benchmarks.py and the mobile replay test in e2e/viewer.spec.ts.
+
+1. Why use variation across paired seeds instead of treating every passenger as independent?
+2. How can a failure reduce observed wait while worsening service?
+3. How does scoring the next minute before updating prevent leakage?
+4. Why does the dispatch timer sit outside the replay equality check?
+
+**Exercise** Reuse the residential seeds with a 120-second idle setting. Compare mean changes in waiting and empty floors with the 180-second run, keeping the demand hashes identical.
+
+**Trade-off** Storing inputs, explanations and trace hashes keeps reports smaller than complete event dumps. Recovering every raw event requires the matching engine revision and locks.
+
+**Next** Stop before Phase 12. Use Sol High for hardening and integration, then Astra 6.3 Medium for independent final audit. Start with one engineer. No specialist needed until review.
+
+---
+
 # Phase 10 — advanced building categories
 
 **Status** Complete locally on main in 2021428, following 418488a. Find the handover commit with `git log -1 --oneline -- docs/HANDOVER.md`. GitHub remained public at 7512aad with Pages enabled. Phases 5–10 are local pending a private remote or public publishing authority. No PR, remote CI or deployment.
