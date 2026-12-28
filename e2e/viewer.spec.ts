@@ -232,6 +232,9 @@ test("archive shows run history and validates an imported dataset", async ({
   await expect(
     table.getByRole("cell", { name: "a1", exact: true }),
   ).toHaveCount(0);
+  const study = page.waitForEvent("download");
+  await archive.getByRole("link", { name: "Study ZIP · all rows" }).click();
+  expect((await study).suggestedFilename()).toMatch(/^floorcast-study-\d+-v1\.zip$/);
   await archive.getByRole("button", { name: "Archive dataset" }).click();
   await archive.getByRole("button", { name: "Confirm archive" }).click();
   await expect(

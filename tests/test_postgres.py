@@ -82,6 +82,8 @@ def test_hosted_restore(monkeypatch):
         assert c.get("/api/archive").json() == archive
         assert c.get("/api/archive/runs/" + run).json() == events
         assert c.get(endpoint).json()[0]["source_event_id"] == "a"
+        study = c.get(endpoint + "/study.zip")
+        assert study.status_code == 200 and study.content.startswith(b"PK")
         assert c.get(url).json()["runs"] == report["runs"]
 
 

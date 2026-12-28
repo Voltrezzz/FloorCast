@@ -33,9 +33,13 @@ def total(block: Window) -> int | None:
     return sum(sum(row) for row in block if row is not None)
 
 
+def radius_rank(n: int) -> int:
+    return ceil(9 * (n + 1) / 10)
+
+
 def radius(scores: list[Score]) -> float | None:
     """Finite-sample 90% absolute-error quantile, without interpolation."""
-    rank = ceil(9 * (len(scores) + 1) / 10)
+    rank = radius_rank(len(scores))
     if rank > len(scores):
         return None
     return sorted(abs(s.error) for s in scores)[rank - 1]

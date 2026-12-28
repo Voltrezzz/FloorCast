@@ -114,21 +114,43 @@ def main():
     parser.add_argument(
         "--observed", nargs=2, type=Path, metavar=("STUDY_JSON", "DATASET_CSV")
     )
+    parser.add_argument(
+        "--uptime", type=Path, help="CSV of independently observed recording intervals"
+    )
+    parser.add_argument(
+        "--check-only",
+        action="store_true",
+        help="Validate inputs and coverage without scoring",
+    )
     args = parser.parse_args()
+    if not args.observed and (args.uptime or args.check_only):
+        parser.error("--uptime and --check-only require --observed")
     root = Path(__file__).resolve().parents[1]
     if args.observed:
         study, csv = args.observed
         try:
             # A complete CSV export can span multiple 1 MiB imports.
             result = observed(
-                read_input(study, MAX_BYTES), read_input(csv, 4 * MAX_BYTES)
+                read_input(study, MAX_BYTES),
+                read_input(csv, 4 * MAX_BYTES),
+                uptime=read_input(args.uptime, MAX_BYTES) if args.uptime else None,
+                check_only=args.check_only,
             )
         except BufferError:
-            parser.error("Input exceeds size limit (1 MiB manifest, 4 MiB CSV)")
-        except (ValueError, TypeError, OSError, ZoneInfoNotFoundError, CSVError):
+            parser.error(
+                "Input exceeds size limit (1 MiB manifest or uptime, 4 MiB calls CSV)"
+            )
+        except (
+            ValueError,
+            TypeError,
+            OSError,
+            OverflowError,
+            ZoneInfoNotFoundError,
+            CSVError,
+        ):
             # Pydantic and timestamp parsing errors may embed private source values.
             parser.error(
-                "Check study schema, timezone, coverage, CSV rows and dataset row count"
+                "Check study schema, timezone, coverage, uptime, dataset rows and archive digests"
             )
     else:
         result = benchmark()

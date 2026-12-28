@@ -244,6 +244,15 @@ function Browse({
             Scenario JSON
           </a>
         )}
+        {dataset && (
+          <a
+            className="archive-action"
+            href={endpoint + "/study.zip"}
+            download
+          >
+            Study ZIP · all rows
+          </a>
+        )}
         {"has_forecast" in item && !!item.has_forecast && (
           <a
             className="archive-action"

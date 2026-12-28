@@ -1,5 +1,6 @@
 """Session-scoped routes for simulation history and observational datasets."""
 
+import asyncio
 import csv
 import io
 import re
@@ -10,7 +11,9 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from openpyxl import Workbook
 
+from .config import Scenario
 from .datasets import MAX_BYTES, MAX_DATASET_ROWS, commit, preview
+from .field_study import study_zip
 from .storage import Archive, owner_key, timestamp
 from .viewer import Viewer
 
@@ -141,6 +144,71 @@ def register_archive(
             )
         ]
 
+    def observation_rows(
+        dataset_id: int,
+        version: int,
+        after: int,
+        floor: int | None,
+        direction: str | None,
+        limit: int,
+    ) -> list[dict]:
+        return [
+            dict(row)
+            for row in storage().db.execute(
+                """SELECT observations.id AS observation_id, source_event_id, observed_at, origin, destination, direction, count,
+            observations.version, row_number, imports.sha256 AS import_sha256
+            FROM observations JOIN imports USING(dataset_id, version)
+            WHERE dataset_id=? AND observations.version<=? AND observations.id>? AND (CAST(? AS TEXT) IS NULL OR origin=?)
+            AND (CAST(? AS TEXT) IS NULL OR direction=?) ORDER BY observations.id LIMIT ?""",
+                (dataset_id, version, after, floor, floor, direction, direction, limit),
+            )
+        ]
+
+    @app.get("/api/datasets/{dataset_id}/study.zip")
+    async def study_download(request: Request, dataset_id: int):
+        dataset = dataset_for(request, dataset_id)
+        revision, version = dataset["revision"], dataset["version"]
+        stored = (
+            storage()
+            .db.execute(
+                "SELECT scenario FROM scenario_versions WHERE owner=? AND revision=?",
+                (dataset["owner"], revision),
+            )
+            .fetchone()
+        )
+        rows = observation_rows(dataset_id, version, 0, None, None, MAX_DATASET_ROWS)
+        history = (
+            storage()
+            .db.execute(
+                "SELECT COUNT(*) AS versions, SUM(added) AS total FROM imports WHERE dataset_id=? AND version<=?",
+                (dataset_id, version),
+            )
+            .fetchone()
+        )
+        if history["versions"] != version or history["total"] != len(rows):
+            raise HTTPException(409, "Observation count conflicts with import history")
+
+        scenario = Scenario.model_validate_json(stored["scenario"])
+
+        def package() -> bytes:
+            return study_zip(
+                scenario,
+                revision,
+                version,
+                len(rows),
+                export(rows, "csv", "calls").body,
+            )
+
+        body = await asyncio.to_thread(package)
+        return Response(
+            body,
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="floorcast-study-{dataset_id}-v{version}.zip"',
+                "Cache-Control": "private, no-store",
+            },
+        )
+
     @app.get("/api/datasets/{dataset_id}")
     async def dataset(
         request: Request,
@@ -151,18 +219,10 @@ def register_archive(
         limit: Annotated[int, Query(ge=1, le=MAX_DATASET_ROWS)] = 100,
         format: Literal["csv", "json", "xlsx"] = "json",
     ):
-        dataset_for(request, dataset_id)
-        rows = [
-            dict(row)
-            for row in storage().db.execute(
-                """SELECT observations.id AS observation_id, source_event_id, observed_at, origin, destination, direction, count,
-            observations.version, row_number, imports.sha256 AS import_sha256
-            FROM observations JOIN imports USING(dataset_id, version)
-            WHERE dataset_id=? AND observations.id>? AND (CAST(? AS TEXT) IS NULL OR origin=?)
-            AND (CAST(? AS TEXT) IS NULL OR direction=?) ORDER BY observations.id LIMIT ?""",
-                (dataset_id, after, floor, floor, direction, direction, limit),
-            )
-        ]
+        dataset = dataset_for(request, dataset_id)
+        rows = observation_rows(
+            dataset_id, dataset["version"], after, floor, direction, limit
+        )
         return export(rows, format, f"dataset-{dataset_id}")
 
     @app.get("/api/datasets/{dataset_id}/imports")
