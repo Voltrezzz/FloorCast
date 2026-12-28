@@ -1,3 +1,32 @@
+# Phase 7 — predictive parking
+
+**Status** Complete locally on main. Implementation 55c8bf5 follows fdfa763. The handover commit is the next commit on main. Run `git log -1 --oneline -- docs/HANDOVER.md` for its ID. No Phase 8 code. GitHub reported a public repository at 7512aad with Pages enabled. Phases 5–7 remain local pending permission to publish publicly or a private remote. No PR, push, remote CI or deployment.
+
+**Implemented** Each idle car can stay, return to the lobby or choose a forecast-driven destination after fixed, adaptive or experimental immediate timing. Default observation is 180 simulated seconds when enabled. A ready forecast, permitted stop and positive score are required for predictive moves. Reservations coordinate the group. A same-time call wins. Assignments invalidate timers and interrupt moving empty cars at the next accessible landing. Dashboard controls, countdowns, targets, explanations, separate parking totals and archive filtering work with both renderers. Existing scenarios default to last landing.
+
+**Key decisions** Advance the predictor inside the simulator on public observations so playback speed cannot change a decision. Compare marginal pickup coverage across the group. Charge for uncertainty, empty travel and reversals. Apply cooldown only to parking. Preserve the SQLite v3 schema by replaying decisions. See DECISIONS.md, ARCHITECTURE.md, DATA_SCHEMA.md and THEORY.md.
+
+**Validation** `bash scripts/check.sh` passed lock verification, Ruff checks and formatting, 132 Python tests (29 new), TypeScript, 13 Vitest tests, the production build and nine Playwright dashboard tests. `bash scripts/build-pages.sh` and `npx playwright test -c playwright.pages.config.ts` passed the static build and one replay test. No skipped or remaining failed local tests. Both builds retain the large Three.js chunk warning. Also verified exact continuation at 230,000 ms from a Phase 6 SQLite archive created at 125,500 ms. The first browser test used the wrong reset label. Regression checks exposed an unsettled initial immediate timer on restore and stale direction after an empty descent. All three were corrected and rerun.
+
+**Measurements** Repeated `.venv/bin/python -m scripts.compare_parking` produced identical JSON for 30 runs. Adaptive versus last landing averaged 7.724 versus 8.208 seconds to board under concentrated demand and 3.550 versus 3.606 seconds with distributed demand. The extra empty travel was 12 and 4 floor intervals over three seeds. Immediate prediction had the shortest average waits but made the most moves. Fixed delay beat adaptive on distributed seed 91. See EXPERIMENTS.md for parameters, uncertainty and tail waits.
+
+**Limits** Two synthetic residential profiles, three seeds, building-wide forecasts and static availability. The heuristic estimates one prospective pickup, treats projected positions as available coverage and uses weighted travel time as a cost proxy. It has no calibrated energy model or guarantee of global optimality. Manual mode cannot train a rate. The lobby baseline is unconditional at expiry when accessible. Same-tick precedence applies to calls queued before the dispatch pass. Already committed motion continues to a permitted landing. Pages provides only the recorded replay. Full operation requires the Python server. Durable hosting and authenticated cross-device session recovery are pending.
+
+**Learning checkpoint** Trace the tie test in tests/test_parking.py through floorcast/clock.py and simulation.py. Work through delay_ms and choose in floorcast/parking.py with THEORY.md. Follow Viewer._collect in floorcast/viewer.py into web/main.tsx and web/ParkingEditor.tsx. Read tests/test_parking_api.py for checkpoint recovery and scripts/compare_parking.py for paired comparisons.
+
+1. Why can sorting only the callbacks present at the start of a timestamp let a parking timer run too early?
+2. Why might a car stay still even when one floor accounts for almost all predicted demand?
+3. How do reversal penalties and cooldown address different forms of oscillation?
+4. Why can a policy produce more parking travel without a matching increase in total empty travel?
+
+**Exercise** In a local test, hold the forecast and car fixed and increase move_cost until a previously chosen move becomes a hold. Predict the threshold from the adjusted saving and margin. Test values on both sides.
+
+**Trade-off** Greedy reservations make simultaneous decisions fast and auditable, but an earlier car can claim a landing that a later car could cover more efficiently.
+
+**Next** Stop at the Phase 7 boundary. After approval, use Sol High for Phase 8 maintenance and fault management. Keep one primary engineer. No specialist is currently required. HANDOVER.md specifies the first test and the missing safe-stop decision.
+
+---
+
 # Phase 6 — adaptive demand learning
 
 **Status** Implementation complete in 6f71b26 on local main, based on 1aaa056. Find the subsequent documentation commit with `git log -1 --format=%H -- docs/HANDOVER.md`. At handover GitHub was public at 7512aad. Phase 5 and 6 remain local pending authorization to publish publicly or a private remote. No PR, remote CI or deployment for these commits.
