@@ -147,3 +147,20 @@ def test_horizon_outlook_holds_without_evidence_and_prices_relocation():
     assert (
         choose_horizon(settings, car, (car, covered), (peak,) * 15, None).target is None
     )
+
+
+def test_horizon_projection_does_not_consume_future_minutes():
+    from datetime import datetime
+
+    from floorcast.config import Learning
+    from floorcast.forecast import MINUTE_MS, LiveForecast
+
+    forecast = LiveForecast(building().floors, Learning(), datetime(2026, 2, 11, 7, 30))
+    for minute in range(30):
+        for _ in range(6):
+            forecast.call(minute * MINUTE_MS, 0)
+    forecast.advance(30 * MINUTE_MS)
+    checkpoint = forecast.checkpoint()
+    bins = forecast.parking_outlook()
+    assert len(bins) == 15 and all(not estimate.fallback for estimate in bins)
+    assert forecast.checkpoint() == checkpoint

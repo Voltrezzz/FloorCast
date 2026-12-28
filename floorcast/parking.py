@@ -179,7 +179,7 @@ def choose_horizon(
     previous: int | None,
 ) -> Decision:
     """Compare conservative savings in disjoint 1, 4 and 10 minute bands."""
-    if not outlook:
+    if len(outlook) != 15 or any(forecast.fallback for forecast in outlook):
         return Decision(None, "Hold · insufficient forecast evidence")
     others = [c for c in fleet if c.id != car.id and c.group == car.group]
     reserved = {c.floor for c in others if c.available_ms == 0}

@@ -5,6 +5,7 @@ import json
 import os
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -22,6 +23,7 @@ async def run_experiment(spec: Manifest) -> dict:
         "-m",
         "floorcast.benchmarks",
         "--stdin",
+        cwd=Path(__file__).resolve().parents[1],
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,

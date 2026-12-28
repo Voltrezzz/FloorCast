@@ -139,8 +139,15 @@ class LiveForecast:
         now = self.predict()
         if now.fallback:
             return ()
+        # Current readiness authorizes projections from this evidence cutoff.
+        # Future timestamps do not indicate that more observations were seen.
         return (now,) + tuple(
-            self.model.predict(self.minute + MINUTE * offset) for offset in range(1, 15)
+            replace(
+                self.model.predict(self.minute + MINUTE * offset),
+                status=now.status,
+                fallback=False,
+            )
+            for offset in range(1, 15)
         )
 
     def snapshot(self) -> dict:
