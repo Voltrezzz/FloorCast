@@ -351,7 +351,7 @@ function App() {
         <h1>FloorCast</h1>
         <span className="workspace">
           {recordedReplay
-            ? "Residential scenario"
+            ? view.scenario.building.name + " · " + view.cars.length + " cars"
             : categories[view.scenario.building.category] + " · " + mode}
         </span>
         <span
