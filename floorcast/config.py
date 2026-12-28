@@ -60,6 +60,7 @@ class Building(Settings):
     category: Category = "residential"
     cars: tuple[Elevator, ...] = Field(default=(), strict=False, max_length=4)
     policy: Policy = "group"
+    engine: Literal["legacy", "collective"] = "legacy"
     name: Label = "Residential block"
     floors: tuple[Floor, ...] = Field(
         default=(

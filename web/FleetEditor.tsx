@@ -50,12 +50,27 @@ export function FleetEditor({
             value={cars.length}
             onChange={(e) => resize(Number(e.target.value))}
           >
-            <option value={0}>Single · FCFS</option>
+            <option value={0}>Single · default car</option>
             {[1, 2, 3, 4].map((n) => (
               <option key={n} value={n}>
                 {n} · Configurable
               </option>
             ))}
+          </select>
+        </label>
+        <label>
+          Cabin sharing
+          <select
+            value={building.engine ?? "legacy"}
+            onChange={(e) =>
+              update({
+                engine:
+                  e.target.value === "collective" ? "collective" : "legacy",
+              })
+            }
+          >
+            <option value="legacy">One party per trip</option>
+            <option value="collective">Shared-car collective</option>
           </select>
         </label>
         {cars.length > 0 && (
@@ -97,8 +112,8 @@ export function FleetEditor({
             ))}
           </div>
           <p>
-            Each car serves one party at a time. Switching back to FCFS clears
-            fleet restrictions and staff and medical traffic shares.
+            Removing the fleet clears car restrictions and staff and medical
+            traffic shares.
           </p>
         </>
       )}

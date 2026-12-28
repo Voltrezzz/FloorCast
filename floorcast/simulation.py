@@ -9,7 +9,7 @@ from typing import Literal, get_args
 
 from .clock import Clock, Stage, milliseconds
 from .config import Building, Elevator, Group, Parking, Role, Sensors
-from .dispatch import IdleCar, Ticket, degraded_dispatch, dispatch
+from .dispatch import AGING_MS, IdleCar, Ticket, degraded_dispatch, dispatch
 from .domain import Car, Event, HallCall, Request, State
 from .forecast import MINUTE_MS, LiveForecast
 from .learning import Forecast
@@ -49,6 +49,7 @@ class _Unit:
     active_call: HallCall | None = None
     pickup_released: bool = False
     boarded_at: int | None = None
+    riders: list[tuple[Request, int]] = field(default_factory=list)
     heading: int = 1
     trips: int = 0
     standby: Standby = field(default_factory=Standby)
@@ -92,7 +93,7 @@ class Simulation:
             raise ValueError("Availability must be boolean")
         self._available = available
         self.building = Building() if building is None else building
-        if self.building.cars and policy is not FCFS:
+        if self.fleet_dispatch and policy is not FCFS:
             raise ValueError("Select a fleet policy on the building")
         self._policy_factory = policy
         self.sensor_settings = sensors
@@ -100,6 +101,14 @@ class Simulation:
         self.horizon_ms = milliseconds(horizon_ms)
         self._forecast_factory = forecast_factory
         self.reset()
+
+    @property
+    def collective(self) -> bool:
+        return self.building.engine == "collective"
+
+    @property
+    def fleet_dispatch(self) -> bool:
+        return bool(self.building.cars) or self.collective
 
     def reset(self) -> None:
         """Start a fresh run. Submit the same inputs again for replay."""
@@ -118,6 +127,7 @@ class Simulation:
             for i, profile in enumerate(self.building.fleet, 1)
         }
         self._waiting: dict[str, Ticket] = {}
+        self._unfinished: dict[str, int] = {}
         self._scheduled = False
         self._eligibility_changed = False
         self.feed_online = True
@@ -156,7 +166,9 @@ class Simulation:
     @property
     def pending(self) -> int:
         """Accepted requests, including future arrivals, through final closure."""
-        return self._pending
+        return self._pending or int(
+            self.collective and any(u.active for u in self._units.values())
+        )
 
     @property
     def calls(self) -> tuple[HallCall, ...]:
@@ -229,6 +241,10 @@ class Simulation:
             raise ValueError("Expected distinct building floors")
         if type(count) is not int or not 1 <= count <= self.building.max_capacity:
             raise ValueError("Party must fit in the car")
+        if self.collective and type(load_kg) is int and load_kg < count:
+            raise ValueError(
+                "Party load must allow at least one kilogram per passenger"
+            )
         if (
             role not in get_args(Role)
             or (group is not None and group not in get_args(Group))
@@ -239,7 +255,7 @@ class Simulation:
             )
         ):
             raise ValueError("Invalid service requirements")
-        if not self.building.cars and (
+        if not self.fleet_dispatch and (
             role != "passenger" or group is not None or urgent or load_kg is not None
         ):
             raise ValueError("Configure a fleet for special service")
@@ -285,7 +301,7 @@ class Simulation:
                 request.destination if kind == "arrival" else None,
                 request.source,
                 unit.id
-                if unit and (self.building.cars or self.parking.policy != "last")
+                if unit and (self.fleet_dispatch or self.parking.policy != "last")
                 else None,
                 reason,
             )
@@ -305,7 +321,10 @@ class Simulation:
             "idle",
             "departed",
         }:
-            self._sample(self._events[-1], request.load_kg)
+            load = request.load_kg
+            if self.collective and unit and kind in {"boarded", "exited"}:
+                load = sum(r.load_kg for r, _ in unit.riders)
+            self._sample(self._events[-1], load)
 
     @property
     def sensor_pending(self) -> bool:
@@ -349,6 +368,8 @@ class Simulation:
             request = replace(
                 request, load_kg=self.sensors.instruments.party_mass(request.count)
             )
+        if self.collective:
+            self._unfinished[request.request_id] = request.count
         self._emit("arrival", request)
         seq = len(self._calls)
         # Opaque IDs prevent caller-provided labels from revealing destinations.
@@ -362,7 +383,7 @@ class Simulation:
         self._calls.append(call)
         if self.forecast:
             self.forecast.call(min(call.time_ms, self.horizon_ms), call.origin)
-        if self.building.cars:
+        if self.fleet_dispatch:
             allowed = frozenset(
                 u.id for u in self._units.values() if self._compatible(u, request)
             )
@@ -380,6 +401,15 @@ class Simulation:
 
     def _reject(self, request: Request) -> None:
         self._emit("unserved", request, reason="No eligible elevator")
+        self._finish_riders(request)
+
+    def _finish_riders(self, request: Request) -> None:
+        if self.collective:
+            remaining = self._unfinished[request.request_id] - request.count
+            if remaining:
+                self._unfinished[request.request_id] = remaining
+                return
+            del self._unfinished[request.request_id]
         self._pending -= 1
 
     def _compatible(self, unit: _Unit, request: Request) -> bool:
@@ -390,8 +420,11 @@ class Simulation:
         load = request.load_kg or 75 * request.count
         return (
             unit.accepting
-            and request.count <= profile.capacity
-            and load <= profile.rated_kg
+            and (
+                (load + request.count - 1) // request.count <= profile.rated_kg
+                if self.collective
+                else request.count <= profile.capacity and load <= profile.rated_kg
+            )
             and request.role in profile.roles
             and (request.group is None or request.group == profile.group)
             and (profile.floors is None or all(f in profile.floors for f in stops))
@@ -410,7 +443,7 @@ class Simulation:
 
     def _dispatch(self) -> None:
         self._scheduled = False
-        if not self.building.cars:
+        if not self.fleet_dispatch:
             unit = self._units["E1"]
             if not unit.accepting:
                 while call := self._policy.assign(True):
@@ -504,6 +537,16 @@ class Simulation:
     def _serve(self, unit: _Unit, target: int) -> None:
         distance = abs(target - unit.car.floor)
         if distance:
+            if self.collective and unit.riders:
+                # Commit only as far as the next accessible landing. Requests
+                # arriving in flight can change the route after that landing.
+                stops = unit.profile.floors or self.building.floor_numbers
+                current = unit.car.floor
+                if target > current:
+                    target = min(f for f in stops if current < f <= target)
+                else:
+                    target = max(f for f in stops if target <= f < current)
+                distance = abs(target - unit.car.floor)
             unit.heading = 1 if target > unit.car.floor else -1
             unit.car = unit.car.transition(
                 State.MOVING, target, floors=self.building.floor_numbers
@@ -518,8 +561,16 @@ class Simulation:
         self._emit("landed", unit.trip, unit=unit)
         if unit.pickup_released:
             self._clock.schedule(0, Stage.SERVICE, lambda: self._continue_trip(unit))
+        elif self.collective and unit.riders:
+            self._clock.schedule(0, Stage.SERVICE, lambda: self._shared_landing(unit))
         else:
             self._open(unit)
+
+    def _shared_landing(self, unit: _Unit) -> None:
+        if self._shared_stop(unit):
+            self._open(unit)
+        else:
+            self._shared_continue(unit)
 
     def _open(self, unit: _Unit) -> None:
         unit.car = unit.car.transition(State.OPENING)
@@ -534,6 +585,10 @@ class Simulation:
     def _transfer(self, unit: _Unit) -> None:
         trip = unit.trip
         if unit.pickup_released:
+            self._after(self.building.dwell_ms, unit, self._close)
+            return
+        if self.collective:
+            self._shared_transfer(unit)
             self._after(self.building.dwell_ms, unit, self._close)
             return
         if unit.boarded_at is None:
@@ -562,6 +617,9 @@ class Simulation:
         self._clock.schedule(0, Stage.SERVICE, lambda: self._continue_trip(unit))
 
     def _continue_trip(self, unit: _Unit) -> None:
+        if self.collective:
+            self._shared_continue(unit)
+            return
         if unit.car.occupancy:
             self._serve(unit, unit.trip.destination)
             return
@@ -578,11 +636,128 @@ class Simulation:
         if unit.maintenance.status == "draining":
             self._offline(unit)
         # Batch all simultaneous releases before choosing the next owners.
-        if self.building.cars:
+        if self.fleet_dispatch:
             self._schedule_dispatch()
         else:
             self._dispatch()
 
+        if self.parking.policy != "last":
+            self._clock.schedule(0, Stage.PARK, lambda: self._observe(unit))
+
+    def _shared_candidates(self, unit: _Unit) -> list[Ticket]:
+        if not unit.accepting:
+            return []
+        direction = "up" if unit.heading > 0 else "down"
+        tickets = self._waiting.values()
+        # Give dispatch a chance to reserve an aged pickup before taking
+        # opportunistic work on this sweep.
+        if any(
+            unit.id in t.eligible
+            and self.now - t.call.time_ms >= AGING_MS
+            and (t.call.origin != unit.car.floor or t.call.direction != direction)
+            for t in tickets
+        ):
+            return []
+        return sorted(
+            (
+                t
+                for t in tickets
+                if t.call.origin == unit.car.floor
+                and t.call.direction == direction
+                and unit.id in t.eligible
+            ),
+            key=lambda t: (
+                not (t.urgent or self.now - t.call.time_ms >= AGING_MS),
+                t.call.seq,
+            ),
+        )
+
+    def _boarding_size(self, unit: _Unit, request: Request) -> int:
+        mass = request.load_kg or 75 * request.count
+        remaining = unit.profile.rated_kg - sum(
+            r.load_kg or 75 * r.count for r, _ in unit.riders
+        )
+        return min(
+            request.count,
+            unit.profile.capacity - unit.car.occupancy,
+            remaining * request.count // mass,
+        )
+
+    def _shared_stop(self, unit: _Unit) -> bool:
+        return any(r.destination == unit.car.floor for r, _ in unit.riders) or any(
+            self._boarding_size(unit, self._requests[t.call.request_id]) > 0
+            for t in self._shared_candidates(unit)
+        )
+
+    def _shared_board(self, unit: _Unit, request: Request, call: HallCall) -> None:
+        size = self._boarding_size(unit, request)
+        if size <= 0:
+            return
+        mass = request.load_kg or 75 * request.count
+        portion_mass = (mass * size + request.count - 1) // request.count
+        portion = replace(request, count=size, load_kg=portion_mass)
+        if size < request.count:
+            self._requests[call.request_id] = replace(
+                request, count=request.count - size, load_kg=mass - portion_mass
+            )
+            eligible = frozenset(
+                car.id
+                for car in self._units.values()
+                if self._compatible(car, self._requests[call.request_id])
+            )
+            self._waiting[call.request_id] = Ticket(call, eligible, request.urgent)
+        unit.car = unit.car.transfer(size, capacity=unit.profile.capacity)
+        unit.riders.append((portion, self.now))
+        self._emit("boarded", portion, unit=unit, wait_ms=self.now - request.time_ms)
+        if self.forecast and not self.sensors:
+            self.forecast.boarded(size)
+
+    def _shared_transfer(self, unit: _Unit) -> None:
+        for rider, at in tuple(unit.riders):
+            if rider.destination == unit.car.floor:
+                unit.riders.remove((rider, at))
+                unit.car = unit.car.transfer(
+                    -rider.count, capacity=unit.profile.capacity
+                )
+                self._emit("exited", rider, unit=unit, ride_ms=self.now - at)
+                self._finish_riders(rider)
+        if unit.boarded_at is None:
+            call = unit.active_call
+            assert call is not None
+            unit.heading = 1 if call.direction == "up" else -1
+            self._shared_board(unit, unit.trip, call)
+            unit.boarded_at = self.now
+        for ticket in self._shared_candidates(unit):
+            key = ticket.call.request_id
+            request = self._requests[key]
+            if self._boarding_size(unit, request) > 0:
+                self._waiting.pop(key)
+                self._requests.pop(key)
+                self._emit(
+                    "assigned", request, unit=unit, reason="On the current sweep"
+                )
+                self._shared_board(unit, request, ticket.call)
+        self._schedule_dispatch()
+
+    def _shared_continue(self, unit: _Unit) -> None:
+        if unit.riders:
+            target = min(
+                (r.destination for r, _ in unit.riders),
+                key=lambda floor: abs(floor - unit.car.floor),
+            )
+            self._serve(unit, target)
+            return
+        unit.car = unit.car.transition(State.IDLE)
+        self._emit("idle", unit.trip, unit=unit)
+        unit.active = None
+        unit.active_call = None
+        unit.boarded_at = None
+        if not unit.pickup_released:
+            unit.trips += 1
+        unit.pickup_released = False
+        if unit.maintenance.status == "draining":
+            self._offline(unit)
+        self._schedule_dispatch()
         if self.parking.policy != "last":
             self._clock.schedule(0, Stage.PARK, lambda: self._observe(unit))
 
@@ -921,7 +1096,7 @@ class Simulation:
             self._emit(
                 "pickup_released", unit.active, unit=unit, reason="Elevator withdrawn"
             )
-            if self.building.cars:
+            if self.fleet_dispatch:
                 self._requests[call.request_id] = unit.active
                 self._waiting[call.request_id] = Ticket(
                     call, frozenset(), unit.active.urgent

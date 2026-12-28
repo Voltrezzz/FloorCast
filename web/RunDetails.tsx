@@ -12,6 +12,8 @@ type Call = {
   wait_ms: number | null;
   reason: string;
   urgent: boolean;
+  portions?: { car: string; group: string; count: number; wait_ms: number }[];
+  unserved_people?: number;
 };
 type Stats = Record<string, number | null>;
 export type Run = {
@@ -62,7 +64,21 @@ export function Inspect({ run: r, start }: { run: Run; start: string }) {
     Role: c.role,
     Date: date(c.time_ms).slice(0, 10),
   });
-  const calls = r.calls.filter((c) => {
+  const rows = r.calls.flatMap((call) => {
+    if (!call.portions) return [call];
+    const served = call.portions.map((portion, index) => ({
+      ...call,
+      ...portion,
+      id: call.id + ":" + index,
+    }));
+    return call.unserved_people
+      ? [
+          ...served,
+          { ...call, car: null, wait_ms: null, count: call.unserved_people },
+        ]
+      : served;
+  });
+  const calls = rows.filter((c) => {
     const time = date(c.time_ms).slice(11, 16);
     return Object.entries(filters).every(
       ([k, v]) =>
@@ -142,7 +158,7 @@ export function Inspect({ run: r, start }: { run: Run; start: string }) {
                   onChange={(e) => set({ ...filters, [k]: e.target.value })}
                 >
                   <option value="">All</option>
-                  {[...new Set(r.calls.map((c) => fields(c)[k]))].map((v) => (
+                  {[...new Set(rows.map((c) => fields(c)[k]))].map((v) => (
                     <option key={v}>{v}</option>
                   ))}
                 </select>

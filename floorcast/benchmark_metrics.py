@@ -43,8 +43,14 @@ def compare(baseline: list[dict], contender: list[dict]) -> dict:
     for a, b in zip(baseline, contender, strict=True):
         if (a["traffic"], a["seed"]) != (b["traffic"], b["seed"]):
             raise ValueError("Unpaired experiment inputs")
-        same_service = {r["id"] for r in a["calls"] if r["unserved"]} == {
-            r["id"] for r in b["calls"] if r["unserved"]
+        same_service = {
+            (r["id"], r.get("unserved_people", r["count"]))
+            for r in a["calls"]
+            if r["unserved"]
+        } == {
+            (r["id"], r.get("unserved_people", r["count"]))
+            for r in b["calls"]
+            if r["unserved"]
         }
         for key in (
             "wait_ms",
@@ -101,7 +107,10 @@ def summarize(
     peak = defaultdict(int)
     parking = []
     errors = []
-    transfers = {}
+    shared = building.engine == "collective"
+    portions = defaultdict(list)
+    rejected = defaultdict(int)
+    boarded = defaultdict(list)
     empty = moves = stops = 0
     started = False
     for e in events:
@@ -125,18 +134,33 @@ def summarize(
                     group=profiles[key].group,
                     reason=e.reason or "First come, first served",
                 )
-                starts[key] = t
+                if shared:
+                    starts.setdefault(key, t)
+                else:
+                    starts[key] = t
             elif e.kind == "unserved":
                 row.update(unserved=True, reason=e.reason, car=None)
+                rejected[e.request_id] += e.count
             elif e.kind == "boarded":
                 row["wait_ms"] = e.wait_ms
+                if shared:
+                    boarded[e.request_id, key, t].append(e.wait_ms)
             elif e.kind == "exited":
                 row.update(ride_ms=e.ride_ms, exited_ms=t)
+                if shared:
+                    wait = boarded[e.request_id, key, t - e.ride_ms].pop(0)
+                    portions[e.request_id].append(
+                        {
+                            "car": key,
+                            "group": profiles[key].group,
+                            "count": e.count,
+                            "wait_ms": wait,
+                            "ride_ms": e.ride_ms,
+                        }
+                    )
                 occupied[key] += max(0, t - max(cutoff, t - e.ride_ms)) * e.count
             elif e.kind == "idle":
                 busy[key] += max(0, t - max(starts.pop(key), cutoff))
-            if e.kind in ("boarded", "exited"):
-                transfers[key, t] = e.car.occupancy
         if e.kind == "maintenance_started":
             down[key] = t
         elif e.kind == "maintenance_ended":
@@ -146,7 +170,7 @@ def summarize(
             if "estimate" in packet and packet["sample_ms"] >= cutoff:
                 value = packet["estimate"]["riders"]
                 if value is not None:
-                    errors.append(abs(value - transfers[key, packet["sample_ms"]]))
+                    errors.append(abs(value - e.car.occupancy))
         if t < cutoff:
             continue
         if e.kind in ("departed", "parking_departed"):
@@ -166,6 +190,23 @@ def summarize(
     rides = []
     group_waits = defaultdict(list)
     for r in cohort:
+        if shared:
+            served = portions[r["id"]]
+            r["portions"] = served
+            r["unserved_people"] = rejected[r["id"]]
+            if sum(p["count"] for p in served) + r["unserved_people"] != r["count"]:
+                raise ValueError("Drain incomplete")
+            for p in served:
+                waits.extend([p["wait_ms"]] * p["count"])
+                rides.extend([p["ride_ms"]] * p["count"])
+                group_waits[p["group"]].extend([p["wait_ms"]] * p["count"])
+            r["wait_ms"] = average(
+                [p["wait_ms"] for p in served for _ in range(p["count"])]
+            )
+            r["ride_ms"] = average(
+                [p["ride_ms"] for p in served for _ in range(p["count"])]
+            )
+            continue
         if r["unserved"]:
             continue
         if r["exited_ms"] is None:
@@ -188,7 +229,7 @@ def summarize(
         "arrived": sum(r["count"] for r in cohort),
         "served": len(waits),
         "unserved": sum(r["unserved"] for r in cohort),
-        "unserved_people": sum(r["count"] for r in cohort if r["unserved"]),
+        "unserved_people": sum(rejected[r["id"]] for r in cohort),
         "wait_ms": average(waits),
         "median_ms": median(waits) if waits else None,
         "p95_ms": waits[ceil(0.95 * len(waits)) - 1] if waits else None,

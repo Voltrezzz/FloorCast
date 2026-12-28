@@ -225,7 +225,7 @@ class Viewer:
                 else 0,
             }
             if (
-                self.scenario.building.cars
+                self.sim.fleet_dispatch
                 or self.scenario.parking.policy != "last"
                 or self.sim.sensors
                 or event.source == "maintenance"

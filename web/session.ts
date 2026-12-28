@@ -105,6 +105,7 @@ export type Scenario = {
   building: {
     category: keyof typeof categories;
     name: string;
+    engine?: "legacy" | "collective";
     cars: Elevator[];
     policy: "group" | "nearest" | "directional";
     floors: FloorConfig[];
