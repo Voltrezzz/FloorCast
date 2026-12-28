@@ -1087,3 +1087,59 @@ dialog:not(.scenario-dialog) input[type="number"] {
   margin-top: 14px;
   min-width: 0;
 }
+
+.studies {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.studies a,
+.studies summary,
+.studies [aria-pressed="true"] {
+  color: var(--mint);
+  cursor: pointer;
+}
+.studies details {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.studies p {
+  color: var(--subtle);
+}
+.studies b {
+  color: #e5edf5;
+}
+.studies .scroll,
+.studies .bars {
+  overflow: auto;
+  max-height: 240px;
+  margin-top: 10px;
+}
+.studies table {
+  width: 100%;
+  text-align: right;
+  white-space: nowrap;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.studies th,
+.studies td {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.studies th:first-child {
+  text-align: left;
+}
+.studies .bars div {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) 2fr 45px;
+  gap: 8px;
+  align-items: center;
+}
+.studies meter {
+  width: 100%;
+}
+.studies label.editor-row {
+  display: flex;
+  align-items: center;
+}

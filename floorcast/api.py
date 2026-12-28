@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
 from .archive_api import register_archive
+from .benchmark_api import register_benchmarks
 from .config import Category, Group, Role, Scenario
 from .maintenance import MaintenanceCommand
 from .profiles import preset
@@ -272,6 +273,7 @@ def create_app(
             await socket.close(code=1013)
 
     register_archive(app, lambda: archive, session_for)
+    register_benchmarks(app, lambda: archive, session_for)
 
     dist = Path(__file__).resolve().parents[1] / "dist"
     if dist.is_dir():

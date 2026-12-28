@@ -510,3 +510,26 @@ test("hospital preset keeps draft edits, service roles and schedule", async ({
     "1.6",
   );
 });
+
+test("paired reports survive reload and replay on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const open = () => page.getByRole("button", { name: "Benchmarks" }).click();
+  await open();
+  const panel = page.getByRole("dialog", { name: "Benchmarks" });
+  await panel.getByLabel("Seeds").fill("17,42");
+  await panel.getByRole("button", { name: "Run comparison" }).click();
+  await expect(panel.getByText("95% interval")).toBeVisible();
+  await panel.getByRole("button", { name: "adaptive · 42" }).click();
+  await panel.getByLabel("Breakdown").selectOption("Route");
+  await expect(panel.locator("caption")).toContainText("destination");
+  await expect(panel.getByRole("link", { name: "Metrics CSV" })).toBeVisible();
+  expect(
+    await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThan(2);
+  await page.reload();
+  await open();
+  await panel.getByLabel("Saved experiments").selectOption({ index: 1 });
+  await panel.getByRole("button", { name: "Replay manifest" }).click();
+  await expect(panel.getByText("Replay verified")).toBeVisible();
+});

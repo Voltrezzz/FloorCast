@@ -1,3 +1,4 @@
+import { Benchmarks } from "./Benchmarks";
 import { categories } from "./session";
 import { SensorPanel } from "./Sensors";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -71,6 +72,7 @@ function Metric({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Telemetry({
+  analyze,
   view,
   selected,
   select,
@@ -78,6 +80,7 @@ function Telemetry({
   view: View;
   selected: string | number | null;
   select: (id: string) => void;
+  analyze: () => void;
 }) {
   const active = view.cars.find((c) => c.id === selected) ?? view.cars[0];
   const { car, capacity, parking } = active;
@@ -114,6 +117,11 @@ function Telemetry({
             </Metric>
           )}
         </dl>
+        {!recordedReplay && (
+          <div className="editor-row">
+            <button onClick={analyze}>Benchmarks</button>
+          </div>
+        )}
       </section>
       <SensorPanel view={view} cabin={active} />
       {!recordedReplay && <Forecast view={view} />}
@@ -297,7 +305,13 @@ function App() {
     useSession();
   const [selected, setSelected] = useState<number | string | null>(null);
   const [dialog, setDialog] = useState<
-    "request" | "settings" | "scenario" | "archive" | "maintenance" | null
+    | "request"
+    | "settings"
+    | "scenario"
+    | "archive"
+    | "maintenance"
+    | "benchmarks"
+    | null
   >(null);
   const [reduced, setReduced] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -380,7 +394,12 @@ function App() {
         </button>
       </header>
       <div className="dashboard">
-        <Telemetry view={view} selected={selected} select={select} />
+        <Telemetry
+          analyze={() => openDialog("benchmarks")}
+          view={view}
+          selected={selected}
+          select={select}
+        />
 
         <Blueprint {...{ view, selected, select, reduced, orbitSpeed }} />
 
@@ -517,6 +536,11 @@ function App() {
             key={view.revision}
             {...{ view, selected, send, close, disabled, error }}
           />
+        </Dialog>
+      )}
+      {dialog === "benchmarks" && (
+        <Dialog title="Benchmarks" wide close={close}>
+          <Benchmarks scenario={view.scenario} />
         </Dialog>
       )}
       {dialog === "scenario" && (

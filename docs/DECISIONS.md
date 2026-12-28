@@ -82,3 +82,7 @@
 - Use editable building-local windows and weighted purpose preferences. Keep residential replay compatible when new settings are absent. Model operating hours at whole-hour resolution and keep the existing 1,000-request guard.
 - Keep medical urgency distinct from permissions. Reserve the hospital medical car for group-specific synthetic clinical calls and retain ordinary aging rules. Simulated staff status describes a party, while session authentication controls access to the application.
 - Keep the predictor independent from generated labels and schedules. Match imported observations by category, name and floors. Use existing group dispatch, service access checks and adjustable parking objectives to express category preferences. The templates are illustrative, with no measured real-world calibration.
+
+## Phase 11 — reproducible reports
+
+Pair the same generated traffic across fresh policy instances. Preserve the first selected policy as reference. Compare withdrawal with a separate healthy trial of the final policy, keeping the input unchanged. Exclude wall-clock latency and Git metadata from deterministic replay checks. Reject incomplete drains. Retain reports in a separate owner-scoped table so replaying an experiment cannot change a running viewer. No new services or dependencies.

@@ -124,3 +124,16 @@ Open **Building and demand**, select a **Building preset** and choose **Load pre
 Try **Hospital** at 60×. E1 handles public traffic, E2 serves staff and E3 carries medical parties. L4 is restricted. To verify access, add an urgent passenger request from L0 to L4, then repeat with Staff and the medical group. The first becomes unserved. Only the authorized party reaches L4.
 
 Try **Office** at 08:00 and 12:00 or **Shopping mall** on a weekday and a weekend. Edit the hourly multipliers and preferred purposes to study changes in flow. See [profile assumptions](docs/THEORY.md#phase-10-traffic-profiles) and [seeded checks](docs/EXPERIMENTS.md#phase-10-preset-checks).
+
+## Compare policies
+
+On the live dashboard, choose **Telemetry → Benchmarks**. Choose a preset or the current fresh automatic/hybrid configuration. Select policies in baseline-first order. Each run starts from the scenario's initial conditions, independently of playback. Select a row to see calls, routes, assignment explanations, forecast errors and parking decisions. Export the report before switching devices. Use **Replay manifest** to compare the saved deterministic results with a new run.
+
+For a portable study, run from the project root
+
+```sh
+.venv/bin/python -m floorcast.benchmarks --preset hospital > hospital.json
+.venv/bin/python -m floorcast.benchmarks --manifest hospital.json > replay.json
+```
+
+The second command accepts a report downloaded from the dashboard or its manifest alone. Compare runs and paired differences separately from host timing. See [experiment results](docs/EXPERIMENTS.md) and [metric definitions](docs/THEORY.md). GitHub Pages remains a recorded replay. The live API and its session history require the Python backend.

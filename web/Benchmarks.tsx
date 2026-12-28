@@ -1,0 +1,355 @@
+import { useEffect, useState } from "react";
+import { categories, type Scenario } from "./session";
+
+import { Inspect, fmt, seconds, type Run } from "./RunDetails";
+
+type Difference = {
+  delta: number | null;
+  pairs: number;
+  ci95: number[] | null;
+};
+type Comparison = Record<string, Difference>;
+type Report = {
+  manifest: {
+    scenario: Scenario;
+    policies: string[];
+    seeds: number[];
+    withdrawal: unknown;
+  };
+  runs: Run[];
+  healthy: Run[];
+  comparisons: (Comparison & { policy: string })[];
+  maintenance_effect: Comparison | null;
+  timing: { mean_dispatch_us: number | null }[];
+};
+type Entry = { id: number; building: string; recorded_at: string };
+const policies = [
+  "nearest",
+  "directional",
+  "group",
+  "lobby",
+  "immediate",
+  "fixed",
+  "adaptive",
+  "congestion",
+];
+const path = "/api/experiments";
+async function request(url: string, body?: unknown) {
+  const res = await fetch(
+    url,
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : undefined,
+  );
+  const data = await res.json();
+  if (!res.ok)
+    throw Error(Array.isArray(data.detail) ? data.detail[0].msg : data.detail);
+  return data;
+}
+
+function Results({ data: d }: { data: Report }) {
+  const [index, select] = useState(0);
+  const [metric, choose] = useState("wait_ms");
+  const runs = [...d.runs, ...d.healthy];
+  const r = runs[index];
+  const label = (i: number) =>
+    runs[i].policy +
+    " · " +
+    runs[i].seed +
+    (i >= d.runs.length ? " · healthy" : "");
+  function difference(name: string, stats: Comparison) {
+    const m = stats[metric];
+    return (
+      <tr key={name}>
+        <th>{name}</th>
+        <td>{fmt(m.delta)}</td>
+        <td>{m.ci95?.map(fmt).join(" to ") ?? "—"}</td>
+        <td>{m.pairs}</td>
+      </tr>
+    );
+  }
+  return (
+    <>
+      <h3>{d.manifest.scenario.building.name} · simulated results</h3>
+      <label>
+        Paired change from {d.manifest.policies[0]}
+        <select value={metric} onChange={(e) => choose(e.target.value)}>
+          {[
+            "wait_ms",
+            "p95_ms",
+            "empty_floors",
+            "unserved_people",
+            "energy_proxy",
+            "throughput",
+          ].map((k) => (
+            <option key={k} value={k}>
+              {k.replaceAll("_", " ")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Policy</th>
+              <th>Mean Δ</th>
+              <th>95% interval</th>
+              <th>Pairs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.comparisons.map((c) => difference(c.policy, c))}
+            {d.maintenance_effect &&
+              difference(
+                "Withdrawal vs healthy · " + d.manifest.policies.at(-1),
+                d.maintenance_effect,
+              )}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Positive means higher. Wait comparisons require identical served calls.
+        Intervals need at least two seeds. Energy is a travel proxy.
+      </p>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              {[
+                "Run · seed",
+                "Wait (s)",
+                "P95 (s)",
+                "Unserved people",
+                "Empty floors",
+                "Energy",
+              ].map((k) => (
+                <th key={k}>{k}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map(({ metrics: m }, i) => (
+              <tr key={i}>
+                <th>
+                  <button aria-pressed={i === index} onClick={() => select(i)}>
+                    {label(i)}
+                  </button>
+                </th>
+                <td>{seconds(m.wait_ms)}</td>
+                <td>{seconds(m.p95_ms)}</td>
+                <td>{m.unserved_people}</td>
+                <td>{m.empty_floors}</td>
+                <td>{fmt(m.energy_proxy)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3>{label(index)}</h3>
+      <p>
+        Mean dispatch time · {fmt(d.timing[index].mean_dispatch_us)} μs on this
+        host
+      </p>
+      <Inspect
+        key={index}
+        run={r}
+        start={d.manifest.scenario.demand.starts_at}
+      />
+    </>
+  );
+}
+
+export function Benchmarks({ scenario }: { scenario: Scenario }) {
+  const [building, setBuilding] = useState("hospital");
+  const [seeds, setSeeds] = useState("17,42,91");
+  const [selected, setSelected] = useState(["nearest", "group", "adaptive"]);
+  const [train, setTrain] = useState(5),
+    [validation, setValidation] = useState(5);
+  const [maintenance, setMaintenance] = useState(false);
+  const [history, setHistory] = useState<Entry[]>([]);
+  const [study, setStudy] = useState<(Report & { id: number }) | null>(null);
+  const [busy, setBusy] = useState(false),
+    [message, setMessage] = useState("");
+  useEffect(() => {
+    request(path)
+      .then(setHistory)
+      .catch((e) => setMessage(String(e)));
+  }, []);
+  async function load(id?: number, replay = false) {
+    setBusy(true);
+    setMessage("");
+    try {
+      if (id) {
+        setStudy({ ...(await request(path + "/" + id)), id });
+        return;
+      }
+      let body;
+      if (replay) body = study?.manifest;
+      else {
+        if (!/^\d+(,\s*\d+)*$/.test(seeds.trim()))
+          throw Error("Enter comma-separated integer seeds");
+        const s =
+          building === "current"
+            ? scenario
+            : await request("/api/presets/" + building);
+        const third = s.demand.minutes * 20000;
+        body = {
+          scenario: s,
+          seeds: seeds.split(",").map(Number),
+          policies: selected,
+          train_minutes: train,
+          validation_minutes: validation,
+          withdrawal: maintenance
+            ? {
+                car_id: "E1",
+                start_ms: third,
+                end_ms: third * 2,
+                reason: "Benchmark service",
+              }
+            : null,
+        };
+      }
+      const result = await request(path, body);
+      if (replay && study) {
+        const matches = [
+          "runs",
+          "healthy",
+          "comparisons",
+          "maintenance_effect",
+        ].every(
+          (k) =>
+            JSON.stringify(result[k]) ===
+            JSON.stringify(study[k as keyof Report]),
+        );
+        setMessage(
+          matches ? "Replay verified" : "Replay differs from the saved report",
+        );
+      }
+      setStudy(result);
+      setHistory(await request(path));
+    } catch (e) {
+      setMessage(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="scenario-editor studies">
+      <fieldset disabled={busy}>
+        <legend>Paired simulation</legend>
+        <div className="editor-grid">
+          <label>
+            Building
+            <select
+              value={building}
+              onChange={(e) => setBuilding(e.target.value)}
+            >
+              <option value="current">Current configuration</option>
+              {Object.entries(categories).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Seeds
+            <input value={seeds} onChange={(e) => setSeeds(e.target.value)} />
+          </label>
+          <label>
+            Train (min)
+            <input
+              type="number"
+              min={0}
+              value={train}
+              onChange={(e) => setTrain(+e.target.value)}
+            />
+          </label>
+          <label>
+            Validate (min)
+            <input
+              type="number"
+              min={0}
+              value={validation}
+              onChange={(e) => setValidation(+e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="editor-row checks">
+          {policies.map((p) => (
+            <label key={p}>
+              <input
+                type="checkbox"
+                checked={selected.includes(p)}
+                onChange={(e) =>
+                  setSelected(
+                    e.target.checked
+                      ? [...selected, p]
+                      : selected.filter((k) => k !== p),
+                  )
+                }
+              />
+              {p}
+            </label>
+          ))}
+        </div>
+        <label className="editor-row">
+          <input
+            type="checkbox"
+            checked={maintenance}
+            onChange={(e) => setMaintenance(e.target.checked)}
+          />{" "}
+          Withdraw E1 during the middle third
+        </label>
+        <p>
+          Baseline · {selected[0] ?? "Choose policies"}. Use fresh automatic or
+          hybrid demand. Congestion enables sensors for all runs.
+        </p>
+        <div className="editor-row">
+          <button disabled={selected.length < 2} onClick={() => load()}>
+            Run comparison
+          </button>
+        </div>
+        <label>
+          Saved experiments
+          <select
+            value={study?.id ?? ""}
+            onChange={(e) => load(+e.target.value)}
+          >
+            <option disabled value="">
+              Choose a report
+            </option>
+            {history.map((h) => (
+              <option key={h.id} value={h.id}>
+                #{h.id} · {h.building} · {h.recorded_at}
+              </option>
+            ))}
+          </select>
+        </label>
+      </fieldset>
+      {busy ? <p role="status">Simulating…</p> : <p role="status">{message}</p>}
+      {study && (
+        <>
+          <div className="editor-row">
+            <button disabled={busy} onClick={() => load(undefined, true)}>
+              Replay manifest
+            </button>
+            <a
+              href={path + "/" + study.id}
+              download={"experiment-" + study.id + ".json"}
+            >
+              Report & manifest JSON
+            </a>
+            <a href={path + "/" + study.id + "?format=csv"}>Metrics CSV</a>
+          </div>
+          <Results key={study.id} data={study} />
+        </>
+      )}
+    </div>
+  );
+}

@@ -137,3 +137,11 @@ GET /api/presets/{category} returns a fresh Scenario v1. Supported values for bu
 | urgent_share | Probability of urgency conditional on a medical party, 0–1 |
 
 Shares default to zero. Staff and medical generation require an explicit fleet. A period specifies days (daily, weekdays or weekends), start_hour (0–23), end_hour (1–24), multiplier (0–10), optional origin and destination purpose labels and preference (1–100, default 6). Use two windows across midnight. A zero multiplier pauses generation within a window. Unmatched purpose labels have no effect. A residential building without custom windows retains the historical weekday, weekend and night model. Category, demand and fleet settings persist inside the existing scenario JSON. SQLite remains at v4.
+
+## Experiments
+
+POST /api/experiments accepts Manifest v1. Required scenario includes all settings and the synthetic calendar. Defaults are seeds [17,42,91], ordered policies [nearest,group,adaptive], no warm-up, 60,000 ms starvation and no withdrawal. Set train_minutes and validation_minutes explicitly for chronological studies. Up to ten distinct unsigned 32-bit demand seeds override the scenario demand seed. Sensor seed remains fixed. Policies are deterministic. The optional withdrawal is a scheduled Withdraw command. Manual demand, pinned histories and empty test windows are rejected.
+
+GET /api/experiments lists the current cookie owner's summaries. GET /api/experiments/{id} returns the report, with ?format=csv for per-run metric rows. The additive experiments table stores id, hashed owner, recorded_at, building and JSON report, independent of the v4 viewer replay tables. History is recoverable with the original session and retained database. Export JSON for portability. Local storage alone cannot provide permanent cloud retention.
+
+Reports contain the expanded manifest, Git revision where available, lockfile SHA-256 hashes, runs in seed then policy order, optional healthy controls, comparisons, maintenance_effect and timing in run then control order. Each run includes arrival and event digests, end_ms, test calls, cars, peak_queue, parking, minutes and metrics. Digests support exact comparison of regenerated streams. Raw streams are regenerated on replay. Null indicates missing evidence.

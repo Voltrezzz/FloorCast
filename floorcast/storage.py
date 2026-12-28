@@ -112,6 +112,14 @@ class Archive:
         elif version != 4:
             raise RuntimeError("Unsupported FloorCast database version")
 
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS experiments (
+                id INTEGER PRIMARY KEY, owner TEXT NOT NULL, recorded_at TEXT NOT NULL,
+                building TEXT NOT NULL, report TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS experiments_owner ON experiments(owner,id);
+        """)
+
     def close(self) -> None:
         self.db.close()
 
