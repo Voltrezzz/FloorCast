@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .archive_api import register_archive
 from .config import Group, Role, Scenario
+from .maintenance import MaintenanceCommand
 from .storage import Archive
 from .viewer import Viewer
 
@@ -32,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 class Command(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    action: Literal["play", "pause", "reset", "speed", "request"]
+    action: Literal["play", "pause", "reset", "speed", "request", "maintenance"]
     speed: int | None = None
     origin: int | None = None
     destination: int | None = None
@@ -41,6 +42,7 @@ class Command(BaseModel):
     group: Group | None = None
     urgent: bool = False
     load_kg: int | None = None
+    maintenance: MaintenanceCommand | None = None
 
 
 class Configuration(BaseModel):
@@ -205,6 +207,13 @@ def create_app(
                 if command.speed not in (1, 2, 5, 10, 60, 360):
                     raise HTTPException(422, "Unsupported speed")
                 run.speed = command.speed
+            case "maintenance":
+                if command.maintenance is None:
+                    raise HTTPException(422, "Provide a maintenance action")
+                try:
+                    run.maintain(command.maintenance)
+                except ValueError as error:
+                    raise HTTPException(422, str(error)) from error
             case "request":
                 if command.origin is None or command.destination is None:
                     raise HTTPException(422, "Choose both floors")

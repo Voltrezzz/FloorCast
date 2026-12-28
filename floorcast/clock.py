@@ -9,6 +9,7 @@ import simpy
 
 
 class Stage(IntEnum):
+    AVAILABILITY = -1
     PHYSICAL = 0
     CALL = 1
     SERVICE = 2

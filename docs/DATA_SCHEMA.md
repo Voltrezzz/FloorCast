@@ -98,3 +98,20 @@ Scenario v1 adds an optional `parking` object. Omission selects the last-landing
 REST and WebSocket snapshots add `cars[].parking` with nullable since_ms, deadline_ms, target and reason. Times are absolute virtual milliseconds. The reservation target is the planned parking destination. The car's ordinary target is its next physical landing. Fleet totals include parking_moves (started journeys including interrupted ones) and parking_floors (completed floor intervals). Parking distance also contributes to empty_floors.
 
 Run events with source and family `parking` have a car ID, no request reference and zero passengers. A parking_decision records a hold. A parking_started event records a chosen move. Each segment emits parking_departed and parking_landed. A parking_cancelled event records interruption by assignment during observation or en route. The archive filter accepts `?source=parking` for JSON and CSV. The public reason includes the inputs behind a scored choice. Legacy single-car last-floor event records retain their old shape. No SQLite migration or new credentials are required.
+
+## Phase 8 maintenance inputs
+
+The owner-scoped control endpoint accepts an action of `maintenance` containing a nested `maintenance` command.
+
+| Command kind | Fields | Effect |
+|---|---|---|
+| withdraw | car_id, reason, optional start_ms and end_ms, optional confirm_fault | Record a controlled withdrawal now or at a planned virtual time. Confirmation requires an active alert and starts immediately. |
+| restore | car_id | Cancel a scheduled order or restore an offline car. For a confirmed fault, clear active alerts first. |
+| diagnostic | car_id, signal, reading, optional reference_count | Classify a simulated observation. A reference_count supplies independent occupancy evidence. |
+| coverage | online | Mark the building hall-call feed available or unavailable. |
+
+Car IDs are E1 through E4 when present. Start and end are integer virtual milliseconds. Omit start for now and end for explicit restoration. End must exceed start. Reason is trimmed and limited to 120 characters. A run accepts up to 1000 maintenance controls. Reset creates a new run with the scenario's original availability.
+
+View snapshots add a maintenance object to each cabin with status, since_ms, reason, start_ms, end_ms, confirmed_fault and faults. Fleet maintenance includes feed_online, censored_minutes and the latest 16 operational events. Source and family `maintenance` identify controls, alerts and availability transitions in run-event export. Those rows carry no passenger reference. `pickup_released` retains the original passenger request in the service event stream. Filter with `?source=maintenance`.
+
+SQLite user_version 4 adds `run_controls` with run_id, seq, time_ms, after_requests and validated command JSON. The control ledger and its resulting events, model and run cursor save together. Replay merges controls with manual requests by acceptance order even at the same virtual timestamp. Pending scheduled starts and ends are reconstructed from the controls. Cabin state and model parameters verify against the persisted trace. When there has been a hall feed gap, the model checkpoint includes censored minutes, current feed state and partial-gap status. Phase 7 and earlier payloads retain their previous comparison shape when continuous coverage applies.

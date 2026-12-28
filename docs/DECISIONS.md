@@ -61,3 +61,10 @@
 - Score the marginal benefit to the group, with deterministic reservations, restricted stops, an uncertainty deduction, a travel charge and a reversal penalty. The forecast is building-wide. This inexpensive greedy approximation makes each individual decision auditable. It offers no guarantee of globally optimal placement.
 - Separate empty movement from passenger assignments and let the dispatcher reclaim a car at its next permitted landing. Preserve service and door invariants. Keep the last actual direction for directional dispatch. Apply cooldown only to speculative moves.
 - Use the existing v3 archive and expose parking as a separate event source with no passenger reference. Record observed outcomes separately from estimates. Treat floor distance and weighted travel time as movement proxies. Physical energy calibration, maintenance and full benchmarking remain later work.
+
+## Phase 8 — controlled withdrawal and censored learning
+
+- Use one work order per elevator. Withdrawal starts at a virtual timestamp and disables new assignments before same-time dispatch. A scheduled order can be cancelled. Early restoration requires an offline cabin. A confirmed fault requires a healthy reading for each active signal before operator restoration.
+- Preserve existing committed motion and door cycles in virtual withdrawal. An unboarded request can be assigned elsewhere while the empty cabin settles. An onboard request must finish before the car goes offline. The simulated diagnostic rules classify observations. They do not model mechanical failure physics.
+- Score demand from complete monitored minutes regardless of whether riders are served. Treat a partial or full hall-call feed outage as a missing interval. Use the explicit missing-data path in the predictor to reset recent evidence while retaining earlier learned statistics.
+- Store accepted maintenance controls and their position among manual requests in SQLite v4. Reconstruct schedules and state by replay. Keep writes under the current session and same-origin checks. Preserve archived event evidence for research and recovery. Production operator roles remain a deployment concern.

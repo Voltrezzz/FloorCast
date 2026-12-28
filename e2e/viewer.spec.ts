@@ -396,3 +396,48 @@ test("observe, park and reset without adding a second passenger", async ({
     "0 fl · 0 moves",
   );
 });
+
+test("inspect, confirm and clear a simulated elevator fault", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("2D").click();
+  await page.getByLabel("Simulation speed").selectOption("360");
+  await button("Play").click();
+  await expect(page.getByText("Complete", { exact: true })).toBeVisible();
+  await button("Maintenance").click();
+  const panel = page.getByRole("dialog", { name: "Maintenance" });
+  await expect(panel.locator(".maintenance-state strong")).toHaveText(
+    "In service",
+  );
+  await panel.getByRole("button", { name: "Submit reading" }).click();
+  await expect(
+    panel.getByRole("list", { name: "Active diagnostic alerts" }),
+  ).toContainText("heartbeat age over 5000 ms");
+  await expect(panel.locator(".maintenance-state strong")).toHaveText(
+    "In service",
+  );
+  await panel
+    .getByRole("button", { name: "Confirm fault and withdraw" })
+    .click();
+  await expect(panel.locator(".maintenance-state strong")).toHaveText(
+    "Offline",
+  );
+  const restore = panel.getByRole("button", { name: "Restore elevator" });
+  await expect(restore).toBeDisabled();
+  await panel.getByLabel("Age (ms)").fill("100");
+  await panel.getByRole("button", { name: "Submit reading" }).click();
+  await expect(restore).toBeEnabled();
+  await restore.click();
+  await expect(panel.locator(".maintenance-state strong")).toHaveText(
+    "In service",
+  );
+  await expect(
+    panel.getByRole("region", { name: "Maintenance history" }),
+  ).toContainText("Returned to service");
+  await panel.getByRole("button", { name: "Simulate feed outage" }).click();
+  await expect(panel.getByText(/Feed unavailable/)).toBeVisible();
+});

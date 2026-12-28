@@ -80,7 +80,38 @@ export type Scenario = {
   };
 };
 
+export type FaultSignal =
+  | "heartbeat"
+  | "travel"
+  | "door"
+  | "floor"
+  | "sensor_link"
+  | "occupancy"
+  | "inactivity"
+  | "load";
+export type MaintenanceControl =
+  | {
+      kind: "withdraw";
+      car_id: string;
+      reason: string;
+      start_ms?: number | null;
+      end_ms?: number | null;
+      confirm_fault?: boolean;
+    }
+  | { kind: "restore"; car_id: string }
+  | { kind: "diagnostic"; car_id: string; signal: FaultSignal; reading: number }
+  | { kind: "coverage"; online: boolean };
+
 export type Cabin = {
+  maintenance: {
+    status: "in_service" | "scheduled" | "draining" | "offline";
+    since_ms: number;
+    reason: string | null;
+    start_ms: number | null;
+    end_ms: number | null;
+    confirmed_fault: boolean;
+    faults: Partial<Record<FaultSignal, string>>;
+  };
   parking: {
     since_ms: number | null;
     deadline_ms: number | null;
@@ -101,6 +132,11 @@ export type Cabin = {
 };
 
 export type View = {
+  maintenance: {
+    feed_online: boolean;
+    censored_minutes: number;
+    events: Entry[];
+  };
   forecast: {
     version: string;
     status: "cold" | "prior" | "learning" | "ready" | "drift";
@@ -149,6 +185,7 @@ export type View = {
 export type Command =
   | { action: "play" | "pause" | "reset" }
   | { action: "speed"; speed: number }
+  | { action: "maintenance"; maintenance: MaintenanceControl }
   | {
       action: "request";
       origin: number;

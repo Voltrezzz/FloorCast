@@ -113,6 +113,6 @@ class Event:
     origin: int | None = None
     count: int = 0
     destination: int | None = None
-    source: Literal["manual", "synthetic", "parking"] = "manual"
+    source: Literal["manual", "synthetic", "parking", "maintenance"] = "manual"
     car_id: str | None = None
     reason: str | None = None

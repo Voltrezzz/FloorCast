@@ -66,6 +66,14 @@ For a predictive run, choose **Automatic** demand, 45 minutes, seed 17, 0.6 trip
 
 The default **Stay at last landing** preserves existing runs. Fixed-delay and adaptive policies wait for a ready forecast. The immediate experimental policy removes the initial delay while retaining the evidence, cost and cooldown checks. Manual mode lacks monitored minutes, so predictive policies hold. Use `.venv/bin/python -m scripts.compare_parking` for the [paired results](docs/EXPERIMENTS.md#phase-7-paired-parking-runs). See [the decision rule](docs/THEORY.md#phase-7-predictive-parking).
 
+### Simulate maintenance
+
+Let the manual fixture finish, then open **Maintenance** in the header. Select E1, enter a reason and choose **Withdraw elevator**. The car goes offline once the cabin is empty at a closed landing. **Restore elevator** returns it to service. Enter a start or end as an absolute simulated second to schedule the work. Press Play to advance to a scheduled time.
+
+Under **Simulated diagnostics**, submit the suggested heartbeat age of 6000 ms. The resulting alert leaves the car eligible for service. Choose **Confirm fault and withdraw** to open a maintenance order. Submit a healthy reading such as 100 ms, then restore service. The panel shows recent transitions and active alerts. Export the full history from **Data archive → Simulation runs → Event origin → Maintenance**.
+
+In automatic or hybrid mode, **Simulate feed outage** marks the building's observation feed unavailable. The simulator continues recording and serving calls. The predictor excludes incomplete minutes and shows the coverage gap in **Model evidence**. Back up any retained SQLite archive before schema v4 opens it. See [maintenance controls and event schema](docs/DATA_SCHEMA.md#phase-8-maintenance-inputs).
+
 ### Inspect and import data
 
 Open **Data archive** in the header. **Simulation runs** shows observed events, supports floor and origin filters, and exports the event trace and its scenario revision. **Imported datasets** shows source versions, normalized rows, and import history, with CSV, JSON and Excel exports. Archive a dataset before replacing observations for the same source. Archived rows remain available.

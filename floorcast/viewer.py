@@ -9,6 +9,7 @@ from .config import Group, Role, Scenario
 from .demand import MAX_REQUESTS, generate
 from .domain import Event, Request
 from .forecast import HistoryRows, LiveForecast
+from .maintenance import MaintenanceCommand
 from .simulation import Simulation
 
 
@@ -53,6 +54,9 @@ class Viewer:
         self.events: deque[dict] = deque(maxlen=32)
         self.uncommitted: list[tuple[Event, dict]] = []
         self.inputs: list[Request] = []
+        self.controls: list[tuple[int, int, MaintenanceCommand]] = []
+        self.control_count = 0
+        self.operational_events: deque[dict] = deque(maxlen=16)
         self._observed_refs: dict[str, str] = {}
         self.profiles = {
             f"E{i}": profile for i, profile in enumerate(building.fleet, 1)
@@ -105,7 +109,10 @@ class Viewer:
     @property
     def can_play(self) -> bool:
         return bool(
-            self.sim.pending or self.sim.parking_pending or self.sim.now < self.horizon
+            self.sim.pending
+            or self.sim.parking_pending
+            or self.sim.maintenance_pending
+            or self.sim.now < self.horizon
         )
 
     def add(
@@ -148,6 +155,15 @@ class Viewer:
             )
         )
         self.manual_count += 1
+        self._collect(self.sim.advance(self.sim.now))
+        self.cursor += 1
+
+    def maintain(self, command: MaintenanceCommand) -> None:
+        if self.control_count >= 1000:
+            raise ValueError("Reset the run before adding more maintenance controls")
+        self.sim.maintain(command)
+        self.controls.append((self.sim.now, self.manual_count, command))
+        self.control_count += 1
         self._collect(self.sim.advance(self.sim.now))
         self.cursor += 1
 
@@ -201,11 +217,18 @@ class Viewer:
                 if event.kind not in {"arrival", "unserved"}
                 else 0,
             }
-            if self.scenario.building.cars or self.scenario.parking.policy != "last":
+            if (
+                self.scenario.building.cars
+                or self.scenario.parking.policy != "last"
+                or event.source == "maintenance"
+                or event.kind == "pickup_released"
+            ):
                 observed.update(car_id=event.car_id, reason=event.reason)
                 if event.car_id is None:
                     observed["target"] = None
             self.events.append(observed)
+            if event.source == "maintenance" or event.kind == "pickup_released":
+                self.operational_events.append(observed)
             self.uncommitted.append(
                 (
                     event,
@@ -244,6 +267,11 @@ class Viewer:
         return {
             "cursor": self.cursor,
             "forecast": self.forecast.snapshot(),
+            "maintenance": {
+                "feed_online": self.sim.feed_online,
+                "censored_minutes": self.forecast.censored_minutes,
+                "events": list(self.operational_events),
+            },
             "running": self.running,
             "speed": self.speed,
             "time_ms": self.sim.now,
@@ -257,6 +285,7 @@ class Viewer:
                     "capacity": self.profiles[key].capacity,
                     "motion": self.motions.get(key),
                     "parking": self.sim.parking_status(key),
+                    "maintenance": self.sim.maintenance_status(key),
                 }
                 for key, car in self.sim.cars.items()
             ],

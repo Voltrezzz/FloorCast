@@ -75,6 +75,15 @@ export function Forecast({ view }: { view: View }) {
             boarded parties.
           </p>
         )}
+        {(!view.maintenance.feed_online ||
+          view.maintenance.censored_minutes > 0) && (
+          <p className="detail">
+            {view.maintenance.feed_online
+              ? "Feed restored"
+              : "Hall-call feed unavailable"}{" "}
+            · {view.maintenance.censored_minutes} incomplete minutes excluded.
+          </p>
+        )}
         <dl>
           <div className="metric">
             <dt>Observed minutes</dt>

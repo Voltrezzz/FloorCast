@@ -3,7 +3,7 @@
 import re
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal, get_args
 
 from .clock import Clock, Stage, milliseconds
@@ -12,6 +12,15 @@ from .dispatch import IdleCar, Ticket, dispatch
 from .domain import Car, Event, HallCall, Request, State
 from .forecast import MINUTE_MS, LiveForecast
 from .learning import Forecast
+from .maintenance import (
+    Coverage,
+    Diagnostic,
+    Maintenance,
+    MaintenanceCommand,
+    Restore,
+    Withdraw,
+    anomaly,
+)
 from .parking import Position, Standby, choose, delay_ms
 
 
@@ -33,17 +42,27 @@ class _Unit:
     id: str
     profile: Elevator
     car: Car
+    maintenance: Maintenance
     active: Request | None = None
+    active_call: HallCall | None = None
+    pickup_released: bool = False
     boarded_at: int | None = None
     heading: int = 1
     trips: int = 0
     standby: Standby = field(default_factory=Standby)
 
     @property
+    def accepting(self) -> bool:
+        return self.car.available and self.maintenance.status in {
+            "in_service",
+            "scheduled",
+        }
+
+    @property
     def idle(self) -> bool:
         return (
             self.active is None
-            and self.car.available
+            and self.accepting
             and self.car.state is State.IDLE
             and not self.car.occupancy
         )
@@ -88,11 +107,17 @@ class Simulation:
                 Car(
                     available=self._available and profile.available, floor=profile.start
                 ),
+                Maintenance(
+                    "in_service" if self._available and profile.available else "offline"
+                ),
             )
             for i, profile in enumerate(self.building.fleet, 1)
         }
         self._waiting: dict[str, Ticket] = {}
         self._scheduled = False
+        self._eligibility_changed = False
+        self.feed_online = True
+        self._feed_since = 0
         self._policy = self._policy_factory()
         self._calls: list[HallCall] = []
         self._events: list[Event] = []
@@ -150,7 +175,7 @@ class Simulation:
             return self.advance(until_ms)
         milliseconds(until_ms)
         events = []
-        while (self.pending or self.parking_pending) and (
+        while (self.pending or self.parking_pending or self.maintenance_pending) and (
             self.now < until_ms or self._clock.next_deadline == self.now
         ):
             events.extend(self.advance(min(until_ms, self._clock.next_deadline)))
@@ -275,6 +300,9 @@ class Simulation:
                 return
             self._waiting[call.request_id] = Ticket(call, allowed, request.urgent)
         else:
+            if not self._units["E1"].accepting:
+                self._clock.schedule(0, Stage.SERVICE, lambda: self._reject(request))
+                return
             self._policy.observe(call)
         self._requests[call.request_id] = request
         self._schedule_dispatch()
@@ -290,7 +318,7 @@ class Simulation:
         # Synthetic mass assumption for parties without a specified total.
         load = request.load_kg or 75 * request.count
         return (
-            unit.car.available
+            unit.accepting
             and request.count <= profile.capacity
             and load <= profile.rated_kg
             and request.role in profile.roles
@@ -313,10 +341,26 @@ class Simulation:
         self._scheduled = False
         if not self.building.cars:
             unit = self._units["E1"]
+            if not unit.accepting:
+                while call := self._policy.assign(True):
+                    self._reject(self._requests.pop(call.request_id))
+                return
             call = self._policy.assign(unit.idle)
             if call:
                 self._assign(unit, call, None)
             return
+        if self._eligibility_changed:
+            self._eligibility_changed = False
+            for key, ticket in tuple(self._waiting.items()):
+                request = self._requests[key]
+                allowed = frozenset(
+                    u.id for u in self._units.values() if self._compatible(u, request)
+                )
+                if allowed:
+                    self._waiting[key] = replace(ticket, eligible=allowed)
+                else:
+                    self._waiting.pop(key)
+                    self._reject(self._requests.pop(key))
         idle = tuple(
             IdleCar(u.id, u.car.floor, u.profile.floor_ms, u.heading, u.trips)
             for u in self._units.values()
@@ -346,6 +390,7 @@ class Simulation:
         idle.clear()
         self._waiting.pop(call.request_id, None)
         unit.active = self._requests.pop(call.request_id)
+        unit.active_call = call
         self._emit("assigned", request, unit=unit, reason=reason)
         self._serve(unit, request.origin)
 
@@ -367,7 +412,10 @@ class Simulation:
     def _land(self, unit: _Unit) -> None:
         unit.car = unit.car.transition(State.CLOSED)
         self._emit("landed", unit.trip, unit=unit)
-        self._open(unit)
+        if unit.pickup_released:
+            self._clock.schedule(0, Stage.SERVICE, lambda: self._continue_trip(unit))
+        else:
+            self._open(unit)
 
     def _open(self, unit: _Unit) -> None:
         unit.car = unit.car.transition(State.OPENING)
@@ -381,6 +429,9 @@ class Simulation:
 
     def _transfer(self, unit: _Unit) -> None:
         trip = unit.trip
+        if unit.pickup_released:
+            self._after(self.building.dwell_ms, unit, self._close)
+            return
         if unit.boarded_at is None:
             if unit.car.floor != trip.origin or not self._compatible(unit, trip):
                 raise RuntimeError("Invalid pickup")
@@ -394,7 +445,6 @@ class Simulation:
                 raise RuntimeError("Invalid exit")
             unit.car = unit.car.transfer(-trip.count, capacity=unit.profile.capacity)
             self._emit("exited", trip, unit=unit, ride_ms=self.now - unit.boarded_at)
-            unit.boarded_at = None
         self._after(self.building.dwell_ms, unit, self._close)
 
     def _close(self, unit: _Unit) -> None:
@@ -414,8 +464,15 @@ class Simulation:
         unit.car = unit.car.transition(State.IDLE)
         self._emit("idle", unit.trip, unit=unit)
         unit.active = None
-        unit.trips += 1
-        self._pending -= 1
+        unit.active_call = None
+        unit.boarded_at = None
+        if unit.pickup_released:
+            unit.pickup_released = False
+        else:
+            unit.trips += 1
+            self._pending -= 1
+        if unit.maintenance.status == "draining":
+            self._offline(unit)
         # Batch all simultaneous releases before choosing the next owners.
         if self.building.cars:
             self._schedule_dispatch()
@@ -481,7 +538,11 @@ class Simulation:
         ):
             return
         # Estimate recent intervals using only calls which have already arrived.
-        recent = self._calls[-11:]
+        recent = (
+            [c for c in self._calls[-11:] if c.time_ms >= self._feed_since]
+            if self.feed_online
+            else []
+        )
         gap = (
             (recent[-1].time_ms - recent[0].time_ms) / (len(recent) - 1)
             if len(recent) > 1
@@ -492,7 +553,7 @@ class Simulation:
             self._position(unit),
             self._prediction(),
             sum(u.idle for u in self._units.values()),
-            sum(u.car.available for u in self._units.values()),
+            sum(u.accepting for u in self._units.values()),
             len(self._requests),
             gap,
         )
@@ -573,6 +634,9 @@ class Simulation:
         self._parking_event(unit, "parking_landed")
         idle.cooldown_until = self.now + self.parking.cooldown_seconds * 1000
         self._schedule_dispatch()
+        if unit.maintenance.status == "draining":
+            self._offline(unit)
+            return
         if unit.car.floor == idle.target:
             idle.target = None
             idle.since_ms = self.now
@@ -581,3 +645,198 @@ class Simulation:
                 self._clock.schedule(0, Stage.PARK, lambda: self._observe(unit))
         else:
             self._clock.schedule(0, Stage.PARK, lambda: self._park_segment(unit))
+
+    @property
+    def maintenance_pending(self) -> bool:
+        return any(
+            u.maintenance.status in {"scheduled", "draining"}
+            or (
+                u.maintenance.order is not None
+                and u.maintenance.order.end_ms is not None
+                and u.maintenance.order.end_ms > self.now
+            )
+            for u in self._units.values()
+        )
+
+    def maintenance_status(self, car_id: str) -> dict:
+        return self._units[car_id].maintenance.snapshot()
+
+    def maintain(self, command: MaintenanceCommand) -> None:
+        """Validate a control in the current run before scheduling its effects."""
+        if isinstance(command, Coverage):
+            if command.online == self.feed_online:
+                raise ValueError("Hall feed already has that coverage state")
+            self._clock.schedule(
+                0, Stage.AVAILABILITY, lambda: self._coverage(command.online)
+            )
+            return
+        unit = self._units.get(command.car_id)
+        if unit is None:
+            raise ValueError("Choose an elevator in this run")
+        state = unit.maintenance
+        if isinstance(command, Diagnostic):
+            reason = anomaly(command, self.building, unit.profile)
+            self._clock.schedule(
+                0, Stage.AVAILABILITY, lambda: self._diagnose(unit, command, reason)
+            )
+        elif isinstance(command, Restore):
+            if not self._available or state.status not in {"offline", "scheduled"}:
+                raise ValueError(
+                    "Restore an offline car or cancel scheduled maintenance"
+                )
+            if state.order and state.order.confirm_fault and state.faults:
+                raise ValueError(
+                    "Clear the diagnostic alerts before restoring this car"
+                )
+            self._clock.schedule(0, Stage.AVAILABILITY, lambda: self._restore_car(unit))
+        else:
+            start = self.now if command.start_ms is None else command.start_ms
+            if state.status != "in_service":
+                raise ValueError(
+                    "Elevator already has a maintenance order or is offline"
+                )
+            if command.confirm_fault and not state.faults:
+                raise ValueError("There is no diagnostic alert to confirm")
+            if start < self.now or (
+                command.end_ms is not None and command.end_ms <= start
+            ):
+                raise ValueError(
+                    "Maintenance must start now or later and end after its start"
+                )
+            order = command.model_copy(update={"start_ms": start})
+            # Register the order before returning to allow deterministic conflicts.
+            state.order = order
+            state.status = "scheduled"
+            state.since_ms = self.now
+            if start > self.now:
+                self._maintenance_event(
+                    unit,
+                    "maintenance_scheduled",
+                    f"{order.reason} · starts at {start} ms",
+                )
+            self._clock.schedule(
+                start - self.now,
+                Stage.AVAILABILITY,
+                lambda: self._withdraw(unit, order),
+            )
+            if order.end_ms is not None:
+                self._clock.schedule(
+                    order.end_ms - self.now,
+                    Stage.AVAILABILITY,
+                    lambda: self._end_order(unit, order),
+                )
+
+    def _coverage(self, online: bool) -> None:
+        if self.feed_online == online:
+            return
+        self.feed_online = online
+        self._feed_since = self.now
+        if self.forecast:
+            self.forecast.coverage(min(self.now, self.horizon_ms), online)
+        self._maintenance_event(
+            None,
+            "hall_feed_restored" if online else "hall_feed_unavailable",
+            "Hall-call observation available"
+            if online
+            else "Hall-call observations are incomplete",
+        )
+
+    def _diagnose(self, unit: _Unit, sample: Diagnostic, reason: str | None) -> None:
+        faults = unit.maintenance.faults
+        if reason is not None:
+            faults[sample.signal] = reason
+            kind = "fault_suspected"
+        elif faults.pop(sample.signal, None) is not None:
+            kind = "fault_cleared"
+        else:
+            kind = "diagnostic_normal"
+        self._maintenance_event(
+            unit, kind, f"{sample.signal} · {reason or f'reading {sample.reading:g}'}"
+        )
+
+    def _withdraw(self, unit: _Unit, order: Withdraw) -> None:
+        if unit.maintenance.order is not order:
+            return
+        unit.maintenance.status = "draining"
+        unit.maintenance.since_ms = self.now
+        self._maintenance_event(
+            unit,
+            "fault_confirmed" if order.confirm_fault else "maintenance_withdrawal",
+            order.reason,
+        )
+        if unit.standby.deadline_ms is not None or unit.standby.target is not None:
+            self._parking_event(
+                unit, "parking_cancelled", "Elevator withdrawn from service"
+            )
+        unit.standby.clear()
+        if unit.active and unit.boarded_at is None:
+            call = unit.active_call
+            assert call is not None
+            unit.pickup_released = True
+            self._emit(
+                "pickup_released", unit.active, unit=unit, reason="Elevator withdrawn"
+            )
+            if self.building.cars:
+                self._requests[call.request_id] = unit.active
+                self._waiting[call.request_id] = Ticket(
+                    call, frozenset(), unit.active.urgent
+                )
+            else:
+                self._reject(unit.active)
+        self._eligibility_changed = True
+        if unit.car.state is State.IDLE:
+            self._offline(unit)
+        self._schedule_dispatch()
+
+    def _offline(self, unit: _Unit) -> None:
+        assert (
+            unit.car.state is State.IDLE
+            and unit.car.occupancy == 0
+            and unit.active is None
+        )
+        state = unit.maintenance
+        state.status = "offline"
+        state.since_ms = self.now
+        unit.car = replace(unit.car, available=False)
+        assert state.order is not None
+        self._maintenance_event(unit, "maintenance_started", state.order.reason)
+        if state.order.end_ms is not None and state.order.end_ms <= self.now:
+            self._restore_car(unit)
+
+    def _end_order(self, unit: _Unit, order: Withdraw) -> None:
+        if unit.maintenance.order is order and unit.maintenance.status == "offline":
+            self._restore_car(unit)
+
+    def _restore_car(self, unit: _Unit) -> None:
+        state = unit.maintenance
+        if state.status not in {"scheduled", "offline"}:
+            return
+        cancelled = state.status == "scheduled"
+        state.order = None
+        state.status = "in_service"
+        state.since_ms = self.now
+        unit.car = replace(unit.car, available=True)
+        self._maintenance_event(
+            unit, "maintenance_cancelled" if cancelled else "maintenance_ended"
+        )
+        self._eligibility_changed = True
+        self._schedule_dispatch()
+        if not cancelled:
+            self._clock.schedule(0, Stage.PARK, lambda: self._observe(unit))
+
+    def _maintenance_event(
+        self, unit: _Unit | None, kind: str, reason: str | None = None
+    ) -> None:
+        self._events.append(
+            Event(
+                self._next_seq,
+                self.now,
+                kind,
+                None,
+                unit.car if unit else self.car,
+                car_id=unit.id if unit else None,
+                source="maintenance",
+                reason=reason,
+            )
+        )
+        self._next_seq += 1

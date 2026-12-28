@@ -23,8 +23,14 @@ import {
   Settings2,
   UserRound,
   UsersRound,
+  Wrench,
   X,
 } from "lucide-react";
+import {
+  MaintenancePanel,
+  maintenanceEvents,
+  maintenanceLabels,
+} from "./Maintenance";
 import { Forecast } from "./Forecast";
 import { RequestForm } from "./RequestForm";
 import { recordedReplay, useSession, type Entry, type View } from "./session";
@@ -92,7 +98,7 @@ function Telemetry({
           </div>
         </div>
         <dl>
-          {view.scenario.building.cars.length > 0 && (
+          {(view.scenario.building.cars.length > 0 || view.unserved > 0) && (
             <Metric label="Unserved calls">{view.unserved}</Metric>
           )}
           <Metric label="Average wait">{seconds(view.mean_ms)}</Metric>
@@ -123,11 +129,14 @@ function Telemetry({
             <b>{c.id}</b>
             {c.group}
             <span>
-              {c.parking.target !== null
-                ? "parking"
-                : c.car.available
-                  ? c.car.state
-                  : "Offline"}
+              {c.maintenance.status === "draining" ||
+              c.maintenance.status === "offline"
+                ? maintenanceLabels[c.maintenance.status]
+                : c.parking.target !== null
+                  ? "parking"
+                  : c.car.available
+                    ? c.car.state
+                    : "Offline"}
             </span>
           </button>
         ))}
@@ -148,26 +157,31 @@ function Telemetry({
         <div className="capacity">
           <div style={{ width: (100 * car.occupancy) / capacity + "%" }} />
         </div>
-        {policy !== "last" && car.available && (
-          <div className="standby">
-            <dl>
-              <Metric label="Idle parking">{policy}</Metric>
-              {parking.target !== null && (
-                <Metric label="Parking target">L{parking.target}</Metric>
-              )}
-              {parking.deadline_ms !== null && (
-                <Metric label="Next check">
-                  {Math.ceil((parking.deadline_ms - view.time_ms) / 1000)} s
-                </Metric>
-              )}
-            </dl>
-            {parking.reason && <p className="detail">{parking.reason}</p>}
-          </div>
-        )}
+        {policy !== "last" &&
+          car.available &&
+          active.maintenance.status !== "draining" && (
+            <div className="standby">
+              <dl>
+                <Metric label="Idle parking">{policy}</Metric>
+                {parking.target !== null && (
+                  <Metric label="Parking target">L{parking.target}</Metric>
+                )}
+                {parking.deadline_ms !== null && (
+                  <Metric label="Next check">
+                    {Math.ceil((parking.deadline_ms - view.time_ms) / 1000)} s
+                  </Metric>
+                )}
+              </dl>
+              {parking.reason && <p className="detail">{parking.reason}</p>}
+            </div>
+          )}
         {selected === active.id && (
           <p className="detail">
-            {active.id} · {car.available ? "In service" : "Unavailable"} ·{" "}
-            {capacity - car.occupancy} free
+            {active.id} ·{" "}
+            {active.maintenance.status === "offline"
+              ? "Unavailable"
+              : maintenanceLabels[active.maintenance.status]}{" "}
+            · {capacity - car.occupancy} free
           </p>
         )}
       </section>
@@ -178,6 +192,7 @@ function Telemetry({
 function describe(event: Entry) {
   const level = "L" + event.floor;
   const messages: Record<string, string> = {
+    ...maintenanceEvents,
     arrival: "Request at " + level,
     parking_started: "Parking from " + level,
     parking_decision: "Holding at " + level,
@@ -279,7 +294,7 @@ function App() {
     useSession();
   const [selected, setSelected] = useState<number | string | null>(null);
   const [dialog, setDialog] = useState<
-    "request" | "settings" | "scenario" | "archive" | null
+    "request" | "settings" | "scenario" | "archive" | "maintenance" | null
   >(null);
   const [reduced, setReduced] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -343,6 +358,13 @@ function App() {
               onClick={() => openDialog("archive")}
             >
               <Database />
+            </button>
+            <button
+              aria-label="Maintenance"
+              title="Maintenance"
+              onClick={() => openDialog("maintenance")}
+            >
+              <Wrench />
             </button>
           </>
         )}
@@ -496,6 +518,11 @@ function App() {
       {dialog === "archive" && (
         <Dialog title="Data archive" wide close={close}>
           <ArchivePanel />
+        </Dialog>
+      )}
+      {dialog === "maintenance" && (
+        <Dialog title="Maintenance" wide close={close}>
+          <MaintenancePanel {...{ view, send, disabled, error }} />
         </Dialog>
       )}
       {dialog === "settings" && (

@@ -5,13 +5,19 @@ import sqlite3
 from dataclasses import asdict
 from datetime import UTC, datetime
 from hashlib import sha256
+from heapq import merge
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import TypeAdapter
 
 from .config import Scenario
 from .datasets import normalize_time
 from .forecast import MINUTE_MS, HistoryRows
+from .maintenance import MaintenanceCommand
 from .viewer import Viewer
+
+CONTROL = TypeAdapter(MaintenanceCommand)
 
 SCHEMA = """
 CREATE TABLE scenario_versions (
@@ -91,7 +97,19 @@ class Archive:
                 PRAGMA user_version=3;
                 COMMIT;
             """)
-        elif version != 3:
+            version = 3
+        if version == 3:
+            self.db.executescript("""
+                BEGIN IMMEDIATE;
+                CREATE TABLE run_controls (
+                    run_id INTEGER REFERENCES runs(id), seq INTEGER NOT NULL,
+                    time_ms INTEGER NOT NULL, after_requests INTEGER NOT NULL,
+                    command TEXT NOT NULL, PRIMARY KEY(run_id, seq)
+                );
+                PRAGMA user_version=4;
+                COMMIT;
+            """)
+        elif version != 4:
             raise RuntimeError("Unsupported FloorCast database version")
 
     def close(self) -> None:
@@ -186,14 +204,23 @@ class Archive:
                 ),
             )
             self.db.executemany(
+                "INSERT INTO run_controls VALUES (?, ?, ?, ?, ?)",
+                (
+                    (run_id, seq, at, after_requests, command.model_dump_json())
+                    for seq, (at, after_requests, command) in enumerate(
+                        run.controls, run.control_count - len(run.controls)
+                    )
+                ),
+            )
+            self.db.executemany(
                 "INSERT INTO run_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     (
                         run_id,
                         e.seq,
                         e.time_ms,
-                        "parking"
-                        if e.source == "parking"
+                        e.source
+                        if e.source in {"parking", "maintenance"}
                         else "demand"
                         if e.kind == "arrival"
                         else "service",
@@ -238,6 +265,7 @@ class Archive:
         run.run_id = run_id
         run.saved_ms = run.sim.now
         run.inputs.clear()
+        run.controls.clear()
         run.uncommitted.clear()
 
     def restore(self, key: str, now: int) -> Viewer | None:
@@ -254,12 +282,25 @@ class Archive:
         run = Viewer(now)
         scenario = Scenario.model_validate_json(row["scenario"])
         run.configure(now, scenario, self.training_rows(key, scenario))
-        for entry in self.db.execute(
+        requests = self.db.execute(
             "SELECT * FROM run_inputs WHERE run_id=? ORDER BY rowid", (row["id"],)
+        )
+        controls = self.db.execute(
+            "SELECT * FROM run_controls WHERE run_id=? ORDER BY seq", (row["id"],)
+        )
+        # Each command records how many manual requests preceded it. This
+        # interleaves all inputs even when several were accepted at the same tick.
+        for _, is_request, entry in merge(
+            ((int(e["request_id"].removeprefix("manual-")), True, e) for e in requests),
+            ((e["after_requests"], False, e) for e in controls),
+            key=lambda item: item[:2],
         ):
             run.advance_to(entry["time_ms"])
             if run.sim.now != entry["time_ms"]:
                 raise RuntimeError("Saved input is outside replay time")
+            if not is_request:
+                run.maintain(CONTROL.validate_json(entry["command"]))
+                continue
             run.add(
                 entry["origin"],
                 entry["destination"],
@@ -302,6 +343,7 @@ class Archive:
         run.cursor = row["cursor"]
         run.speed = row["speed"]
         run.inputs.clear()
+        run.controls.clear()
         run.uncommitted.clear()
         if row["state"] == "running":
             self.save(key, run)

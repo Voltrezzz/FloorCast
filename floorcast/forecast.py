@@ -1,6 +1,6 @@
 """Observe public events and evaluate each prediction before updating its minute."""
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from math import log
 
@@ -75,25 +75,47 @@ class LiveForecast:
         self.pending = [0] * len(floors)
         self.boardings = self.people = 0
         self.scores = Scores()
+        self.online = True
+        self.censored_minutes = 0
+        self._partial_gap = False
 
     @property
     def minute(self) -> datetime:
-        return self.start + MINUTE * self.model.exposure
+        return self.start + MINUTE * self._elapsed_minutes
+
+    @property
+    def _elapsed_minutes(self) -> int:
+        return self.model.exposure + self.censored_minutes
 
     def advance(self, observed_ms: int) -> None:
-        """Only the caller knows whether the demand stream was monitored."""
-        while self.model.exposure < observed_ms // MINUTE_MS:
-            counts = tuple(self.pending)
+        """Score complete observed bins and record coverage gaps explicitly."""
+        while self._elapsed_minutes < observed_ms // MINUTE_MS:
             at = self.minute
-            self.scores.score(self.model.predict(at), counts)
-            self.model.update(at, counts)
-            self.pending = [0] * len(counts)
+            if self.online and not self._partial_gap:
+                counts = tuple(self.pending)
+                self.scores.score(self.model.predict(at), counts)
+                self.model.update(at, counts)
+            else:
+                self.model.update(at, None)
+                self.censored_minutes += 1
+            self.pending = [0] * len(self.pending)
+            self._partial_gap = False
+        if not self.online and observed_ms % MINUTE_MS:
+            self._partial_gap = True
+
+    def coverage(self, observed_ms: int, online: bool) -> None:
+        self.advance(observed_ms)
+        self.online = online
 
     def call(self, observed_ms: int, origin: int) -> None:
-        if observed_ms < self.model.exposure * MINUTE_MS or origin not in self.indices:
+        if (
+            observed_ms < self._elapsed_minutes * MINUTE_MS
+            or origin not in self.indices
+        ):
             raise ValueError("Invalid or late observed call")
         self.advance(observed_ms)
-        self.pending[self.indices[origin]] += 1
+        if self.online and not self._partial_gap:
+            self.pending[self.indices[origin]] += 1
 
     def boarded(self, count: int) -> None:
         self.boardings += 1
@@ -101,6 +123,13 @@ class LiveForecast:
 
     def predict(self) -> Forecast:
         # Current partial minute informs the next origin, never the rate or score.
+        if not self.online or self._partial_gap:
+            forecast = self.model.predict(self.minute)
+            return replace(
+                forecast,
+                status="learning" if forecast.status == "ready" else forecast.status,
+                fallback=True,
+            )
         return self.model.predict(self.minute, tuple(self.pending))
 
     def snapshot(self) -> dict:
@@ -125,8 +154,16 @@ class LiveForecast:
         }
 
     def checkpoint(self) -> dict:
+        coverage = {}
+        if self.censored_minutes or not self.online or self._partial_gap:
+            coverage = {
+                "hall_feed_online": self.online,
+                "censored_minutes": self.censored_minutes,
+                "partial_gap": self._partial_gap,
+            }
         return {
             **self.model.parameters(),
+            **coverage,
             "pending": self.pending.copy(),
             "people": self.people,
             "boardings": self.boardings,
