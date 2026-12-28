@@ -5,12 +5,14 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { position, type View } from "./session";
 
 const defaultPitch = 3.6;
-const shaftZ = 3.4;
+function shaftX(index: number, count: number) {
+  return (index - (count - 1) / 2) * 2.9;
+}
 const glass = "#589ec9";
 const steel = "#92c9ed";
 const accent = "#48f4dc";
 
-type Selection = number | "car" | null;
+type Selection = number | string | null;
 export type Props = {
   view: View;
   selected: Selection;
@@ -205,26 +207,42 @@ function Storey({
   );
 }
 
-function Structure({ height, grade }: { height: number; grade: number }) {
+function Structure({
+  height,
+  grade,
+  count,
+  shaftZ,
+}: {
+  height: number;
+  grade: number;
+  count: number;
+  shaftZ: number;
+}) {
   const { frame, roof, guides } = useMemo(() => {
     const frame = new Drawing(),
       roof = new Drawing(),
       guides = new Drawing();
-    frame.box(0, -0.35, shaftZ, 2.7, height + 1.5, 2.5);
+
     frame.box(0, grade - 0.55, 0, 12.5, 0.3, 8.5);
     roof.box(0, height - 0.2, 0, 12, 0.2, 8);
     roof.box(0, height, 0, 11.8, 0.33, 7.8);
-    roof.box(0, height, shaftZ, 2.72, 1.15, 2.52);
+    for (let i = 0; i < count; i++) {
+      const x = shaftX(i, count);
+      frame.box(x, -0.35, shaftZ, 2.7, height + 1.5, 2.5);
+      roof.box(x, height, shaftZ, 2.72, 1.15, 2.52);
+      for (const sign of [-1, 1]) {
+        guides.box(x + sign * 1.18, 0, shaftZ, 0.08, height + 0.7, 0.15);
+        guides.line(
+          x + sign * 1.29,
+          0,
+          shaftZ + 1.23,
+          x + sign * 1.29,
+          height + 1,
+          shaftZ + 1.23,
+        );
+      }
+    }
     for (const sign of [-1, 1]) {
-      guides.box(sign * 1.18, 0, shaftZ, 0.08, height + 0.7, 0.15);
-      guides.line(
-        sign * 1.29,
-        0,
-        shaftZ + 1.23,
-        sign * 1.29,
-        height + 1,
-        shaftZ + 1.23,
-      );
       roof.box(sign * 3.55, height, -1.4, 2.65, 0.62, 1.5);
       for (let i = 0; i < 12; i++) {
         const x = sign * (2.35 + i * 0.22);
@@ -234,7 +252,7 @@ function Structure({ height, grade }: { height: number; grade: number }) {
     for (let i = 0; i < 4; i++)
       frame.box(0, grade - 0.55 + i * 0.13, 5.5 - i * 0.33, 3.7, 0.12, 0.34);
     return { frame, roof, guides };
-  }, [height, grade]);
+  }, [height, grade, count, shaftZ]);
   return (
     <>
       <gridHelper
@@ -247,12 +265,15 @@ function Structure({ height, grade }: { height: number; grade: number }) {
         color={glass}
         opacity={0.14}
       />
-      <Pane
-        center={[0, height / 2, shaftZ]}
-        size={[2.7, height, 2.5]}
-        color={accent}
-        opacity={0.055}
-      />
+      {Array.from({ length: count }, (_, i) => (
+        <Pane
+          key={i}
+          center={[shaftX(i, count), height / 2, shaftZ]}
+          size={[2.7, height, 2.5]}
+          color={accent}
+          opacity={0.055}
+        />
+      ))}
       <Lines drawing={frame} color={steel} opacity={0.87} />
       <Lines drawing={roof} color={steel} opacity={0.65} />
       <Lines drawing={guides} color={accent} opacity={0.9} />
@@ -309,7 +330,9 @@ function Scene({
   command,
 }: SceneProps) {
   const { camera, gl, size } = useThree();
-  const car = useRef<THREE.Group>(null);
+  const cabins = useRef<(THREE.Group | null)[]>([]);
+  const count = view.cars.length;
+  const shaftZ = count === 1 ? 3.4 : 5.3;
   const controls = useRef<OrbitControls | null>(null);
   const pitch = view.scenario.building.floor_height_cm / 100;
   const height = view.floors.length * pitch;
@@ -368,17 +391,23 @@ function Scene({
       view.running && !reduced
         ? Math.min(100, performance.now() - received.current) * view.speed
         : 0;
-    car.current!.position.y =
-      (position(view, view.time_ms + offset) - start) * pitch;
+    view.cars.forEach((unit, i) => {
+      cabins.current[i]!.position.y =
+        (position({ ...unit, time_ms: view.time_ms }, view.time_ms + offset) -
+          start) *
+        pitch;
+    });
+    const badges: { x: number; y: number }[] = [];
     camera.updateMatrixWorld();
     labels.current.forEach((label, index) => {
       if (!label) return;
-      const isCar = index === view.floors.length;
+      const cabin = cabins.current[index - view.floors.length];
+      const isCar = !!cabin;
       // Screen-space annotations stay horizontal at every azimuth.
       point
         .set(
-          0,
-          isCar ? car.current!.position.y + 1.36 : index * pitch + 0.05,
+          cabin?.position.x ?? 0,
+          isCar ? cabin.position.y + 1.36 : index * pitch + 0.05,
           isCar ? shaftZ : 0,
         )
         .project(camera);
@@ -386,7 +415,14 @@ function Scene({
       const x = isCar
         ? ((point.x + 1) * size.width) / 2 - 68
         : ((point.x + 1) * size.width) / 2 + 7.7 * camera.zoom;
-      const y = ((1 - point.y) * size.height) / 2;
+      let y = ((1 - point.y) * size.height) / 2;
+      if (isCar) {
+        while (
+          badges.some((b) => Math.abs(b.x - x) < 38 && Math.abs(b.y - y) < 26)
+        )
+          y -= 27;
+        badges.push({ x, y });
+      }
       label.style.transform =
         "translate(" +
         Math.round(Math.min(size.width - 46, Math.max(8, x))) +
@@ -397,7 +433,12 @@ function Scene({
   });
   return (
     <>
-      <Structure height={height} grade={-start * pitch} />
+      <Structure
+        height={height}
+        grade={-start * pitch}
+        count={count}
+        shaftZ={shaftZ}
+      />
       {view.floors.map((floor, index) => (
         <Storey
           key={floor.number}
@@ -408,9 +449,17 @@ function Scene({
           onSelect={() => select(floor.number)}
         />
       ))}
-      <group ref={car} position={[0, 0, shaftZ]}>
-        <Cabin active={selected === "car"} select={() => select("car")} />
-      </group>
+      {view.cars.map((unit, i) => (
+        <group
+          key={unit.id}
+          ref={(el) => {
+            cabins.current[i] = el;
+          }}
+          position={[shaftX(i, count), 0, shaftZ]}
+        >
+          <Cabin active={selected === unit.id} select={() => select(unit.id)} />
+        </group>
+      ))}
     </>
   );
 }

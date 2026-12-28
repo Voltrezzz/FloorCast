@@ -14,13 +14,46 @@ class Settings(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
 
 
+Role = Literal["passenger", "staff"]
+Group = Literal["passenger", "staff", "service", "express"]
+Policy = Literal["group", "nearest", "directional"]
+
+
+class Elevator(Settings):
+    capacity: int = Field(default=1, ge=1, le=24)
+    rated_kg: int = Field(default=1000, ge=1, le=10000)
+    floor_ms: int = Field(default=2000, ge=500, le=15000)
+    start: int = 0
+    group: Group = "passenger"
+    roles: tuple[Role, ...] = Field(
+        default=("passenger", "staff"), strict=False, min_length=1, max_length=2
+    )
+    floors: tuple[int, ...] | None = Field(
+        default=None, strict=False, min_length=2, max_length=20
+    )
+    available: bool = True
+
+    @model_validator(mode="after")
+    def distinct_permissions(self):
+        if len(set(self.roles)) != len(self.roles):
+            raise ValueError("Duplicate passenger role")
+        if self.floors is not None and (
+            len(set(self.floors)) != len(self.floors) or self.start not in self.floors
+        ):
+            raise ValueError("Choose distinct stops including the starting floor")
+        return self
+
+
 class Floor(Settings):
+    staff_only: bool = False
     number: int = Field(ge=-5, le=24)
     purpose: Label
     occupants: int = Field(default=0, ge=0, le=500)
 
 
 class Building(Settings):
+    cars: tuple[Elevator, ...] = Field(default=(), strict=False, max_length=4)
+    policy: Policy = "group"
     name: Label = "Residential block"
     floors: tuple[Floor, ...] = Field(
         default=(
@@ -48,7 +81,26 @@ class Building(Settings):
             raise ValueError(
                 "Floors must be sorted and consecutive, with ground floor 0"
             )
+        for car in self.cars:
+            if car.start not in numbers or not set(car.floors or ()).issubset(numbers):
+                raise ValueError("Elevator stops must belong to the building")
+        if not self.cars and (
+            self.policy != "group" or any(f.staff_only for f in self.floors)
+        ):
+            raise ValueError(
+                "Configure a fleet for dispatch policies or restricted floors"
+            )
         return self
+
+    @property
+    def fleet(self) -> tuple[Elevator, ...]:
+        return self.cars or (
+            Elevator(capacity=self.capacity, floor_ms=self.floor_ms, rated_kg=10000),
+        )
+
+    @property
+    def max_capacity(self) -> int:
+        return max(c.capacity for c in self.fleet)
 
     @property
     def floor_numbers(self) -> tuple[int, ...]:
@@ -91,7 +143,7 @@ class Scenario(Settings):
     def party_fits(self):
         if (
             self.demand.mode != "manual"
-            and self.demand.max_party > self.building.capacity
+            and self.demand.max_party > self.building.max_capacity
         ):
             raise ValueError("Maximum synthetic party size exceeds cabin capacity")
         return self

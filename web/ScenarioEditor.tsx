@@ -1,5 +1,7 @@
 import { useState } from "react";
-import type { FloorConfig, Scenario, View } from "./session";
+import { FleetEditor } from "./FleetEditor";
+import { Numeric } from "./Numeric";
+import { type FloorConfig, type Scenario, type View } from "./session";
 
 const purposes = [
   "Lobby",
@@ -10,37 +12,6 @@ const purposes = [
   "Retail",
   "Custom",
 ];
-
-function Numeric({
-  label,
-  value,
-  change,
-  min,
-  max,
-  step = 1,
-}: {
-  label: string;
-  value: number;
-  change: (value: number) => void;
-  min: number;
-  max: number;
-  step?: number;
-}) {
-  return (
-    <label>
-      {label}
-      <input
-        type="number"
-        required
-        min={min}
-        max={max}
-        step={step}
-        value={Number.isNaN(value) ? "" : value}
-        onChange={(event) => change(event.target.valueAsNumber)}
-      />
-    </label>
-  );
-}
 
 export function ScenarioEditor({
   view,
@@ -60,7 +31,22 @@ export function ScenarioEditor({
   function updateBuilding(changes: Partial<Scenario["building"]>) {
     setDraft((current) => ({
       ...current,
-      building: { ...current.building, ...changes },
+      building: {
+        ...current.building,
+        ...changes,
+        ...(changes.floors && {
+          cars: (changes.cars ?? current.building.cars).map((c) => ({
+            ...c,
+            floors:
+              c.floors?.filter((n) =>
+                changes.floors!.some((f) => f.number === n),
+              ) ?? null,
+            start: changes.floors!.some((f) => f.number === c.start)
+              ? c.start
+              : 0,
+          })),
+        }),
+      },
     }));
   }
   function updateDemand(changes: Partial<Scenario["demand"]>) {
@@ -154,20 +140,25 @@ export function ScenarioEditor({
             value={building.floor_height_cm}
             change={(floor_height_cm) => updateBuilding({ floor_height_cm })}
           />
-          <Numeric
-            label="Cabin capacity"
-            min={1}
-            max={24}
-            value={building.capacity}
-            change={(capacity) => updateBuilding({ capacity })}
-          />
-          <Numeric
-            label="Travel per floor (ms)"
-            min={500}
-            max={15000}
-            value={building.floor_ms}
-            change={(floor_ms) => updateBuilding({ floor_ms })}
-          />
+          {!building.cars.length && (
+            <>
+              {" "}
+              <Numeric
+                label="Cabin capacity"
+                min={1}
+                max={24}
+                value={building.capacity}
+                change={(capacity) => updateBuilding({ capacity })}
+              />
+              <Numeric
+                label="Travel per floor (ms)"
+                min={500}
+                max={15000}
+                value={building.floor_ms}
+                change={(floor_ms) => updateBuilding({ floor_ms })}
+              />
+            </>
+          )}
           {(
             [
               ["open_ms", "Door open (ms)"],
@@ -270,6 +261,7 @@ export function ScenarioEditor({
           </div>
         ))}
       </fieldset>
+      <FleetEditor building={building} update={updateBuilding} />
       <fieldset>
         <legend>Demand</legend>
         <label>
@@ -327,7 +319,13 @@ export function ScenarioEditor({
             <Numeric
               label="Maximum party"
               min={1}
-              max={Number.isFinite(building.capacity) ? building.capacity : 24}
+              max={
+                building.cars.length
+                  ? Math.max(...building.cars.map((c) => c.capacity))
+                  : Number.isFinite(building.capacity)
+                    ? building.capacity
+                    : 24
+              }
               value={demand.max_party}
               change={(max_party) => updateDemand({ max_party })}
             />

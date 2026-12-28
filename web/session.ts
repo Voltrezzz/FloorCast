@@ -7,6 +7,7 @@ export type FloorConfig = {
   number: number;
   purpose: string;
   occupants: number;
+  staff_only?: boolean;
 };
 export type Floor = FloorConfig & {
   waiting: number;
@@ -15,16 +16,33 @@ export type Floor = FloorConfig & {
 };
 export type Entry = {
   seq: number;
+  car_id?: string | null;
+  reason?: string | null;
   kind: string;
   time_ms: number;
   floor: number;
   target: number | null;
   count: number;
 };
+export const groups = ["passenger", "staff", "service", "express"] as const;
+export type Group = (typeof groups)[number];
+export type Role = "passenger" | "staff";
+export type Elevator = {
+  capacity: number;
+  floor_ms: number;
+  start: number;
+  rated_kg: number;
+  roles: Role[];
+  group: Group;
+  floors: number[] | null;
+  available: boolean;
+};
 export type Scenario = {
   schema_version: 1;
   building: {
     name: string;
+    cars: Elevator[];
+    policy: "group" | "nearest" | "directional";
     floors: FloorConfig[];
     floor_height_cm: number;
     capacity: number;
@@ -43,7 +61,23 @@ export type Scenario = {
   };
 };
 
+export type Cabin = {
+  id: string;
+  group: Group;
+  capacity: number;
+  motion: { start_ms: number; end_ms: number } | null;
+  car: {
+    floor: number;
+    target: number | null;
+    occupancy: number;
+    state: string;
+    available: boolean;
+  };
+};
+
 export type View = {
+  cars: Cabin[];
+  unserved: number;
   scenario: Scenario;
   revision: number;
   can_play: boolean;
@@ -53,14 +87,8 @@ export type View = {
   speed: number;
   floors: Floor[];
   events: Entry[];
-  motion: { start_ms: number; end_ms: number } | null;
-  car: {
-    floor: number;
-    target: number | null;
-    occupancy: number;
-    state: string;
-    available: boolean;
-  };
+  motion: Cabin["motion"];
+  car: Cabin["car"];
   capacity: number;
   served: number;
   waiting: number;
@@ -73,7 +101,16 @@ export type View = {
 export type Command =
   | { action: "play" | "pause" | "reset" }
   | { action: "speed"; speed: number }
-  | { action: "request"; origin: number; destination: number; count: number };
+  | {
+      action: "request";
+      origin: number;
+      destination: number;
+      count: number;
+      role: Role;
+      group: Group | null;
+      urgent: boolean;
+      load_kg: number | null;
+    };
 
 function useLiveSession() {
   const [view, setView] = useState<View>();

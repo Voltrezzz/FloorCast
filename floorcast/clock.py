@@ -10,6 +10,7 @@ class Stage(IntEnum):
     PHYSICAL = 0
     CALL = 1
     SERVICE = 2
+    DISPATCH = 3
 
 
 def milliseconds(value: int) -> int:

@@ -953,3 +953,33 @@ dialog:not(.scenario-dialog) input[type="number"] {
     font-size: 11px;
   }
 }
+
+.car-row,
+.policy {
+  text-transform: capitalize;
+}
+.car-row + .car-row {
+  margin-top: -14px;
+}
+.event-log small {
+  display: block;
+  color: var(--subtle);
+  line-height: 1.45;
+  font-size: 11px;
+  margin-block: 4px;
+}
+.scenario-editor .checks label {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  margin-right: 6px;
+}
+.scenario-editor fieldset {
+  min-width: 0;
+}
+.shaft button {
+  padding-inline: 0;
+}
+.shaft button[aria-pressed="true"] {
+  background: #135c78;
+}

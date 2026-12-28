@@ -5,7 +5,7 @@ from dataclasses import asdict
 from math import ceil
 from statistics import mean, median
 
-from .config import Scenario
+from .config import Group, Role, Scenario
 from .demand import MAX_REQUESTS, generate
 from .domain import Event, Request
 from .simulation import Simulation
@@ -39,7 +39,11 @@ class Viewer:
         self.uncommitted: list[tuple[Event, dict]] = []
         self.inputs: list[Request] = []
         self._observed_refs: dict[str, str] = {}
-        self.motion: dict[str, int] | None = None
+        self.profiles = {
+            f"E{i}": profile for i, profile in enumerate(building.fleet, 1)
+        }
+        self.motions: dict[str, dict[str, int]] = {}
+        self.unserved = 0
         self.floors = {
             floor.number: {
                 **floor.model_dump(),
@@ -77,15 +81,44 @@ class Viewer:
     def can_play(self) -> bool:
         return bool(self.sim.pending or self.sim.now < self.horizon)
 
-    def add(self, origin: int, destination: int, count: int = 1) -> None:
+    def add(
+        self,
+        origin: int,
+        destination: int,
+        count: int = 1,
+        *,
+        role: Role = "passenger",
+        group: Group | None = None,
+        urgent: bool = False,
+        load_kg: int | None = None,
+    ) -> None:
         if self.scenario.demand.mode == "automatic":
             raise ValueError("Select manual or hybrid mode to add trips")
         if self.manual_count + len(self._arrivals) >= MAX_REQUESTS:
             raise ValueError("Reset this run before adding more than 1000 trips")
         request_id = f"manual-{self.manual_count}"
-        self.sim.request(request_id, origin, destination, count=count)
+        self.sim.request(
+            request_id,
+            origin,
+            destination,
+            count=count,
+            role=role,
+            group=group,
+            urgent=urgent,
+            load_kg=load_kg,
+        )
         self.inputs.append(
-            Request(request_id, origin, destination, count, self.sim.now)
+            Request(
+                request_id,
+                origin,
+                destination,
+                count,
+                self.sim.now,
+                role=role,
+                group=group,
+                urgent=urgent,
+                load_kg=load_kg,
+            )
         )
         self.manual_count += 1
         self._collect(self.sim.advance(self.sim.now))
@@ -94,6 +127,8 @@ class Viewer:
     def _collect(self, events: tuple[Event, ...]) -> None:
         for event in events:
             car = event.car
+            key = event.car_id or "E1"
+            profile = self.profiles[key]
             floor = car.floor
             if event.kind == "arrival":
                 floor = event.origin
@@ -101,6 +136,10 @@ class Viewer:
                 self._observed_refs[event.request_id] = (
                     f"call-{len(self._observed_refs)}"
                 )
+            elif event.kind == "unserved":
+                floor = event.origin
+                self.floors[floor]["waiting"] -= event.count
+                self.unserved += 1
             elif event.kind == "boarded":
                 self.floors[floor]["waiting"] -= event.count
                 self.floors[floor]["boarded"] += event.count
@@ -110,25 +149,30 @@ class Viewer:
                 self.served += event.count
             elif event.kind == "departed":
                 distance = abs(car.target - floor)
-                self.motion = {
+                self.motions[key] = {
                     "start_ms": event.time_ms,
-                    "end_ms": event.time_ms
-                    + distance * self.scenario.building.floor_ms,
+                    "end_ms": event.time_ms + distance * profile.floor_ms,
                 }
             elif event.kind == "landed":
+                motion = self.motions.pop(key)
                 if not car.occupancy:
                     self.empty_floors += (
-                        self.motion["end_ms"] - self.motion["start_ms"]
-                    ) // self.scenario.building.floor_ms
-                self.motion = None
+                        motion["end_ms"] - motion["start_ms"]
+                    ) // profile.floor_ms
             observed = {
                 "seq": event.seq,
                 "time_ms": event.time_ms,
                 "kind": event.kind,
                 "floor": floor,
                 "target": car.target,
-                "count": event.count if event.kind != "arrival" else 0,
+                "count": event.count
+                if event.kind not in {"arrival", "unserved"}
+                else 0,
             }
+            if self.scenario.building.cars:
+                observed.update(car_id=event.car_id, reason=event.reason)
+                if event.car_id is None:
+                    observed["target"] = None
             self.events.append(observed)
             self.uncommitted.append(
                 (
@@ -169,11 +213,22 @@ class Viewer:
             "speed": self.speed,
             "time_ms": self.sim.now,
             "car": asdict(self.sim.car),
-            "capacity": self.scenario.building.capacity,
+            "capacity": self.profiles["E1"].capacity,
+            "cars": [
+                {
+                    "id": key,
+                    "car": asdict(car),
+                    "group": self.profiles[key].group,
+                    "capacity": self.profiles[key].capacity,
+                    "motion": self.motions.get(key),
+                }
+                for key, car in self.sim.cars.items()
+            ],
+            "unserved": self.unserved,
             "can_play": self.can_play,
             "revision": self.revision,
             "scenario": self.scenario.model_dump(mode="json"),
-            "motion": self.motion,
+            "motion": self.motions.get("E1"),
             "floors": list(self.floors.values()),
             "events": list(self.events),
             "waiting": sum(f["waiting"] for f in self.floors.values()),

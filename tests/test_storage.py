@@ -105,3 +105,63 @@ def test_recovery_rejects_inconsistent_event_prefix(tmp_path):
     with TestClient(create_app(database=path)) as client:
         client.cookies.set("floorcast", cookie)
         assert client.get("/api/view").status_code == 503
+
+
+def test_fleet_checkpoint_replays_independent_motions_and_unserved_calls(tmp_path):
+    path = tmp_path / "fleet.sqlite"
+    now = [0]
+    with TestClient(create_app(lambda: now[0], database=path)) as client:
+        scenario = client.get("/api/view").json()["scenario"]
+        scenario["building"]["cars"] = [
+            {},
+            {
+                "start": 2,
+                "capacity": 3,
+                "group": "service",
+                "roles": ["staff"],
+                "floor_ms": 3000,
+            },
+        ]
+        client.put(
+            "/api/config", json={"revision": 1, "scenario": scenario}
+        ).raise_for_status()
+        for role in ("passenger", "staff"):
+            client.post(
+                "/api/control",
+                json={
+                    "action": "request",
+                    "origin": 0,
+                    "destination": 1,
+                    "role": role,
+                    "group": "service",
+                    "count": 3,
+                    "load_kg": 230,
+                    "urgent": True,
+                },
+            ).raise_for_status()
+        client.post("/api/control", json={"action": "play"})
+        now[0] = 4000
+        saved = client.post("/api/control", json={"action": "pause"}).json()
+        assert saved["unserved"] == 1 and saved["waiting"] == 3
+        assert [c["motion"]["end_ms"] for c in saved["cars"]] == [7000, 6000]
+        cookie = client.cookies.get("floorcast")
+    with TestClient(create_app(lambda: now[0], database=path)) as client:
+        client.cookies.set("floorcast", cookie)
+        assert client.get("/api/view").json() == saved
+        client.post("/api/control", json={"action": "play"})
+        now[0] = 50000
+        final = client.get("/api/view").json()
+        assert (
+            final["served"] == 4
+            and final["waiting"] == 0
+            and final["empty_floors"] == 2
+        )
+        assert final["unserved"] == 1 and not final["can_play"]
+        run_id = client.get("/api/archive").json()["runs"][0]["id"]
+        rows = client.get(f"/api/archive/runs/{run_id}").json()
+        assert [e["car_id"] for e in rows if e["kind"] == "assigned"] == ["E1", "E2"]
+        assert "urgent" in next(
+            e["reason"] for e in rows if e["kind"] == "assigned" and e["car_id"] == "E2"
+        )
+        assert all("destination" not in e for e in rows)
+        assert client.get(f"/api/archive/runs/{run_id}?format=csv").status_code == 200

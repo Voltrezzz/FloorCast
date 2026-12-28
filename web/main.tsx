@@ -25,6 +25,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { RequestForm } from "./RequestForm";
 import { recordedReplay, useSession, type Entry, type View } from "./session";
 import "@fontsource-variable/inter";
 import "@fontsource/ibm-plex-mono/500.css";
@@ -66,10 +67,11 @@ function Telemetry({
   select,
 }: {
   view: View;
-  selected: boolean;
-  select: () => void;
+  selected: string | number | null;
+  select: (id: string) => void;
 }) {
-  const { car } = view;
+  const active = view.cars.find((c) => c.id === selected) ?? view.cars[0];
+  const { car, capacity } = active;
   return (
     <aside className="telemetry">
       <section>
@@ -88,6 +90,9 @@ function Telemetry({
           </div>
         </div>
         <dl>
+          {view.scenario.building.cars.length > 0 && (
+            <Metric label="Unserved calls">{view.unserved}</Metric>
+          )}
           <Metric label="Average wait">{seconds(view.mean_ms)}</Metric>
           <Metric label="Median wait">{seconds(view.median_ms)}</Metric>
           <Metric label="P95 wait">{seconds(view.p95_ms)}</Metric>
@@ -97,27 +102,41 @@ function Telemetry({
       <section>
         <h2>
           <ArrowUpDown />
-          Elevator
+          {view.cars.length > 1 ? "Elevators" : "Elevator"}
         </h2>
-        <button className="car-row" aria-pressed={selected} onClick={select}>
-          <b>E1</b>Passenger<span>{car.state}</span>
-        </button>
+        {view.cars.map((c) => (
+          <button
+            key={c.id}
+            className="car-row"
+            aria-pressed={selected === c.id}
+            onClick={() => select(c.id)}
+          >
+            <b>{c.id}</b>
+            {c.group}
+            <span>{c.car.available ? c.car.state : "Offline"}</span>
+          </button>
+        ))}
+        {view.cars.length > 1 && (
+          <p className="detail">
+            {active.id} · {active.group}
+          </p>
+        )}
         <dl>
           <Metric label="Last landing">L{car.floor}</Metric>
           <Metric label="Target">
             {car.target === null ? "—" : "L" + car.target}
           </Metric>
           <Metric label="Occupancy">
-            {car.occupancy} / {view.capacity}
+            {car.occupancy} / {capacity}
           </Metric>
         </dl>
         <div className="capacity">
-          <div style={{ width: (100 * car.occupancy) / view.capacity + "%" }} />
+          <div style={{ width: (100 * car.occupancy) / capacity + "%" }} />
         </div>
-        {selected && (
+        {selected === active.id && (
           <p className="detail">
-            E1 · {car.available ? "In service" : "Unavailable"} ·{" "}
-            {view.capacity - car.occupancy} free
+            {active.id} · {car.available ? "In service" : "Unavailable"} ·{" "}
+            {capacity - car.occupancy} free
           </p>
         )}
       </section>
@@ -129,7 +148,8 @@ function describe(event: Entry) {
   const level = "L" + event.floor;
   const messages: Record<string, string> = {
     arrival: "Request at " + level,
-    assigned: "E1 assigned",
+    assigned: event.car_id ? "assigned" : "E1 assigned",
+    unserved: "Unserved at " + level,
     opening: "Doors opening",
     open: "Doors open",
     boarded:
@@ -142,9 +162,9 @@ function describe(event: Entry) {
     landed: "Arrived at " + level,
     exited:
       event.count > 1 ? event.count + " passengers exited" : "Passenger exited",
-    idle: "E1 idle at " + level,
+    idle: (event.car_id ? "idle at " : "E1 idle at ") + level,
   };
-  return messages[event.kind];
+  return (event.car_id ? event.car_id + " · " : "") + messages[event.kind];
 }
 
 function EventLog({ events }: { events: Entry[] }) {
@@ -171,7 +191,10 @@ function EventLog({ events }: { events: Entry[] }) {
           return (
             <li key={event.seq}>
               <Icon />
-              <span>{describe(event)}</span>
+              <span>
+                {describe(event)}
+                {event.reason && <small>{event.reason}</small>}
+              </span>
               <time>{clock(event.time_ms).slice(3)}</time>
             </li>
           );
@@ -217,13 +240,10 @@ export function Dialog({
 function App() {
   const { view, connected, send, configure, clearError, error, disabled } =
     useSession();
-  const [selected, setSelected] = useState<number | "car" | null>(null);
+  const [selected, setSelected] = useState<number | string | null>(null);
   const [dialog, setDialog] = useState<
     "request" | "settings" | "scenario" | "archive" | null
   >(null);
-  const [origin, setOrigin] = useState(0);
-  const [destination, setDestination] = useState(2);
-  const [count, setCount] = useState(1);
   const [reduced, setReduced] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -239,6 +259,7 @@ function App() {
     );
   const select = (level: typeof selected) =>
     setSelected(level === selected ? null : level);
+  const fleet = view.scenario.building.cars.length > 0;
   const complete = !view.can_play;
   const mode = view.scenario.demand.mode;
   const openDialog = (kind: typeof dialog) => {
@@ -246,28 +267,6 @@ function App() {
     setDialog(kind);
   };
   const close = () => openDialog(null);
-  function floorSelect(
-    label: string,
-    value: number,
-    change: (n: number) => void,
-  ) {
-    return (
-      <label>
-        {label}
-        <select
-          aria-label={label}
-          value={value}
-          onChange={(event) => change(Number(event.target.value))}
-        >
-          {view!.floors.map((f) => (
-            <option key={f.number} value={f.number}>
-              L{f.number} · {f.purpose}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  }
   return (
     <main>
       <header>
@@ -319,11 +318,7 @@ function App() {
         </button>
       </header>
       <div className="dashboard">
-        <Telemetry
-          view={view}
-          selected={selected === "car"}
-          select={() => select("car")}
-        />
+        <Telemetry view={view} selected={selected} select={select} />
 
         <Blueprint {...{ view, selected, select, reduced, orbitSpeed }} />
 
@@ -342,6 +337,7 @@ function App() {
                 >
                   <b>L{f.number}</b>
                   {f.purpose}
+                  {f.staff_only ? " · Staff" : ""}
                   <span
                     className={f.waiting ? "waiting" : ""}
                     aria-label={f.waiting + " waiting"}
@@ -352,8 +348,8 @@ function App() {
                 </button>
                 {selected === f.number && (
                   <p className="detail">
-                    E1 · {f.boarded} boarded · {f.exited} exited · {f.occupants}{" "}
-                    estimated occupants
+                    {fleet ? "Fleet" : "E1"} · {f.boarded} boarded · {f.exited}{" "}
+                    exited · {f.occupants} estimated occupants
                   </p>
                 )}
               </div>
@@ -412,9 +408,9 @@ function App() {
             {view.running ? "Running" : complete ? "Complete" : "Paused"}
           </span>
         </div>
-        <div className="policy" title="First come, first served">
+        <div className="policy">
           <ListOrdered />
-          FCFS
+          {fleet ? view.scenario.building.policy : "FCFS"}
         </div>
         {!recordedReplay && (
           <button
@@ -425,23 +421,7 @@ function App() {
                 ? "Switch to hybrid or manual to add requests"
                 : undefined
             }
-            onClick={() => {
-              const level =
-                typeof selected === "number" &&
-                view.floors.some((floor) => floor.number === selected)
-                  ? selected
-                  : view.car.floor;
-              setOrigin(level);
-              setDestination(
-                level === 0
-                  ? view.floors
-                      .toReversed()
-                      .find((floor) => floor.number !== 0)!.number
-                  : 0,
-              );
-              setCount(1);
-              openDialog("request");
-            }}
+            onClick={() => openDialog("request")}
           >
             <Plus />
             Add request
@@ -455,39 +435,10 @@ function App() {
       )}
       {dialog === "request" && (
         <Dialog title="Add request" close={close}>
-          <form
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (await send({ action: "request", origin, destination, count }))
-                close();
-            }}
-          >
-            {floorSelect("From", origin, setOrigin)}
-            {floorSelect("To", destination, setDestination)}
-            {view.capacity > 1 && (
-              <label>
-                Passengers
-                <input
-                  type="number"
-                  min="1"
-                  max={view.capacity}
-                  required
-                  value={count}
-                  onChange={(event) => setCount(event.target.valueAsNumber)}
-                />
-              </label>
-            )}
-            {origin === destination && (
-              <p role="alert">Choose two different floors.</p>
-            )}
-            {error && <p role="alert">{error}</p>}
-            <button
-              className="primary"
-              disabled={disabled || origin === destination}
-            >
-              Add request
-            </button>
-          </form>
+          <RequestForm
+            key={view.revision}
+            {...{ view, selected, send, close, disabled, error }}
+          />
         </Dialog>
       )}
       {dialog === "scenario" && (

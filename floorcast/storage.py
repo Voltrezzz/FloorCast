@@ -65,7 +65,18 @@ class Archive:
                 + DATASET_SCHEMA
                 + "PRAGMA user_version=1;\nCOMMIT;"
             )
-        elif version != 1:
+            version = 1
+        if version == 1:
+            self.db.executescript("""
+                BEGIN IMMEDIATE;
+                ALTER TABLE run_inputs ADD COLUMN role TEXT NOT NULL DEFAULT 'passenger';
+                ALTER TABLE run_inputs ADD COLUMN service_group TEXT;
+                ALTER TABLE run_inputs ADD COLUMN urgent INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE run_inputs ADD COLUMN load_kg INTEGER;
+                PRAGMA user_version=2;
+                COMMIT;
+            """)
+        elif version != 2:
             raise RuntimeError("Unsupported FloorCast database version")
 
     def close(self) -> None:
@@ -91,9 +102,20 @@ class Archive:
                     (owner, run.revision, recorded),
                 ).lastrowid
             self.db.executemany(
-                "INSERT INTO run_inputs VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO run_inputs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
-                    (run_id, r.request_id, r.time_ms, r.origin, r.destination, r.count)
+                    (
+                        run_id,
+                        r.request_id,
+                        r.time_ms,
+                        r.origin,
+                        r.destination,
+                        r.count,
+                        r.role,
+                        r.group,
+                        r.urgent,
+                        r.load_kg,
+                    )
                     for r in run.inputs
                 ),
             )
@@ -150,7 +172,15 @@ class Archive:
             run.advance_to(entry["time_ms"])
             if run.sim.now != entry["time_ms"]:
                 raise RuntimeError("Saved input is outside replay time")
-            run.add(entry["origin"], entry["destination"], entry["count"])
+            run.add(
+                entry["origin"],
+                entry["destination"],
+                entry["count"],
+                role=entry["role"],
+                group=entry["service_group"],
+                urgent=bool(entry["urgent"]),
+                load_kg=entry["load_kg"],
+            )
             if run.inputs[-1].request_id != entry["request_id"]:
                 raise RuntimeError("Saved input ordering differs from replay")
         run.advance_to(row["time_ms"])
@@ -161,7 +191,10 @@ class Archive:
         if run.sim.now != row["time_ms"] or [
             (asdict(event), public) for event, public in run.uncommitted
         ] != [
-            (json.loads(event["private"]), json.loads(event["observed"]))
+            (
+                {"car_id": None, "reason": None, **json.loads(event["private"])},
+                json.loads(event["observed"]),
+            )
             for event in saved
         ]:
             raise RuntimeError("Saved simulation events differ from replay")

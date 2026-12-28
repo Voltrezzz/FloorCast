@@ -37,3 +37,11 @@
 - Each session stores versions and runs separately from imported observations. Replay can verify both the private event stream and the public projection. Imports never enter the FCFS queue or become synthetic scenario inputs.
 - Bind import confirmation to the file, active revision and dataset version. Merge exact duplicates by source ID, reject different observations with the same ID, and record intentional replacement by archiving the old dataset. Keep missing counts as unknown. Convert timestamps to UTC and retain the input zone and file lineage.
 - Persist beside the checkout in a gitignored file by default. An explicit FLOORCAST_DATABASE path supports retained local disks and backups. Real deployment authentication and PostgreSQL remain future gates.
+
+## Phase 5 — multi-elevator scheduling
+
+- Use an optional fleet of up to four cars for this first group controller. This keeps the subset search bounded and fits the current procedural building width. Separate car profiles from shared building door timings. Existing single-car scenarios keep their FCFS contract.
+- Keep access and capacity checks inside the engine. Use the resulting eligible IDs and declared urgency as dispatch inputs alongside hall-call v1. Group selection and role permissions are independent. A staff-labelled group requires explicit staff-only roles to restrict access. Manual role selection is a simulation control.
+- Preserve non-preemptive service and one party per car. Reconsider queued calls as a batch when cars return. Never replace an onboard obligation. Dynamic withdrawals belong to Phase 8.
+- Use a fixed synthetic 75 kg per passenger when no total load is supplied and a 60-second waiting promotion for baseline fairness. Neither value is a calibrated real-world estimate. Log the pickup cost. Evaluate full parking and energy objectives in their respective phases.
+- Persist manual service requirements through an additive SQLite migration. Keep replay compatible with older rows and serve the existing single-car Pages replay unchanged.

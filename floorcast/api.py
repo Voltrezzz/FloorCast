@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
 from .archive_api import register_archive
-from .config import Scenario
+from .config import Group, Role, Scenario
 from .storage import Archive
 from .viewer import Viewer
 
@@ -37,6 +37,10 @@ class Command(BaseModel):
     origin: int | None = None
     destination: int | None = None
     count: int = 1
+    role: Role = "passenger"
+    group: Group | None = None
+    urgent: bool = False
+    load_kg: int | None = None
 
 
 class Configuration(BaseModel):
@@ -203,7 +207,15 @@ def create_app(
                 if command.origin is None or command.destination is None:
                     raise HTTPException(422, "Choose both floors")
                 try:
-                    run.add(command.origin, command.destination, command.count)
+                    run.add(
+                        command.origin,
+                        command.destination,
+                        command.count,
+                        role=command.role,
+                        group=command.group,
+                        urgent=command.urgent,
+                        load_kg=command.load_kg,
+                    )
                 except ValueError as error:
                     raise HTTPException(422, str(error)) from error
         run.cursor += 1

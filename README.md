@@ -1,10 +1,10 @@
 # FloorCast
 
-A research project for simulating elevator traffic and evaluating building-specific dispatch policies. FloorCast simulates one configurable elevator with manual, seeded automatic or hybrid demand and first-come, first-served dispatch.
+A research project for simulating elevator traffic and evaluating building-specific dispatch policies. FloorCast simulates up to four independently moving elevators with manual, seeded automatic or hybrid demand. Compare group assignment, nearest eligible and directional dispatch, or run the original single-car FCFS fixture.
 
 ## Resume on any device
 
-Open the private Voltrezzz/FloorCast repository in GitHub Codespaces or select it in Codex Cloud. Use the **main** branch. Read [the handover](docs/HANDOVER.md) and check the latest commit and GitHub Actions results. Push authorized checkpoints before switching devices. A stopped workspace can lose unpushed changes if deleted.
+Open the Voltrezzz/FloorCast repository in GitHub Codespaces or select it in Codex Cloud. Use the **main** branch. Read [the handover](docs/HANDOVER.md) and check the latest commit and GitHub Actions results. Push authorized checkpoints before switching devices. A stopped workspace can lose unpushed changes if deleted.
 
 Codespaces runs setup on creation. In Codex Cloud or a Linux shell with Python 3.12 including venv, Node 24, npm and Chrome or Chromium, run from the checkout root
 
@@ -25,7 +25,7 @@ After the checks have built dist, start the single-worker server in the checkout
 
 Open http://127.0.0.1:8100 or privately forward port 8100 in Codespaces. For frontend development run `npm run dev` in another terminal and use Vite's address. Vite proxies API calls and WebSockets to port 8100. Rebuild with `npm run build` before using the bundled UI again.
 
-Press Play to run the initial trip. Pause freezes virtual time. Auto orbit controls just the camera. Drag to rotate, right-drag to pan, scroll to zoom, or select front elevation, isometric or reset. Settings controls orbit speed and reduced motion. Use 2D on slower devices. Click a floor to see its counts and preselect a pickup. Add request queues a single rider. Press Play after adding to a stopped run. Reset clears this browser session's run and restores the initial trip.
+Press Play to run the initial trip. Pause freezes virtual time. Auto orbit controls just the camera. Drag to rotate, right-drag to pan, scroll to zoom, or select front elevation, isometric or reset. Settings controls orbit speed and reduced motion. Use 2D on slower devices. Click a floor to see its counts and preselect a pickup. Add request queues a rider or party. Press Play after adding to a stopped run. Reset clears this browser session's run and restores the initial trip.
 
 ### Configure a run
 
@@ -35,9 +35,18 @@ Open **Building and demand** in the header. Add basement or upper floors, edit p
 - **Automatic** generates all arrivals from the seed, floor populations, local start time, demand window and trip rate.
 - **Hybrid** accepts manual calls alongside the seeded arrivals. A group must fit in the cabin.
 
-In automatic and hybrid modes the clock runs through the demand window and finishes any trips still queued. Reset replays the current configuration and seed. Manual calls can be added again as needed. The editor supports one cabin and 2–20 consecutive levels including ground floor 0.
+In automatic and hybrid modes the clock runs through the demand window and finishes any trips still queued. Reset replays the current configuration and seed. Manual calls can be added again as needed. The editor supports one to four cabins and 2–20 consecutive levels including ground floor 0.
 
 Each browser session has its own archive. Tabs sharing a cookie share controls, and a backend restart restores the last saved run paused when the browser keeps that cookie. Reset starts a new archived run. The server uses one local SQLite file at `.floorcast/archive.sqlite3` by default. Set `FLOORCAST_DATABASE` to use a different file. Keep a backup or export datasets before disposing of the workspace.
+
+### Try fleet dispatch
+
+1. Open **Building and demand → Elevator fleet**. Choose two configurable elevators and **Group assignment**. Give E2 three seats and start it on L2. Apply the configuration in manual mode.
+2. The standard trip occupies E1. Add a request for three passengers at L0 going to L1. Press Play. E2 moves to pick them up while E1 serves its own trip. Select E2 to inspect its occupancy and target. Switch to 2D to see the two shafts side by side.
+3. To test restricted access, mark L1 staff-only and start a new run. Compare an urgent passenger request to L1 with a staff request. Only staff can use that floor. Service group and rider permissions are independent. A valid call that no car can serve appears under **Unserved calls**.
+4. For a paired comparison run `.venv/bin/python -m scripts.compare_dispatch`. See [measured results](docs/EXPERIMENTS.md) and [policy rules](docs/THEORY.md#phase-5-dispatch-rules).
+
+The interactive controls require the Python server. The GitHub Pages build plays a recorded single-car simulation. It has no live control or archive API.
 
 ### Inspect and import data
 

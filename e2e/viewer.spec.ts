@@ -238,3 +238,68 @@ test("archive shows run history and validates an imported dataset", async ({
     archive.getByRole("combobox", { name: "Dataset" }),
   ).toContainText("Archived");
 });
+
+test("fleet controls, separate cabins, access denial and urgent service", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Building and demand").click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("combobox", { name: "Elevators", exact: true })
+    .selectOption("2");
+  await dialog.getByLabel("E2 capacity").fill("3");
+  await dialog.getByLabel("Start floor").last().selectOption("2");
+  await dialog.getByLabel("Service group").last().selectOption("staff");
+  await dialog.getByLabel("Allowed riders").last().selectOption("staff");
+  await dialog.getByLabel("Staff only L1").check();
+  await button("Apply and start new run").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".annotation.cab")).toHaveCount(2);
+  await button("E2").click();
+  await expect(page.getByText(/In service · 3 free/)).toBeVisible();
+  await button("2D").click();
+  await expect(page.locator(".shaft button")).toHaveCount(2);
+  for (const role of ["passenger", "staff"]) {
+    await button("Add request").click();
+    await dialog.getByLabel("To", { exact: true }).selectOption("1");
+    await dialog.getByLabel("Rider").selectOption(role);
+    await dialog.getByRole("spinbutton", { name: "Passengers" }).fill("3");
+    await dialog.getByLabel("Group").selectOption("staff");
+    await dialog.getByLabel("Urgent pickup").check();
+    await dialog.getByRole("button", { name: "Add request" }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  await expect(page.getByText("No eligible elevator")).toBeAttached();
+  await expect(page.getByText(/joint travel · urgent/)).toBeAttached();
+  await expect(page.locator(".car-row").last()).toContainText("moving");
+  await page.getByLabel("Simulation speed").selectOption("10");
+  await button("Play").click();
+  await expect(page.getByText("Complete")).toBeVisible();
+  await expect(page.locator(".pair strong").last()).toHaveText("4");
+  await expect(page.getByText("Unserved calls").locator("..")).toContainText(
+    "1",
+  );
+  const floors = await page
+    .locator(".shaft button")
+    .evaluateAll((buttons) =>
+      buttons.map((el) => parseFloat((el as HTMLElement).style.bottom)),
+    );
+  expect(floors[0]).toBeCloseTo(200 / 3);
+  expect(floors[1]).toBeCloseTo(100 / 3);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("Building and demand").click();
+  await expect(dialog.getByLabel("E2 capacity")).toHaveValue("3");
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+    0,
+  );
+  await dialog.getByRole("combobox", { name: "Elevators" }).selectOption("0");
+  await button("Apply and start new run").click();
+  await expect(page.locator(".car-row")).toHaveCount(1);
+  await expect(page.locator(".policy")).toHaveText("FCFS");
+  expect(errors).toEqual([]);
+});

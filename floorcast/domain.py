@@ -4,6 +4,8 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Literal
 
+from .config import Group, Role
+
 FLOORS = (0, 1, 2)
 CAPACITY = 1
 
@@ -80,6 +82,11 @@ class Request:
     time_ms: int
     source: Literal["manual", "synthetic"] = "manual"
 
+    role: Role = "passenger"
+    group: Group | None = None
+    urgent: bool = False
+    load_kg: int | None = None
+
 
 @dataclass(frozen=True)
 class HallCall:
@@ -107,3 +114,5 @@ class Event:
     count: int = 0
     destination: int | None = None
     source: Literal["manual", "synthetic"] = "manual"
+    car_id: str | None = None
+    reason: str | None = None

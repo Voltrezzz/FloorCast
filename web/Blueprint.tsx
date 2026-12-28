@@ -16,7 +16,13 @@ const Model = lazy(() => import("./Model"));
 function Elevation({ view, select, selected }: Props) {
   return (
     <div className="elevation-scroll">
-      <div className="elevation" style={{ minHeight: 38 * view.floors.length }}>
+      <div
+        className="elevation"
+        style={{
+          minHeight: 38 * view.floors.length,
+          minWidth: 160 + view.cars.length * 38,
+        }}
+      >
         {view.floors.toReversed().map((floor) => (
           <button
             key={floor.number}
@@ -27,21 +33,36 @@ function Elevation({ view, select, selected }: Props) {
             <span>{floor.purpose}</span>
           </button>
         ))}
-        <div className="shaft">
-          <button
-            onClick={() => select("car")}
-            aria-label="Select elevator"
+        {view.cars.map((unit, i) => (
+          <div
+            className="shaft"
+            key={unit.id}
             style={{
-              bottom:
-                ((position(view) - view.floors[0].number) * 100) /
-                  view.floors.length +
-                "%",
-              height: 86 / view.floors.length + "%",
+              width: "min(18%, 58px)",
+              right:
+                "calc(2% + " +
+                (view.cars.length - 1 - i) +
+                " * min(18%, 58px))",
             }}
           >
-            E1
-          </button>
-        </div>
+            <button
+              onClick={() => select(unit.id)}
+              aria-pressed={selected === unit.id}
+              aria-label={"Select elevator " + unit.id}
+              style={{
+                bottom:
+                  ((position({ ...unit, time_ms: view.time_ms }) -
+                    view.floors[0].number) *
+                    100) /
+                    view.floors.length +
+                  "%",
+                height: 86 / view.floors.length + "%",
+              }}
+            >
+              {unit.id}
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -85,21 +106,24 @@ export default function Blueprint(props: Props) {
               }}
             />
           </Suspense>
-          {[...view.floors.map((f) => f.number), "car" as const].map(
-            (value, index) => (
-              <button
-                className={"annotation " + (value === "car" ? "cab" : "")}
-                key={value}
-                ref={(el) => {
-                  labels.current[index] = el;
-                }}
-                onClick={() => select(value)}
-                aria-pressed={selected === value}
-              >
-                {value === "car" ? "E1" : "L" + value}
-              </button>
-            ),
-          )}
+          {[
+            ...view.floors.map((f) => f.number),
+            ...view.cars.map((c) => c.id),
+          ].map((value, index) => (
+            <button
+              className={
+                "annotation " + (typeof value === "string" ? "cab" : "")
+              }
+              key={value}
+              ref={(el) => {
+                labels.current[index] = el;
+              }}
+              onClick={() => select(value)}
+              aria-pressed={selected === value}
+            >
+              {typeof value === "string" ? value : "L" + value}
+            </button>
+          ))}
           <div className="camera toolbar">
             <button
               title="Auto orbit"

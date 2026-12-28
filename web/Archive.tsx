@@ -97,6 +97,8 @@ const runEvents: [string, string][] = [
   ["seq", "Sequence"],
   ["time_ms", "Virtual ms"],
   ["kind", "Event"],
+  ["car_id", "Car"],
+  ["reason", "Dispatch"],
   ["floor", "Floor"],
   ["target", "Target"],
   ["count", "Count"],
