@@ -165,3 +165,49 @@ def test_fleet_checkpoint_replays_independent_motions_and_unserved_calls(tmp_pat
         )
         assert all("destination" not in e for e in rows)
         assert client.get(f"/api/archive/runs/{run_id}?format=csv").status_code == 200
+
+
+def test_same_cursor_cannot_rewind_saved_clock(tmp_path):
+    import pytest
+
+    from floorcast.storage import Archive
+    from floorcast.viewer import Viewer
+
+    archive = Archive(tmp_path / "clock.sqlite")
+    try:
+        first = Viewer(0)
+        archive.save("owner", first, new=True)
+        stale = archive.restore("owner", 0)
+        first.advance_to(300)
+        archive.save("owner", first)
+        stale.advance_to(100)
+        with pytest.raises(RuntimeError, match="cursor"):
+            archive.save("owner", stale)
+        assert archive.restore("owner", 0).sim.now == 300
+    finally:
+        archive.close()
+
+
+def test_replaced_run_cannot_write_or_claim_next_revision(tmp_path):
+    import pytest
+
+    from floorcast.profiles import preset
+    from floorcast.storage import Archive
+    from floorcast.viewer import Viewer
+
+    archive = Archive(tmp_path / "replace.sqlite")
+    try:
+        current = Viewer(0)
+        archive.save("key", current, new=True)
+        stale = archive.restore("key", 0)
+        current.configure(0, preset("office"))
+        archive.save("key", current, new=True)
+        stale.advance_to(300)
+        with pytest.raises(RuntimeError, match="cursor"):
+            archive.save("key", stale)
+        stale.configure(0, preset("hospital"))
+        with pytest.raises(RuntimeError, match="cursor"):
+            archive.save("key", stale, new=True)
+        assert archive.restore("key", 0).snapshot() == current.snapshot()
+    finally:
+        archive.close()

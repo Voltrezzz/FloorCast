@@ -179,21 +179,72 @@ class Archive:
                 "Check the building time zone and choose an unambiguous start time"
             ) from error
 
+    def _update_run(
+        self, owner: str, run_id: int | None, run: Viewer, new: bool
+    ) -> None:
+        state = (
+            "complete" if not run.can_play else "running" if run.running else "paused"
+        )
+        updated = self.db.execute(
+            "UPDATE runs SET time_ms=?, cursor=?, speed=?, state=? WHERE id=? AND owner=? AND cursor=? AND time_ms=? AND id=(SELECT MAX(id) FROM runs WHERE owner=?)",
+            (
+                run.sim.now,
+                run.cursor,
+                run.speed,
+                state,
+                run_id,
+                owner,
+                0 if new else run.saved_cursor,
+                0 if new else run.saved_ms,
+                owner,
+            ),
+        )
+        if updated.rowcount != 1:
+            raise RuntimeError("Checkpoint cursor changed")
+
     def save(self, key: str, run: Viewer, *, new: bool = False) -> None:
         owner = owner_key(key)
         recorded = timestamp()
         run_id = run.run_id
+        model_due = (
+            new
+            or bool(run.uncommitted)
+            or run.sim.now // MINUTE_MS != run.saved_ms // MINUTE_MS
+        )
+        if isinstance(self.db, Postgres) and not (
+            model_due or run.inputs or run.controls
+        ):
+            # PostgreSQL autocommit makes this single guarded statement atomic.
+            self._update_run(owner, run_id, run, new)
+            run.saved_cursor = run.cursor
+            run.saved_ms = run.sim.now
+            return
         with self.db:
             if new:
                 if run_id is not None:
-                    self.db.execute(
-                        "UPDATE runs SET state='replaced' WHERE owner=? AND id=? AND state!='complete'",
-                        (owner, run_id),
+                    changed = self.db.execute(
+                        """UPDATE runs SET state=CASE WHEN state='complete' THEN state ELSE 'replaced' END
+                           WHERE owner=? AND id=? AND cursor=? AND time_ms=?
+                           AND id=(SELECT MAX(id) FROM runs WHERE owner=?)""",
+                        (owner, run_id, run.saved_cursor, run.saved_ms, owner),
                     )
-                self.db.execute(
+                    if changed.rowcount != 1:
+                        raise RuntimeError("Checkpoint cursor changed")
+                elif self.db.execute(
+                    "SELECT 1 FROM runs WHERE owner=? LIMIT 1", (owner,)
+                ).fetchone():
+                    raise RuntimeError("Checkpoint cursor changed")
+                inserted = self.db.execute(
                     "INSERT INTO scenario_versions VALUES (?, ?, ?, ?) ON CONFLICT(owner, revision) DO NOTHING",
                     (owner, run.revision, run.scenario.model_dump_json(), recorded),
                 )
+                if not inserted.rowcount:
+                    saved = self.db.execute(
+                        "SELECT scenario FROM scenario_versions WHERE owner=? AND revision=?",
+                        (owner, run.revision),
+                    ).fetchone()
+                    if Scenario.model_validate_json(saved["scenario"]) != run.scenario:
+                        raise RuntimeError("Conflicting scenario revision")
                 run_id = self.db.execute(
                     "INSERT INTO runs(owner,revision,time_ms,cursor,speed,state,recorded_at) VALUES (?, ?, 0, 0, 1, 'paused', ?) RETURNING id",
                     (owner, run.revision, recorded),
@@ -247,11 +298,7 @@ class Archive:
                     for e, public in run.uncommitted
                 ),
             )
-            if (
-                new
-                or run.uncommitted
-                or run.sim.now // MINUTE_MS != run.saved_ms // MINUTE_MS
-            ):
+            if model_due:
                 self.db.execute(
                     """
                     INSERT INTO demand_models VALUES (?, ?, ?)
@@ -264,27 +311,7 @@ class Archive:
                         json.dumps(run.forecast.snapshot()),
                     ),
                 )
-            state = (
-                "complete"
-                if not run.can_play
-                else "running"
-                if run.running
-                else "paused"
-            )
-            updated = self.db.execute(
-                "UPDATE runs SET time_ms=?, cursor=?, speed=?, state=? WHERE id=? AND owner=? AND cursor=?",
-                (
-                    run.sim.now,
-                    run.cursor,
-                    run.speed,
-                    state,
-                    run_id,
-                    owner,
-                    0 if new else run.saved_cursor,
-                ),
-            )
-            if updated.rowcount != 1:
-                raise RuntimeError("Checkpoint cursor changed")
+            self._update_run(owner, run_id, run, new)
         run.saved_cursor = run.cursor
         run.run_id = run_id
         run.saved_ms = run.sim.now

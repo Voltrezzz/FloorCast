@@ -158,3 +158,26 @@ def test_exclusive_writer_rollback_and_model_integrity():
             archive.restore(key, 0)
     finally:
         archive.close()
+
+
+@pytest.mark.skipif(not URL, reason="Requires a dedicated PostgreSQL test database")
+def test_clock_only_write_rejects_stale_time_and_recovers():
+    from floorcast.storage import Archive
+    from floorcast.viewer import Viewer
+
+    archive = Archive(URL)
+    try:
+        key = secrets.token_urlsafe()
+        first = Viewer(0)
+        archive.save(key, first, new=True)
+        stale = archive.restore(key, 0)
+        first.advance_to(300)
+        assert not first.uncommitted
+        archive.save(key, first)
+        stale.advance_to(100)
+        with pytest.raises(RuntimeError, match="cursor"):
+            archive.save(key, stale)
+        archive.db.connection.close()
+        assert archive.restore(key, 0).snapshot() == first.snapshot()
+    finally:
+        archive.close()
