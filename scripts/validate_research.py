@@ -18,6 +18,7 @@ def studies():
         ("peak", 3.5),
         ("irregular", 2.2),
         ("withdrawal", 2.8),
+        ("congestion", 3.5),
     ):
         periods = (
             (
@@ -47,7 +48,9 @@ def studies():
                     )
                     for n in range(8)
                 ),
-                cars=(Elevator(capacity=5, start=0), Elevator(capacity=5, start=7)),
+                cars=(Elevator(capacity=3, floor_ms=7000),)
+                if label == "congestion"
+                else (Elevator(capacity=5, start=0), Elevator(capacity=5, start=7)),
             ),
             demand=Demand(
                 mode="automatic",
@@ -63,7 +66,7 @@ def studies():
             Manifest(
                 version=2,
                 scenario=scenario,
-                seeds=SEEDS,
+                seeds=tuple(range(61301, 61321)) if label == "congestion" else SEEDS,
                 policies=ARMS,
                 train_minutes=30,
                 withdrawal=Withdraw(
