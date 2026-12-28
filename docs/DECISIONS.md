@@ -107,3 +107,7 @@ Keep legacy service as the default for documents without an engine field. Ship c
 
 - A simulation calendar and import timezone cannot establish actual recording times. Leave the study calendar and uptime blank on export. Convert verified intervals to UTC, merge them, and censor partial minutes. Reject unsupported sub-microsecond precision to avoid false coverage.
 - Bind snapshots to archive versions and normalized CSV bytes to catch accidental mixing. These checksums do not authenticate the recorder. Verify against independent collection records. Keep incomplete plans visible in diagnostics without inspecting held-out scores. Use the original chronological protocol unchanged.
+
+## Hosted checkpoint performance
+
+Keep the single writer. Reduce database exchanges for clock-only writes without introducing asynchronous saves that could acknowledge an uncommitted control. A stale viewer must fail even if the event cursor matches when its saved time or active run differs. Keep device transfers limited to scenario JSON and verify archive isolation separately.

@@ -192,3 +192,18 @@ Run `.venv/bin/python -m scripts.calibrate --observed study.json calls.csv > rep
 No building records or independent uptime logs were available. A generated integration fixture supplied seven CSV imports of 240 one-call minutes. The session archive returned all 1,680 records across seven versions despite a direction filter on the request. The preflight reported 16 complete 15-minute blocks per split with no fallbacks. Input digests agreed between the preflight and scoring commands. This exercises the pipeline only. All 80 previous synthetic trials and lock digests matched e3a84de when excluding the Git revision field. No field performance estimates were produced.
 
 Use [the field guide](FIELD_STUDY.md) and freeze the local observation windows before inspecting outcomes. An independent recording log is required to distinguish silence from missing data. Position snapshots, maintenance events and load-derived passenger totals lack the hall-call timing and exposure required for this study.
+
+## Synchronous checkpoint delay
+
+Run `.venv/bin/python -m scripts.profile_checkpoints` with FLOORCAST_TEST_POSTGRES pointing to a disposable PostgreSQL 16 Unix socket, e.g. `postgresql:///postgres?host=/path/to/socket-directory`. Use a clean local cluster with peer or local trust authentication. The profiler creates fixture history. Never target a live database. For the baseline copy the same script into the scripts directory of an isolated 4a3c2de checkout. Run baseline then 9d21670 with other tests stopped.
+
+Each sample forces one sequential batch of clock-only saves on paused viewers. Each advances 10 simulated milliseconds, from 10 to 300 ms, without new events. The private socket relay delays each server response chunk. Restore checks compare final snapshots. These are forced saves, not the normal event and one-second checkpoint cadence. Values are median and nearest-rank p95 elapsed milliseconds over 30 batches per cell.
+
+| Delay per response chunk | Sessions | Baseline median | Baseline p95 | Revised median | Revised p95 |
+|---|---:|---:|---:|---:|---:|
+| 0 ms | 1 | 6.88 | 84.54 | 1.97 | 7.32 |
+| 0 ms | 4 | 16.14 | 40.65 | 13.67 | 29.60 |
+| 10 ms | 1 | 71.03 | 90.89 | 13.93 | 19.04 |
+| 10 ms | 4 | 298.40 | 517.99 | 53.15 | 67.46 |
+
+The isolated comparison excludes earlier exploratory runs with different code or concurrent browser workloads. Small samples, process scheduling, response chunk boundaries and fixed execution order limit interpretation. Even the revised four-session delayed median exceeds the 50 ms scheduler interval. Event-heavy transactions, PostgreSQL TLS, host suspension and end-to-end interactive latency still require provider measurements.

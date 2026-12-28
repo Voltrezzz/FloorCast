@@ -1,3 +1,26 @@
+# Cloud deployment preparation and backend performance
+
+**Status** Validated locally on main. Storage and profiler at b9ff4f7, hosting scripts and browser transfer at 9d21670. No external publication, database provisioning or paid services. See CLOUD.md for deployment prerequisites.
+
+**Changes** Reduced a clock-only PostgreSQL checkpoint to a single guarded statement. Regression tests reproduced a stale clock overwriting newer time, and independent review found an old viewer could modify a replaced run. Writes and replacements now verify the latest run, saved time and cursor. Configuration revisions cannot be silently reused for different content. The production launcher checks environment settings, proxy trust and network database certificate mode. The two-browser test transfers a draft configuration and verifies separate archives.
+
+**Validation** The full check with a disposable PostgreSQL server passed 235 Python, 13 frontend and 17 browser tests. After the additional stale replacement regression, the complete Python rerun passed 236 with zero skips. Ruff checks passed. Both builds, local HTTPS/WSS and one Pages test passed. A separate production build excluded Python development dependencies. Two successive launcher processes on loopback with a simulated trusted proxy header verified unauthenticated rejection, authenticated dashboard access, secure cookie and exact snapshot recovery after restarting. A network database URL lacking verify-full was rejected before connecting. The Vite chunk warning remains.
+
+**Study** Read floorcast/storage.py, scripts/profile_checkpoints.py and tests/test_postgres.py. See EXPERIMENTS.md for workload limits.
+
+1. What does comparing saved time catch when the event cursor is unchanged?
+2. Why can a single guarded UPDATE replace an explicit transaction for some saves?
+3. How could proxy trust affect secure cookies and origin validation?
+4. Why can two devices have the same building and distinct private histories?
+
+**Exercise** Change the local profiler's delay to 5 ms and predict how batch latency changes with four sessions. Compare measured p95 and median.
+
+**Trade-off** Fewer network exchanges reduce blocking, but the single synchronous writer still serializes viewers. Clock-only measurements do not establish production throughput.
+
+**Next** Sol High for approved hosting verification, Astra Medium for independent recovery and access review. A real deployment still requires an approved host, direct PostgreSQL with verified TLS, trusted proxy settings and a backup policy.
+
+---
+
 # Field data collection and validation
 
 **Status** Collection and preflight tooling completed on local main at 6ce5c70. Real-world evaluation is blocked on de-identified hall calls with independent uptime records. The owner confirmed no building logs are available yet. No deployment, model change, PR or paid infrastructure.

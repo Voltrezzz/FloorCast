@@ -149,3 +149,7 @@ The calibration command converts synthetic calls or a complete dataset export wi
 ## Field observation boundary
 
 A read-only archive route pins the calling session's dataset version and joins it with the original scenario revision. It checks the observation count against the import ledger. Database reads remain on the API owner. A thread serializes detached rows and the configuration into an in-memory ZIP with caching disabled. No model training or study evaluation occurs on the API. The offline reader checks the digests, version coverage, timestamps and row count. It combines recording intervals in UTC and maps each local study minute to the union. Only a full minute of monitoring permits an observed count. The preflight uses this exposure mask to identify available blocks, expected fallback and interval feasibility. It does not fit or select a model.
+
+## Checkpoint concurrency and latency
+
+The archive compares owner, latest run ID, previously persisted time and event cursor on each write. A replacement checks its predecessor within the transaction and rejects conflicting content for an existing building revision. PostgreSQL uses a single atomic UPDATE for an existing run without pending events, inputs, controls or a minute boundary. Other saves retain the full transaction. In-memory saved markers advance only after success. An uncertain write requires reload and replay. Storage calls remain synchronous.
