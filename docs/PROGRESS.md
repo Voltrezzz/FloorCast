@@ -1,3 +1,28 @@
+# Phase 9 — virtual sensors and floor congestion
+
+**Status** Complete on local main in e1ee4c2, based on Phase 8 checkpoint 155cce3. The following documentation commit is the handover. GitHub remained public at 7512aad with Pages enabled. Phases 5–9 await a private remote or permission to publish publicly. No push, PR, remote CI or deployment.
+
+**Implemented** Enable seeded virtual instruments in Building and demand. Observe separate entry and exit counts, depth, cargo-sensitive load, floor queues, landing, door and heartbeat samples. Inspect estimated riders, utilization and confidence on the dashboard. Delayed observations survive replay and can be filtered by Sensor in the archive. Group dispatch can use queue estimates for simultaneous ordinary calls. When position telemetry is stale or missing, eligible service continues by priority and car ID. The physical safety layer retains authoritative capacity checks.
+
+**Validation** bash scripts/check.sh passed lock, Ruff, 170 Python tests (17 new), TypeScript, 13 Vitest tests, the production build and 11 dashboard Playwright tests. bash scripts/build-pages.sh and npx playwright test -c playwright.pages.config.ts passed the static build and one replay test. No failed or skipped local checks. The Three.js chunk-size warning persists. Restored a Phase 8 SQLite archive at 4000 ms with an onboard withdrawal, completed service and verified recovery again. Confirmed delayed sensor replay across playback steps. Phase 7 parking JSON and the new sensor comparison reproduced byte for byte.
+
+**Results and limits** Over 2400 synthetic transfers, the hybrid estimator had lower aggregate error with both load settings. With no cargo the weight-only baseline won on two of three seeds. See EXPERIMENTS.md. Depth is an anonymous count approximation, heartbeat is sampled on events, and utilization estimates rider slots. Confidence is heuristic. Sensor-enabled forecasts omit party-size estimates. Production sensor calibration and hosted identity and persistence remain pending.
+
+**Learning checkpoint** Trace floorcast/simulation.py through Instruments, SensorSuite and Fusion in floorcast/sensors.py. Read tests/test_sensors.py for noisy and unavailable channels and scripts/compare_sensors.py for paired evaluation. Compare the equations in THEORY.md with the values in web/Sensors.tsx.
+
+1. Why does a late packet need both acquisition time and delivery time?
+2. How can cargo bias a weight-only count without an error in the load cell?
+3. Why can a missing crossing affect later occupancy estimates even after the counter recovers?
+4. Which observations may influence dispatch, and which physical checks belong to the engine?
+
+**Exercise** Repeat the paired experiment with depth disabled. Compare drift and recovery after exits for each seed.
+
+**Trade-off** An absolute empty observation can correct accumulated counting errors quickly. A false empty indication can erase real riders from the estimate, so the filter requires agreement between depth and load.
+
+**Next** Stop at Phase 9. Use Sol High for Phase 10 advanced building categories with one primary engineer. No independent specialist is needed for the initial fixture.
+
+---
+
 # Phase 8 — maintenance and fault management
 
 **Status** Complete on local main. Implementation 8130227 follows the Phase 7 handover at 29c8073. Find the latest checkpoint with `git log -1 --oneline -- docs/HANDOVER.md`.
