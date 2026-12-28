@@ -207,6 +207,7 @@ export function Benchmarks({ scenario }: { scenario: Scenario }) {
             : await request("/api/presets/" + building);
         const third = s.demand.minutes * 20000;
         body = {
+          version: 3,
           scenario: s,
           seeds: seeds.split(",").map(Number),
           policies: selected,

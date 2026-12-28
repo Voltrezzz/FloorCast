@@ -12,7 +12,13 @@ type Call = {
   wait_ms: number | null;
   reason: string;
   urgent: boolean;
-  portions?: { car: string; group: string; count: number; wait_ms: number }[];
+  portions?: {
+    car: string;
+    group: string;
+    count: number;
+    wait_ms: number;
+    reason?: string;
+  }[];
   unserved_people?: number;
 };
 type Stats = Record<string, number | null>;
@@ -59,22 +65,33 @@ export function Inspect({ run: r, start }: { run: Run; start: string }) {
     new Date(Date.parse(start + "Z") + ms).toISOString();
   const fields = (c: Call): Record<string, string> => ({
     Elevator: c.car ?? "Unserved",
-    Group: c.group ?? "Any",
+    Group: c.car === null ? "Unserved" : (c.group ?? "Any"),
     Origin: String(c.origin),
     Role: c.role,
     Date: date(c.time_ms).slice(0, 10),
   });
   const rows = r.calls.flatMap((call) => {
-    if (!call.portions) return [call];
+    if (!call.portions) return [{ ...call, part: 0 }];
     const served = call.portions.map((portion, index) => ({
       ...call,
       ...portion,
-      id: call.id + ":" + index,
+      part: index,
+      reason:
+        portion.reason ??
+        (call.portions?.length === 1 && !call.unserved_people
+          ? call.reason
+          : "Assignment detail unavailable in this report"),
     }));
     return call.unserved_people
       ? [
           ...served,
-          { ...call, car: null, wait_ms: null, count: call.unserved_people },
+          {
+            ...call,
+            part: served.length,
+            car: null,
+            wait_ms: null,
+            count: call.unserved_people,
+          },
         ]
       : served;
   });
@@ -90,6 +107,13 @@ export function Inspect({ run: r, start }: { run: Run; start: string }) {
             : fields(c)[k] === v),
     );
   });
+  const parents = new Set(calls.map((c) => c.id)).size;
+  const people = calls.reduce((sum, c) => sum + c.count, 0);
+  const portions = calls.filter((c) => c.car !== null).length;
+  const unserved = calls.reduce(
+    (sum, c) => sum + (c.car === null ? c.count : 0),
+    0,
+  );
   const values: Record<string, number> = {};
   for (const c of calls) {
     const d = date(c.time_ms);
@@ -119,7 +143,11 @@ export function Inspect({ run: r, start }: { run: Run; start: string }) {
   return (
     <>
       <details open>
-        <summary>Passenger demand · {calls.length} test calls</summary>
+        <summary>
+          Passenger demand · {parents} test call{parents === 1 ? "" : "s"} ·{" "}
+          {people} {people === 1 ? "person" : "people"} · {portions} served
+          portion{portions === 1 ? "" : "s"} · {unserved} unserved
+        </summary>
         <div className="editor-grid">
           {[
             "Elevator",
@@ -197,9 +225,9 @@ export function Inspect({ run: r, start }: { run: Run; start: string }) {
         )}
         <div className="scroll">
           {calls.map((c) => (
-            <p key={c.id}>
+            <p key={c.id + ":" + c.part}>
               <b>
-                {date(c.time_ms).slice(11, 19)} · {c.count} × {c.role}{" "}
+                {c.id} · {date(c.time_ms).slice(11, 19)} · {c.count} × {c.role}{" "}
                 {c.urgent ? "· urgent" : ""} · L{c.origin} → L{c.destination} ·{" "}
                 {c.car ?? "Unserved"} · {seconds(c.wait_ms)} s
               </b>
