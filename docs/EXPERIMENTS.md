@@ -207,3 +207,7 @@ Each sample forces one sequential batch of clock-only saves on paused viewers. E
 | 10 ms | 4 | 298.40 | 517.99 | 53.15 | 67.46 |
 
 The isolated comparison excludes earlier exploratory runs with different code or concurrent browser workloads. Small samples, process scheduling, response chunk boundaries and fixed execution order limit interpretation. Even the revised four-session delayed median exceeds the 50 ms scheduler interval. Event-heavy transactions, PostgreSQL TLS, host suspension and end-to-end interactive latency still require provider measurements.
+
+## Local deployment rehearsal at bf2a1b6
+
+Run `bash scripts/check-staging.sh` using the prerequisites in CLOUD.md. A generated residential fixture was paused after boarding behind Nginx 1.26.3. The PostgreSQL 17.12 logical backup restored into a second database in the temporary cluster. The source database stopped accepting connections. With the original test session, the second worker matched the paused display clock, archive, view, complete fixture event history and forecast. Playback reached 10 simulated seconds and the recovered database recorded more events for the same run. The test verified the application's TLS database connection and writer lock in both databases. It does not measure public latency, disaster recovery time, provider sleep or remote availability.

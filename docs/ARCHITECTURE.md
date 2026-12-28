@@ -153,3 +153,7 @@ A read-only archive route pins the calling session's dataset version and joins i
 ## Checkpoint concurrency and latency
 
 The archive compares owner, latest run ID, previously persisted time and event cursor on each write. A replacement checks its predecessor within the transaction and rejects conflicting content for an existing building revision. PostgreSQL uses a single atomic UPDATE for an existing run without pending events, inputs, controls or a minute boundary. Other saves retain the full transaction. In-memory saved markers advance only after success. An uncertain write requires reload and replay. Storage calls remain synchronous.
+
+## Recovery verification boundary
+
+The staging drill exercises the production entry point on loopback without changing the application or production credentials. A TLS reverse proxy fronts one ASGI worker. The worker uses a schema-scoped PostgreSQL login and holds the database writer lock. The test harness alone manages the temporary cluster and backups. Browser recovery requires the original session and a fresh stream ticket. Exact archive equality and a new post-restore checkpoint are distinct checks.

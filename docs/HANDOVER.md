@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-The engineering correction at de3e3e6 follows the public release at 9ac6fce. Forecast calibration was frozen at d57abf6 and implemented at e3a84de. Field collection and coverage checks were added at 6ce5c70. Cloud checkpoint integrity and profiling are at b9ff4f7. Hosting scripts and phone transfer are at 9d21670. The documentation commit follows them. The implementation and research commits are on local main. Run `git log -1 --oneline -- docs/HANDOVER.md` and `git status -sb` to identify the checkpoint. Public main still serves the prior static replay. No hosted Python or PostgreSQL has been provisioned. Existing pushes to main trigger CI and Pages, so verify rollout authorization before publishing the correction.
+The engineering correction at de3e3e6 follows the public release at 9ac6fce. Forecast calibration was frozen at d57abf6 and implemented at e3a84de. Field collection and coverage checks were added at 6ce5c70. Cloud checkpoint integrity and profiling are at b9ff4f7. Hosting scripts and phone transfer are at 9d21670. The isolated TLS proxy and backup rehearsal is at bf2a1b6. The documentation commit follows it. The implementation and research commits are on local main. Run `git log -1 --oneline -- docs/HANDOVER.md` and `git status -sb` to identify the checkpoint. Public main still serves the prior static replay. No hosted Python or PostgreSQL has been provisioned. Existing pushes to main trigger CI and Pages, so verify rollout authorization before publishing the correction.
 
 ## Run and verify
 
@@ -19,6 +19,12 @@ Read RESEARCH_AUDIT.md, EXPERIMENTS.md and PROGRESS.md. Use `.venv/bin/python -m
 Run `.venv/bin/python -m scripts.calibrate` to reproduce 80 seven-week synthetic trials. Two runs at e3a84de matched byte for byte. Study the calibration protocol and CSV contract at the end of EXPERIMENTS.md. The command uses floorcast/calibration_input.py for exposure and floorcast/calibration.py for chronological selection and intervals. See tests/test_calibration.py for missing minutes, invalid imports and held-out leakage checks. The independent review's three findings were reproduced and fixed. See PROGRESS.md for interview questions and trade-offs.
 
 The weekly candidate won the 15-minute repeating office comparison but failed after the peak moved. Actual coverage dropped to 70.9%. Keep selection offline. No real observation export or coverage log was present. Synthetic study results cannot establish service improvement.
+
+## Latest staging checkpoint
+
+The isolated staging drill passed through the production launcher with a disposable PostgreSQL 17.12 database, a real Nginx reverse proxy, browser recovery and a new write after restore. Study scripts/check-staging.sh and scripts/check-staging.mjs. Use the dependencies and port assignments in CLOUD.md. No active database or credentials from the rehearsal are required to resume.
+
+External staging remains blocked. This environment's proxy returned HTTP 403 for the Render and Neon APIs. No credentials for either were configured in the workspace. GitHub Actions secret and variable listings returned HTTP 403, so repository secret availability is unknown. Confirm current release authorization before publishing. For an approved deployment, use the cloud environment's allowed domains and secret manager, verify a direct PostgreSQL connection and proxy trust settings, and repeat the recovery checks on an isolated hosted database. Never paste tokens into chat or commit credentials.
 
 ## Cloud checkpoint and next action
 

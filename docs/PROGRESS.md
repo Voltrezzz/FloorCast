@@ -1,3 +1,21 @@
+# Live deployment and recovery rehearsal
+
+**Status** Partially complete on local main. The isolated deployment drill at bf2a1b6 passed. The current cloud network blocked both provider API requests with HTTP 403. No provider credentials were present in the workspace. External publication and service provisioning remain pending. No paid resources were activated.
+
+**Validation** The launcher ran behind Nginx with PostgreSQL TLS. A fresh worker recovered the interrupted trip after backup restore and wrote its completion. Independent review identified inherited process IDs, incomplete startup checks and ambiguity about which database the new worker read. The drill now initializes its own process IDs, checks both processes, requires a verified application connection with the writer lock and disables source connections before recovery. See CLOUD.md and EXPERIMENTS.md. The full check passed 236 Python tests with PostgreSQL, 13 frontend tests and 17 live browser tests. Lock, Ruff, TypeScript, builds, HTTPS/WSS and one static Pages test passed. No failures or skips in the final suite. The existing bundle size warning remains.
+
+**Study** Follow scripts/check-staging.sh from server startup through pg_restore, then inspect the snapshot comparison in scripts/check-staging.mjs.
+
+1. How could a restore test accidentally read from its original database?
+2. Why verify the writer lock and a new write in addition to comparing snapshots?
+3. What does a same-cluster restore leave untested in a provider outage?
+
+**Exercise** In an isolated test copy, point the second launch at the disabled source and confirm the rehearsal fails. **Trade-off** Local rehearsals are repeatable and inexpensive but cannot validate provider routing, recovery times or backup retention.
+
+**Next** Use Sol High for approved external staging with provider access, then Astra Medium for an independent security and recovery review. Use git log -1 --oneline -- docs/PROGRESS.md for the documentation commit.
+
+---
+
 # Cloud deployment preparation and backend performance
 
 **Status** Validated locally on main. Storage and profiler at b9ff4f7, hosting scripts and browser transfer at 9d21670. No external publication, database provisioning or paid services. See CLOUD.md for deployment prerequisites.

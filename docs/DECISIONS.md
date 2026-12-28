@@ -111,3 +111,7 @@ Keep legacy service as the default for documents without an engine field. Ship c
 ## Hosted checkpoint performance
 
 Keep the single writer. Reduce database exchanges for clock-only writes without introducing asynchronous saves that could acknowledge an uncommitted control. A stale viewer must fail even if the event cursor matches when its saved time or active run differs. Keep device transfers limited to scenario JSON and verify archive isolation separately.
+
+## Testing deployment recovery
+
+Keep the recovery drill isolated from user databases and external hosts. Before starting the restored worker, disable connections to the source database in the temporary test cluster. Verify the connected database, TLS and writer lock, then resume service and check the new checkpoint. This prevents a worker silently using its original data from passing the recovery test. Same-cluster recovery does not establish disaster recovery across provider outages.
