@@ -1,3 +1,28 @@
+# Phase 12 — hardening and deployment readiness
+
+**Status** Implementation and local acceptance complete on main at c714375 after 85fb893. External rollout and hosted CI remain pending. The following documentation commit records this checkpoint. GitHub reported Voltrezzz/FloorCast public with Pages enabled. No push, PR, paid resource or deployment.
+
+**Implemented** Role gates for HTTP, origin checks, short-lived signed stream tickets, session-scoped mutation receipts, and a PostgreSQL archive with exclusive worker ownership and expected cursor updates. The browser sends request keys and restores keyboard focus after dismissing a dialog. CI now provisions temporary PostgreSQL and checks the HTTPS workflow and static replay. See docs/CLOUD.md and DATA_SCHEMA.md for operation and recovery.
+
+**Validation** Ran bash scripts/setup.sh and bash scripts/check.sh with a disposable PostgreSQL 16.2 instance. Lock verification, Ruff, 202 Python tests, TypeScript, 13 frontend tests, production build and 14 Chromium tests passed. bash scripts/check-hosted.sh verified login, WSS, playback, pause and reload over loopback TLS. bash scripts/build-pages.sh and npx playwright test -c playwright.pages.config.ts passed the Pages build and one browser test. Zero final failures or skips. A PostgreSQL dump restored into a second test database with equal counts for runs, events, models, reports and mutation receipts. Tests exercised abrupt child process exit, interrupted transactions, missing models, stale cursors, duplicate actions and a second writer.
+
+**Review and limitations** The independent Astra 6.3 Medium source review identified concurrent writers, stale socket credentials, missing model validation and operational gaps. Fixes and tests are in c714375. The reviewer did not execute the tests. Automated axe checks on the dashboard and settings passed. Escape initially lost focus and now returns to the opener. One local reduced-motion Chromium run observed Connected at 482 ms and 1,201,758 encoded JavaScript bytes. These measurements cover a local smoke test, with no production performance guarantee or full WCAG certification. Three.js still triggers Vite's chunk warning. The backend is single-worker and synchronous. Browser sessions scope history. Hosted TLS, limits, costs and backups require verification on the selected provider.
+
+**Study** Follow floorcast/operator_access.py through api.py to storage.py, postgres.py and tests/test_postgres.py. Compare e2e/accessibility.spec.ts with scripts/check-hosted.sh.
+
+1. What does a session cookie establish that a role login does not?
+2. Why check a saved cursor even with an exclusive database lock?
+3. What should the client do after a crash between reserving a request key and recording its result?
+4. Why must a recovered simulation use virtual time instead of host downtime?
+
+**Exercise** Add a test that changes the stream ticket's expiry without resigning it. Verify that the socket is denied and a fresh authenticated view restores access.
+
+**Trade-off** Holding one database session makes ordering and replay easy to reason about. It limits throughput and requires a planned interruption when replacing the worker.
+
+**Next** The approved numbered roadmap ends here. Resolve private source synchronization, then obtain deployment approval before provisioning. Use Sol High for release verification. Astra 6.3 Medium completed the independent review. No further delegation planned.
+
+---
+
 # Phase 11 — analytics and benchmarking
 
 **Status** Complete locally on main at 3ce665b after 4d6105a. The following commit records this checkpoint. Direct main workflow, no PR. The last known GitHub repository was public with Pages enabled at 7512aad. No public push, remote CI or deployment.
