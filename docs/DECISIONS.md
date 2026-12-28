@@ -93,3 +93,7 @@ Pair the same generated traffic across fresh policy instances. Preserve the firs
 - Use psycopg with a dedicated PostgreSQL session, an exclusive advisory lock and expected cursor updates. This preserves the existing simulation ownership model. Scaling to multiple writers requires a separate design review.
 - Reserve mutation keys before dispatch. If a worker dies, require reconciliation for pending keys. Keep the command journal separate from the transaction that persists simulation state.
 - The independent Astra 6.3 Medium review flagged competing writers, persistent-cookie stream access, missing model checkpoints, unbounded database waits and incomplete authorization. Added exclusive ownership, signed stream tickets, role checks, audit records, timeouts, and recovery tests. No new controller leakage or benchmark pairing issue was identified in that review.
+
+## Shared-car correction
+
+Keep legacy service as the default for documents without an engine field. Ship collective service behind explicit scenario selection and make dispatch and parking controls separate. Keep the same event contract and parent request IDs for split parties. The benchmark report adds portions only for shared-car runs. Store new experiments concurrently with legacy ones. Use subprocess isolation for benchmark computation while maintaining the existing API and database ownership rules.

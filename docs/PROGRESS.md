@@ -1,3 +1,27 @@
+# Engineering correction and research validation
+
+| Phase | Implemented and verified | Interview checkpoint |
+|---|---|---|
+| 1. Audit | Inspected main and ancestor branches, reproduced baseline suites and measurements, and isolated source-confirmed limitations in RESEARCH_AUDIT.md. | How do you distinguish replay reproducibility from model validity? |
+| 2. Shared service | Added opt-in shared cabins with partial boarding, intermediate stops, aged-call promotion, maintenance draining and portion-weighted reporting. Verified deterministic transfers and SQLite/PostgreSQL recovery. | Why unload before boarding, and how do you conserve riders and load across a split? |
+| 3. Parking | Added separately selectable 1/5/15-minute parking, an uncertainty penalty, and coverage projections. Verified abstention, threshold behavior and forecasting without advancing observation time. | How do prediction uncertainty, dispatch commitment and travel cost change a parking decision? |
+| 4. Research | Ran 800 policy trials plus 20 healthy controls. Ran a separate chronological forecast comparison with validation-only model selection. Published the null horizon result and the congestion backlog. | Why pair by seed, and what does fixed-window throughput reveal that drain-only metrics miss? |
+| 5. Performance | Moved benchmark computation into a bounded process and kept database writes inside the API worker. Preserved existing 3D controls and defer the Three.js bundle for users who selected elevation. | What latency and memory trade-offs follow from using a child process instead of a thread? |
+
+**Independent review** Astra review reproduced loss of the final door cycle and incorrect sensor mass in a shared cabin. Both now have regression tests. The second review flagged timestamp-driven fallback labels and worker module resolution. Projections now use current readiness explicitly, and worker startup uses the repository root. Also verified legacy event and comparison parity for all 145 archived trials.
+
+**Validation** Lock checks, Ruff, 212 Python tests with disposable PostgreSQL, TypeScript, 13 frontend tests and 16 live browser tests passed. The hosted HTTPS/WebSocket check and static Pages test passed. Public deployment was outside this correction and the repository keeps the release checkpoint on GitHub.
+
+**Performance sample** On this workstation, a nine-trial report caused 10.61 ms p95 scheduling delay in a 5 ms probe with the former thread approach. The subprocess sample measured 0.54 ms p95. Wall time increased from 0.617 s to 0.747 s. Identical runs were returned. For 100 local checkpoint writes the p95 was 1.123 ms for SQLite and 0.944 ms for disposable PostgreSQL over a local socket. These samples do not estimate production network latency. The Three.js bundle still raises Vite's size warning when loaded.
+
+**Limitations** Live service defaults to legacy. Shared parties can split across available space but are still capped at the largest cabin's capacity at submission. Traffic is synthetic, movement uses constant time per floor, and the zero-move horizon result leaves its real-world performance unverified. Selected offline forecast baselines are report outputs. The live controller has no automatic model switching. Live benchmark jobs still share a one-job limit with a 60-second deadline. PostgreSQL calls are synchronous and the hosted backend remains unprovisioned.
+
+**Exercise** Re-run the fixed congestion manifest after changing only the cabin speed. Compare its paired fixed-window throughput and its drain-time mean wait. Explain why a lower observed mean wait can coexist with an uncomfortably large backlog.
+
+**Next** Use Sol High to validate forecast calibration with representative data and assess if the weekly baseline's coverage justifies implementing a live selector. Use Astra Medium for independent statistical review before publishing claims. Check this commit with `git log -1 --oneline -- docs/PROGRESS.md`.
+
+---
+
 # Public release — GitHub Pages
 
 The owner authorized publication of all source on Voltrezzz/FloorCast main and the static Pages replay. Pushed the full Phase 12 history through 3e1814a. [Deployment 8900951945](https://github.com/Voltrezzz/FloorCast/actions/runs/52278334840) succeeded. The separate CI check failed while reconnecting at phone width. The 390 px viewport expanded to 399 px. Reproduced with a delayed WebSocket and fixed the header spacing and logo breakpoints. Added regression coverage at 390, 375, 360 and 320 px without weakening the original assertion. Local rerun passed 202 Python, 13 frontend, 15 live browser and one Pages test, both builds and the HTTPS smoke check. See the latest main checks for final release status.

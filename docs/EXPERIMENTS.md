@@ -126,3 +126,25 @@ No rejected parties in these three studies. Hospital directional dispatch had a 
 - **Sensor loss** Office with sensors.outage 0.1 and policies adaptive, congestion. Selecting congestion enables sensors on both sides and enables observed queue tie-breaking only for congestion. Both means were 9.491 s. Mean run counting MAE was 0.049 riders over available samples. Simultaneous calls are rare here.
 
 To reproduce, extract each JSON report and run `.venv/bin/python -m floorcast.benchmarks --manifest hospital.json > repeat.json`. To regenerate without the artifact, use the settings above with floorcast.profiles.preset, floorcast.benchmarks.Manifest and report. See THEORY.md for drain, weighting and exclusion rules.
+
+## Shared-car correction study
+
+Run `.venv/bin/python -m scripts.validate_research OUTPUT_DIR` at the research checkpoint. Run `.venv/bin/python -m scripts.validate_horizons` for the separate count-forecast comparison. Reports include the expanded manifest, seeds, code revision, locks, trace hashes, per-passenger portion metrics and paired intervals. Each policy saw the same generated trips per seed. Four scenario families were frozen at 9abbe43 before running. A separate, slower one-car congestion exercise was fixed at 35cea63 before its own run. The study ran 800 policy trials and 20 additional healthy withdrawal controls. Each used 30 minutes of warm-up and six test hours. There are 20 independent seeds within each scenario. The first four scenarios reuse the same seed identifiers, so their results are reported separately. The congestion seeds are distinct.
+
+| Synthetic scenario | FIFO mean wait (s) | Collective mean wait (s) | Collective p95 (s) | Collective minus FIFO, paired 95% CI (s) | Collective completions/h during window | Collective empty floors |
+|---|---:|---:|---:|---:|---:|---:|
+| Steady | 5.930 | 4.514 | 11.013 | −1.415 [−1.512, −1.318] | 96.94 | 500.30 |
+| Peak | 7.397 | 5.666 | 14.345 | −1.731 [−1.919, −1.544] | 164.29 | 952.95 |
+| Irregular pulses | 6.476 | 5.011 | 12.623 | −1.465 [−1.585, −1.344] | 123.00 | 684.85 |
+| Withdrawal | 6.881 | 5.451 | 13.796 | −1.430 [−1.575, −1.285] | 141.84 | 830.55 |
+| Congestion | 2010.342 | 2000.336 | 4064.445 | −10.006 [−17.083, −2.929] | 147.91 | 1230.65 |
+
+FIFO and nearest share the legacy single-party cabin behavior. Collective, LOOK, and SCAN share cabins but differ in pickup selection and whether a sweep extends to its terminal. FIFO versus collective therefore changes both dispatch and shared-car service. Nearest follows FIFO arrival order and selects the nearest eligible free car. The collective parking arms share group assignment and isolate parking policy. The peak and irregular profiles use similar hourly windows with different pulse amplitudes. The withdrawal test models service removal and restoration. It does not represent detailed mechanical failures.
+
+All five studies had zero terminal unserved passengers after drain. In the congestion case collective left 90.5 people unresolved on average at the cutoff and 900.45 served people waited at least 60 seconds. FIFO left 90.9 unresolved with 905.25 waiting at least 60 seconds. Reports include both fixed-window throughput and the legacy drain-normalized throughput. Per-seed p95 values are averaged in the table, and intervals use paired differences by seed. The intervals are exploratory across multiple outcomes. The energy index measures empty and loaded floor travel plus a nominal stop cost. It has no electrical calibration.
+
+The 100 multi-horizon runs made zero parking moves and matched the corresponding collective runs on the reported wait and travel metrics. Adaptive parking made 29 moves across the five studies. No measured advantage can be attributed to the new parking policy. The current score subtracts one predictive count standard deviation and origin uncertainty, which can yield zero conservative demand at low call rates. No margins were changed after inspecting the held-out results.
+
+The offline count exercise selected models by validation MAE on five distinct seeds per scenario. It evaluated 1, 5, and 15-minute cumulative pickup counts using held-out seeds, predicting before observing each minute. The weekly baseline uses four independent synthetic weeks preceding the test day. FloorCast and EWMA start with the evaluation day's warm-up. The weekly baseline had lower held-out 15-minute MAE than the other two candidates in all five families. Its stronger access to prior data and the synthetic repeating schedules limit generalization. The selected models are recorded in the report, with MAE, RMSE and signed bias. The live controller still uses the existing forecaster and does not automatically switch models. Calibration on observed building data is pending.
+
+All 145 legacy trials reproduced canonical runs and comparisons after the engine change. One seed from each new family was replayed against the archived run and healthy control data after the forecast readiness fix.

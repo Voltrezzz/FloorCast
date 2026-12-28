@@ -1,13 +1,19 @@
 # Resume FloorCast
 
-**Release checkpoint** Phase 12 implementation c714375 and checkpoint 3e1814a are on public main. No Phase 13 is defined. Use `git log -1 --oneline` and `git status -sb` to identify the current release.
+## Current checkpoint
 
-**Continuity** The owner explicitly authorized public source publication and updating the Pages replay. This supersedes earlier private-source instructions for this release. Use Voltrezzz/FloorCast on main without PRs. Pushes to main trigger CI and Pages. Keep data, credentials and runtime databases separate from the public repository.
+The engineering correction follows the public release at 9ac6fce. The implementation and research commits are on local main. Run `git log -1 --oneline -- docs/HANDOVER.md` and `git status -sb` to identify the checkpoint. Public main still serves the prior static replay. No hosted Python or PostgreSQL has been provisioned. Existing pushes to main trigger CI and Pages, so verify rollout authorization before publishing the correction.
 
-**Run** Use Python 3.12, Node 24, Chromium and the README commands. bash scripts/setup.sh installs pinned packages. Set FLOORCAST_TEST_POSTGRES only to a disposable PostgreSQL 16 database before bash scripts/check.sh and bash scripts/check-hosted.sh. Otherwise three PostgreSQL tests skip. The latter script uses OpenSSL and curl. For local SQLite use .venv/bin/python -m uvicorn floorcast.api:app --port 8100 after building. Never publish this unprotected development mode.
+## Run and verify
 
-**Design** floorcast/operator_access.py gates HTTP roles, origins, stream tickets and mutation keys. api.py owns one worker. postgres.py and postgres.sql back the existing Archive and enforce exclusive access. storage.py replays inputs and compares events and model state. web/session.ts, Archive.tsx and Benchmarks.tsx send request keys. CI configuration lives in .github/workflows/ci.yml. See CLOUD.md for the direct connection and HTTPS requirements.
+Use Python 3.12 and Node 24. Run `bash scripts/setup.sh` and `bash scripts/check.sh`. For full backend coverage set FLOORCAST_TEST_POSTGRES to a disposable PostgreSQL 16 database and run `bash scripts/check-hosted.sh` after the full checks. Run `bash scripts/build-pages.sh` and `npx playwright test -c playwright.pages.config.ts` for static playback. The correction passed 212 Python, 13 frontend, 16 live browser and one Pages test. Local HTTPS and secure WebSockets also passed.
 
-**Validation** 202 Python, 13 frontend, 14 original live browser tests, one static browser test, both builds, static checks, local HTTPS/WSS and PostgreSQL recovery passed. Verified a dump restore to a disposable database. Fixed keyboard focus loss, stale WebSocket authorization, competing writers, missing model detection and duplicate commands. See PROGRESS.md for audit details and limitations. Public playback passed on fff8e56. A subsequent mobile layout fix adds a fifteenth browser test for the reconnecting header. Check the latest CI and verify-public jobs before resuming. Browser identity is session-based and PostgreSQL is synchronous. Production backend performance remains unverified.
+After building, start the local dashboard with `.venv/bin/python -m uvicorn floorcast.api:app --port 8100`. Under Building and demand, choose Shared-car collective in Cabin sharing and apply. Historic configurations omit the engine field and continue on legacy service. Select Predictive · 1/5/15 minutes for the research parking policy. Keep local development bound to loopback.
 
-**Next handover prompt** Check GitHub Actions on the latest main commit and the static Pages replay. The independent Astra 6.3 Medium audit is complete. For a live backend, use Sol High and obtain explicit approval for target hosting, external rollout and any charges before provisioning. Follow CLOUD.md with one worker, retained PostgreSQL and HTTPS. Verify backup recovery and authentication on the actual host. No further feature work authorized.
+## Research and review
+
+Read RESEARCH_AUDIT.md, EXPERIMENTS.md and PROGRESS.md. Use `.venv/bin/python -m scripts.validate_research OUTPUT_DIR` for fixed paired studies, and `.venv/bin/python -m scripts.validate_horizons` for forecast diagnostics. Research reports preserve inputs and paired results. The independent review confirmed the corrected cabin sensor load and final-door drain. The horizon policy made zero moves in the 100 trials and matched collective service. All legacy saved trials reproduced. See the experiment report for scope and comparisons.
+
+## Next
+
+No numbered roadmap phase remains. Use Sol High for representative-data calibration and for rollout verification when approved. A weekly baseline won the synthetic 15-minute count comparison with four prior weeks. Verify available history, calibration and transferability before introducing live model selection. Use Astra Medium for independent review. Consult CLOUD.md for hosting requirements and profile network database delay on the selected service before optimizing persistence.
