@@ -1,3 +1,28 @@
+# Phase 10 — advanced building categories
+
+**Status** Complete locally on main in 2021428, following 418488a. Find the handover commit with `git log -1 --oneline -- docs/HANDOVER.md`. GitHub remained public at 7512aad with Pages enabled. Phases 5–10 are local pending a private remote or public publishing authority. No PR, remote CI or deployment.
+
+**Implementation** Load residential, hospital, office, mall, hotel, education and custom presets. Edit signed floors, service groups, restricted access, parking, day-specific traffic, hourly intensity, preferred purposes and staff and medical probabilities. Synthetic clinical parties use dedicated group assignment. Priority and authorization remain distinct. Optional calendar-based priors receive category and floor information independently of traffic generation.
+
+**Validation** bash scripts/check.sh passed lock verification, Ruff, 184 Python tests including 14 new cases, TypeScript, 13 Vitest tests, the production build and 12 Playwright dashboard tests. bash scripts/build-pages.sh and npx playwright test -c playwright.pages.config.ts passed the static build and one Pages replay test. No failed or skipped local checks. Vite retains the Three.js chunk warning. Verified recovery from a Phase 9 archive with delayed sensor packets and a manual call through 920,000 ms. Reproduced parking and sensor comparison JSON byte for byte.
+
+**Results and limitations** All seven seed 42 scenarios drained with zero unserved calls. With the medical elevator offline the hospital recorded all 25 affected calls as unserved. See EXPERIMENTS.md. The presets are illustrative. Traffic windows use whole local hours and repeat weekly. Capacity and role constraints use the existing one-party service model. Purpose preferences depend on matching floor labels. Hospital care and emergency response procedures remain outside this simulation.
+
+**Study** Follow preset creation in floorcast/profiles.py through config.py, demand.py, viewer.py and the eligibility checks in simulation.py. Compare tests/test_profiles.py with web/TrafficEditor.tsx and the statistical assumptions in THEORY.md.
+
+1. Why should changing a car's availability leave the generated traffic identical?
+2. What happens when an urgent passenger lacks permission for a restricted destination?
+3. How does the generator resume at opening time after a zero-rate window?
+4. How could sharing the true schedule with the predictor bias an evaluation?
+
+**Exercise** Move office lunch from noon to 13:00. Reuse seed 42 and compare the fraction of calls ending at the canteen at both times. Verify that editing the generator leaves the initial forecast unchanged.
+
+**Trade-off** Purpose-based multipliers keep scenarios editable as the number of floors grows. They offer less precision than a fully specified matrix of floor-to-floor flows.
+
+**Next** Stop before Phase 11. Recommend Sol High for analytics and benchmarking, with Astra 6.3 Medium for statistical validation where needed. One primary engineer is sufficient initially.
+
+---
+
 # Phase 9 — virtual sensors and floor congestion
 
 **Status** Complete on local main in e1ee4c2, based on Phase 8 checkpoint 155cce3. The following documentation commit is the handover. GitHub remained public at 7512aad with Pages enabled. Phases 5–9 await a private remote or permission to publish publicly. No push, PR, remote CI or deployment.
