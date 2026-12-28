@@ -13,6 +13,8 @@ import type { Props, CameraAction } from "./Model";
 
 const Model = lazy(() => import("./Model"));
 
+const cabinHeight = 0.86; // Fraction of one floor in the elevation.
+
 function Elevation({ view, select, selected }: Props) {
   return (
     <div className="elevation-scroll">
@@ -52,11 +54,12 @@ function Elevation({ view, select, selected }: Props) {
               style={{
                 bottom:
                   ((position({ ...unit, time_ms: view.time_ms }) -
-                    view.floors[0].number) *
+                    view.floors[0].number +
+                    (1 - cabinHeight) / 2) *
                     100) /
                     view.floors.length +
                   "%",
-                height: 86 / view.floors.length + "%",
+                height: (100 * cabinHeight) / view.floors.length + "%",
               }}
             >
               {unit.id}

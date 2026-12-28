@@ -1,3 +1,4 @@
+import { expectElevation } from "./elevation";
 import { test, expect } from "@playwright/test";
 
 test("3D geometry, camera and floor selection", async ({ page }) => {
@@ -287,13 +288,7 @@ test("fleet controls, separate cabins, access denial and urgent service", async 
   await expect(page.getByText("Unserved calls").locator("..")).toContainText(
     "1",
   );
-  const floors = await page
-    .locator(".shaft button")
-    .evaluateAll((buttons) =>
-      buttons.map((el) => parseFloat((el as HTMLElement).style.bottom)),
-    );
-  expect(floors[0]).toBeCloseTo(200 / 3);
-  expect(floors[1]).toBeCloseTo(100 / 3);
+  await expectElevation(page, [2, 1]);
   await page.setViewportSize({ width: 390, height: 844 });
   await button("Building and demand").click();
   await expect(dialog.getByLabel("E2 capacity")).toHaveValue("3");
