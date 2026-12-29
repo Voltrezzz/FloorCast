@@ -48,7 +48,19 @@ def interval(deltas: list[float]) -> dict:
     return {"pairs": n, "delta": center, "ci95": limits}
 
 
-def compare(baseline: list[dict], contender: list[dict]) -> dict:
+def worst_origin_wait(calls: list[dict]) -> float | None:
+    """Worst passenger-weighted mean among origins with completed service."""
+    waits = defaultdict(list)
+    for call in calls:
+        for part in call.get("portions", (call,)):
+            if part["wait_ms"] is not None:
+                waits[call["origin"]].extend([part["wait_ms"]] * part["count"])
+    return max(map(mean, waits.values()), default=None)
+
+
+def compare(
+    baseline: list[dict], contender: list[dict], *, legacy_starvation: bool = False
+) -> dict:
     differences = defaultdict(list)
     for a, b in zip(baseline, contender, strict=True):
         if (a["traffic"], a["seed"]) != (b["traffic"], b["seed"]):
@@ -62,7 +74,19 @@ def compare(baseline: list[dict], contender: list[dict]) -> dict:
             for r in b["calls"]
             if r["unserved"]
         }
+        extra = ()
+        if "occupied_floors" in a["metrics"]:
+            extra = (
+                "journey_ms",
+                "worst_origin_ms",
+                "occupied_floors",
+                "waiting_at_cutoff",
+                "onboard_at_cutoff",
+                "forecast_mae",
+                "forecast_rmse",
+            )
         for key in (
+            *extra,
             "wait_ms",
             "p95_ms",
             "empty_floors",
@@ -73,7 +97,14 @@ def compare(baseline: list[dict], contender: list[dict]) -> dict:
             "unresolved_at_cutoff",
             "starvation",
         ):
-            if not same_service and key in ("wait_ms", "p95_ms"):
+            if not same_service and (
+                key in ("wait_ms", "p95_ms", "journey_ms", "worst_origin_ms")
+                or (
+                    key == "starvation"
+                    and not legacy_starvation
+                    and "window_throughput" in a["metrics"]
+                )
+            ):
                 differences.setdefault(key, [])
                 continue
             if key == "starvation" and "window_throughput" not in a["metrics"]:
@@ -101,6 +132,7 @@ def summarize(
     observation_end: int | None = None,
     *,
     portion_reasons: bool = True,
+    extended: bool = False,
 ) -> dict:
     """Report a test arrival cohort through drain and resources during the test clock."""
     calls = {
@@ -143,7 +175,7 @@ def summarize(
     boarded = {}
     empty = moves = stops = 0
     started = False
-    complete_in_window = resolved_in_window = 0
+    complete_in_window = resolved_in_window = onboard = 0
     for e in events:
         key = e.car_id or "E1"
         t = e.time_ms
@@ -197,7 +229,10 @@ def summarize(
                 and row["time_ms"] >= cutoff
                 and t <= observation_end
             ):
+                if e.kind == "boarded":
+                    onboard += e.count
                 if e.kind == "exited":
+                    onboard -= e.count
                     complete_in_window += e.count
                 if e.kind in ("exited", "unserved"):
                     resolved_in_window += e.count
@@ -343,6 +378,18 @@ def summarize(
             * MINUTE_MS
             / (observation_end - cutoff),
             unresolved_at_cutoff=metrics["arrived"] - resolved_in_window,
+        )
+    if extended:
+        if (
+            observation_end is None
+            or not 0 <= onboard <= metrics["unresolved_at_cutoff"]
+        ):
+            raise ValueError("Invalid cutoff balance")
+        metrics.update(
+            occupied_floors=sum(travel.values()) - empty,
+            worst_origin_ms=worst_origin_wait(cohort),
+            onboard_at_cutoff=onboard,
+            waiting_at_cutoff=metrics["unresolved_at_cutoff"] - onboard,
         )
     return {
         "metrics": metrics,

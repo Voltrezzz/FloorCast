@@ -1,11 +1,10 @@
 """Paired shared-car parking diagnostics on frozen research and office inputs."""
 
 import json
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
-from statistics import mean
 
-from floorcast.benchmark_metrics import compare, interval
+from floorcast.benchmark_metrics import compare, interval, worst_origin_wait
 from floorcast.benchmarks import Manifest, trial
 from floorcast.demand import generate
 from floorcast.forecast import MINUTE_MS
@@ -15,11 +14,7 @@ from scripts.validate_research import studies
 
 def worst_origin_ms(run: dict) -> float | None:
     """Largest passenger-weighted mean wait among origins with served riders."""
-    waits = defaultdict(list)
-    for call in run["calls"]:
-        for portion in call.get("portions", ()):
-            waits[call["origin"]].extend([portion["wait_ms"]] * portion["count"])
-    return max(map(mean, waits.values()), default=None)
+    return worst_origin_wait(run["calls"])
 
 
 def audit(spec: Manifest) -> dict:

@@ -3,7 +3,9 @@
 import argparse
 import json
 from pathlib import Path
+from statistics import mean
 
+from floorcast.benchmark_metrics import compare
 from floorcast.benchmarks import Manifest, report
 from floorcast.config import Building, Demand, Elevator, Floor, Scenario, TrafficPeriod
 from floorcast.maintenance import Withdraw
@@ -81,15 +83,72 @@ def studies():
         )
 
 
+def compact_study(data: dict) -> dict:
+    """Retain seed-level outcomes, pairing evidence and contrasts against collective."""
+    arms = {
+        policy: [r for r in data["runs"] if r["policy"] == policy]
+        for policy in data["manifest"]["policies"]
+    }
+    reference = arms["collective"]
+    for row in data["runs"] + data["healthy"]:
+        m = row["metrics"]
+        if (
+            m["served"] + m["unserved_people"] != m["arrived"]
+            or m["onboard_at_cutoff"] + m["waiting_at_cutoff"]
+            != m["unresolved_at_cutoff"]
+            or m["occupied_floors"] + m["empty_floors"]
+            != sum(c["travel_floors"] for c in row["cars"].values())
+        ):
+            raise ValueError("Inconsistent study totals")
+    summary = {}
+    for name, rows in arms.items():
+        if [r["seed"] for r in rows] != data["manifest"]["seeds"]:
+            raise ValueError("Missing or reordered study seeds")
+        summary[name] = {
+            "effective": rows[0]["effective"],
+            "means": {
+                k: mean(r["metrics"][k] for r in rows)
+                if all(r["metrics"][k] is not None for r in rows)
+                else None
+                for k in rows[0]["metrics"]
+            },
+            "minus_collective": compare(reference, rows)
+            if name != "collective"
+            else None,
+        }
+    return {
+        "revision": data.get("revision"),
+        **{key: data[key] for key in ("manifest", "locks", "maintenance_effect")},
+        "policies": summary,
+        **{
+            group: [
+                {k: r[k] for k in ("seed", "policy", "events", "traffic", "metrics")}
+                for r in data[group]
+            ]
+            for group in ("runs", "healthy")
+        },
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--study", choices=[name for name, _ in studies()])
+    parser.add_argument(
+        "--metrics-v5",
+        action="store_true",
+        help="Write compact v5 reports with paired comparisons against collective",
+    )
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     for name, spec in studies():
         if args.study and args.study != name:
             continue
+        if args.metrics_v5:
+            spec = spec.model_copy(update={"version": 5})
         data = report(spec)
-        (args.output / f"{name}.json").write_text(json.dumps(data, allow_nan=False))
+        if args.metrics_v5:
+            data = compact_study(data)
+        filename = f"{name}-v5.json" if args.metrics_v5 else f"{name}.json"
+        (args.output / filename).write_text(json.dumps(data, allow_nan=False))
         print(f"{name}: {len(data['runs'])} policy trials", flush=True)

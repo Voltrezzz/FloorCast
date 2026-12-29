@@ -40,7 +40,7 @@ Seed = Annotated[int, Field(ge=0, le=2**32 - 1)]
 
 
 class Manifest(Settings):
-    version: Literal[1, 2, 3, 4] = 1
+    version: Literal[1, 2, 3, 4, 5] = 1
     scenario: Scenario
     seeds: tuple[Seed, ...] = Field(
         default=(17, 42, 91), strict=False, min_length=1, max_length=20
@@ -151,6 +151,8 @@ def trial(
     )
     cutoff = (spec.train_minutes + spec.validation_minutes) * MINUTE_MS
     horizon = s.demand.horizon_ms
+    if spec.version >= 5 and any(not 0 <= r.time_ms < horizon for r in requests):
+        raise ValueError("Arrival outside the demand window")
     forecast = LiveForecast(
         building.floors, s.learning, s.demand.start(), category=building.category
     )
@@ -250,6 +252,7 @@ def trial(
         spec.starvation_ms,
         observation_end=horizon if spec.version >= 2 else None,
         portion_reasons=spec.version >= 3,
+        extended=spec.version >= 5,
     )
     if spec.version >= 4:
         # Report the settings actually supplied to this simulation, after overrides.
@@ -300,7 +303,10 @@ def run(spec: Manifest, timing: list | None = None) -> dict:
     comparisons = []
     for policy in spec.policies[1:]:
         contender = [r for r in runs if r["policy"] == policy]
-        comparison = {"policy": policy, **compare(baseline, contender)}
+        comparison = {
+            "policy": policy,
+            **compare(baseline, contender, legacy_starvation=spec.version < 5),
+        }
         if spec.version >= 4:
             # Settings are constant across seeds within a policy.
             comparison["changed"] = [
@@ -318,7 +324,9 @@ def run(spec: Manifest, timing: list | None = None) -> dict:
         },
         "runs": runs,
         "healthy": healthy,
-        "maintenance_effect": compare(healthy, last) if healthy else None,
+        "maintenance_effect": compare(healthy, last, legacy_starvation=spec.version < 5)
+        if healthy
+        else None,
         "comparisons": comparisons,
     }
 
@@ -356,7 +364,7 @@ if __name__ == "__main__":
         study = Manifest.model_validate(data.get("manifest", data))
     else:
         study = Manifest(
-            version=4,
+            version=5,
             scenario=preset(args.preset),
             train_minutes=5,
             validation_minutes=5,

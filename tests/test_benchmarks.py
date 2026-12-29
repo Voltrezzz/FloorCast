@@ -94,7 +94,7 @@ def test_sensor_and_maintenance_pairs():
 def test_reports_restore_isolation_and_export(tmp_path):
     db = tmp_path / "history.db"
     path = "/api/experiments"
-    body = Manifest(version=4, scenario=preset("hospital"), seeds=(4,)).model_dump(
+    body = Manifest(version=5, scenario=preset("hospital"), seeds=(4,)).model_dump(
         mode="json"
     )
     with TestClient(create_app(database=db)) as client:
@@ -121,6 +121,7 @@ def test_reports_restore_isolation_and_export(tmp_path):
         assert client.get(url + "?format=csv").text.startswith(
             "seed,policy,withdrawal,dispatch,engine,sweep_to_terminal,parking,sensors,lobby"
         )
+        assert "occupied_floors" in client.get(url + "?format=csv").text.splitlines()[0]
         body["seeds"] = list(range(10))
         body["policies"].append("fixed")
         assert client.post(path, json=body).status_code == 422
