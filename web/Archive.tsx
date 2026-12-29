@@ -132,7 +132,10 @@ function Browse({
   const [error, setError] = useState("");
   const [archiving, setArchiving] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [pinnedVersion, setPinnedVersion] = useState<number>();
+  const version = pinnedVersion ?? (dataset ? item.version : 0);
   const query = new URLSearchParams();
+  if (dataset) query.set("version", String(version));
   if (floor !== "" && /^-?\d+$/.test(floor)) query.set("floor", floor);
   if (filter) query.set(dataset ? "direction" : "source", filter);
   const downloadQuery = query.toString();
@@ -168,6 +171,30 @@ function Browse({
   return (
     <section className="archive-detail">
       <div className="archive-tools">
+        {dataset && item.version > 1 && (
+          <label>
+            Through version
+            <select
+              value={version}
+              onChange={(event) => {
+                const selected = Number(event.target.value);
+                setPinnedVersion(
+                  selected === item.version ? undefined : selected,
+                );
+                setCursors([]);
+              }}
+            >
+              {Array.from(
+                { length: item.version },
+                (_, i) => item.version - i,
+              ).map((v) => (
+                <option key={v} value={v}>
+                  {v === item.version ? "Latest · " : ""}v{v}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
           Floor
           <input
@@ -213,7 +240,7 @@ function Browse({
           <a
             key={format}
             className="archive-action"
-            download={`floorcast-${dataset ? "dataset" : "run"}-${item.id}.${format}`}
+            download={`floorcast-${dataset ? "dataset" : "run"}-${item.id}${dataset ? "-v" + version : ""}.${format}`}
             href={
               endpoint +
               "?" +
@@ -230,8 +257,8 @@ function Browse({
         {dataset ? (
           <a
             className="archive-action"
-            href={endpoint + "/imports"}
-            download="floorcast-import-history.json"
+            href={endpoint + "/imports?version=" + version}
+            download={`floorcast-import-history-${item.id}-v${version}.json`}
           >
             Import history
           </a>
@@ -247,7 +274,7 @@ function Browse({
         {dataset && (
           <a
             className="archive-action"
-            href={endpoint + "/study.zip"}
+            href={endpoint + "/study.zip?version=" + version}
             download
           >
             Study ZIP · all rows
@@ -267,7 +294,7 @@ function Browse({
         {scenarioName ? scenarioName + " · " : ""}Scenario revision{" "}
         {item.revision}
         {dataset
-          ? ` · Dataset version ${item.version}${item.archived_at ? " · Archived" : ""}`
+          ? ` · Dataset version ${version}${item.archived_at ? " · Archived" : ""}`
           : ` · ${item.state} · ${item.time_ms} ms`}
       </p>
       {error ? (
@@ -307,8 +334,8 @@ function Browse({
           {confirmArchive ? (
             <>
               <p>
-                Keep these rows in history and start a new dataset on the next
-                import for this source.
+                Archive all versions of this dataset. The next import for this
+                source starts a new dataset.
               </p>
               <button disabled={archiving} onClick={archive}>
                 Confirm archive

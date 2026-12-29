@@ -233,9 +233,52 @@ test("archive shows run history and validates an imported dataset", async ({
   await expect(
     table.getByRole("cell", { name: "a1", exact: true }),
   ).toHaveCount(0);
+  await file.setInputFiles({
+    name: "append.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "id,time,origin,direction\nc1,2026-01-05T09:05:00Z,1,down\n",
+    ),
+  });
+  await archive.getByRole("button", { name: "Preview import" }).click();
+  await archive.getByRole("button", { name: "Import rows" }).click();
+  const version = archive.getByRole("combobox", { name: "Through version" });
+  await expect(version).toHaveValue("2");
+  await expect(archive.getByLabel("Direction", { exact: true })).toHaveValue(
+    "down",
+  );
+  await expect(
+    table.getByRole("cell", { name: "c1", exact: true }),
+  ).toBeVisible();
+  await version.selectOption("1");
+  await expect(
+    table.getByRole("cell", { name: "b1", exact: true }),
+  ).toBeVisible();
+  await expect(
+    table.getByRole("cell", { name: "c1", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    archive.getByRole("link", { name: "Export JSON" }),
+  ).toHaveAttribute("href", /version=1&/);
+  await file.setInputFiles({
+    name: "third.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "id,time,origin,direction\nd1,2026-01-05T09:06:00Z,1,down\n",
+    ),
+  });
+  await archive.getByRole("button", { name: "Preview import" }).click();
+  await archive.getByRole("button", { name: "Import rows" }).click();
+  await expect(version).toContainText("Latest · v3");
+  await expect(version).toHaveValue("1");
+  await expect(archive.getByLabel("Direction", { exact: true })).toHaveValue(
+    "down",
+  );
   const study = page.waitForEvent("download");
   await archive.getByRole("link", { name: "Study ZIP · all rows" }).click();
-  expect((await study).suggestedFilename()).toMatch(/^floorcast-study-\d+-v1\.zip$/);
+  expect((await study).suggestedFilename()).toMatch(
+    /^floorcast-study-\d+-v1\.zip$/,
+  );
   await archive.getByRole("button", { name: "Archive dataset" }).click();
   await archive.getByRole("button", { name: "Confirm archive" }).click();
   await expect(
