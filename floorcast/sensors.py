@@ -70,8 +70,8 @@ class Instruments:
         if s.depth and self.online(self.depth):
             depth = self._scan(self.depth, people)
         if s.load and self.online(self.load):
-            # The simulator currently carries one party. Explicit party mass
-            # includes its cargo. Otherwise draw a synthetic mass per rider.
+            # Shared service supplies the combined onboard mass after transfer.
+            # Explicit mass already includes cargo.
             mass = 0.0
             if people:
                 mass = total_kg or self.party_mass(people)
