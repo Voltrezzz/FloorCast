@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from time import sleep
 
 import psycopg
 from psycopg.rows import dict_row
@@ -54,13 +55,15 @@ class Postgres:
 
         try:
             # Session lock is held until disconnect, including across commits.
-            locked = connection.execute(
-                "SELECT pg_try_advisory_lock(hashtext('floorcast.archive')) AS held"
-            ).fetchone()
-            if not locked["held"]:
-                raise psycopg.OperationalError(
-                    "Another FloorCast worker owns this database"
-                )
+            # A disconnect can return before PostgreSQL releases its session lock.
+            # Allow one short grace period, then still refuse a concurrent writer.
+            query = "SELECT pg_try_advisory_lock(hashtext('floorcast.archive')) AS held"
+            if not connection.execute(query).fetchone()["held"]:
+                sleep(0.05)
+                if not connection.execute(query).fetchone()["held"]:
+                    raise psycopg.OperationalError(
+                        "Another FloorCast worker owns this database"
+                    )
             return connection
         except Exception:
             connection.close()

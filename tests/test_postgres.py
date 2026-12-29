@@ -195,3 +195,23 @@ def test_clock_only_write_rejects_stale_time_and_recovers():
         assert archive.restore(key, 0).snapshot() == first.snapshot()
     finally:
         archive.close()
+
+
+def test_archive_reopens_when_disconnecting_owner_releases_lock(monkeypatch):
+    from unittest.mock import Mock
+
+    from floorcast.postgres import Postgres
+
+    connection = Mock()
+    connection.execute.return_value.fetchone.side_effect = [
+        {"held": False},
+        {"held": True},
+    ]
+    monkeypatch.setattr(
+        "floorcast.postgres.psycopg.connect", lambda *a, **kw: connection
+    )
+    archive = Postgres.__new__(Postgres)
+    archive.url = "unused"
+    assert archive.connect() is connection
+    assert connection.execute.call_count == 2
+    connection.close.assert_not_called()
