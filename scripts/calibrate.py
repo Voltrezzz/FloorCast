@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from floorcast.benchmark_metrics import interval
 from floorcast.calibration import HORIZONS, MODELS, WEEKS, Window, evaluate
-from floorcast.calibration_input import observed
+from floorcast.calibration_input import observed, read_study_json
 from floorcast.config import Demand, Scenario
 from floorcast.datasets import MAX_BYTES
 from floorcast.demand import generate
@@ -123,7 +123,14 @@ def main():
     parser.add_argument(
         "--uptime", type=Path, help="CSV of independently observed recording intervals"
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--require-preflight",
+        type=Path,
+        metavar="CHECK_JSON",
+        help="Score only if the full check-only report still matches",
+    )
+    mode.add_argument(
         "--check-only",
         action="store_true",
         help="Validate inputs and coverage without scoring",
@@ -136,24 +143,50 @@ def main():
     args = parser.parse_args()
     if args.stress and args.observed:
         parser.error("--stress is for synthetic studies only")
-    if not args.observed and (args.uptime or args.check_only):
-        parser.error("--uptime and --check-only require --observed")
+    if not args.observed and (args.uptime or args.check_only or args.require_preflight):
+        parser.error(
+            "--uptime, --check-only and --require-preflight require --observed"
+        )
     root = Path(__file__).resolve().parents[1]
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=root, text=True
+    ).strip()
+    metadata = {
+        "protocol": "calibration-v1",
+        "revision": revision,
+        "locks": {
+            name: sha256((root / name).read_bytes()).hexdigest()
+            for name in ("uv.lock", "package-lock.json")
+        },
+    }
     if args.observed:
         study, csv = args.observed
         try:
             # A complete CSV export can span multiple 1 MiB imports.
-            result = observed(
-                read_input(study, MAX_BYTES),
-                read_input(csv, 4 * MAX_BYTES),
-                uptime=read_input(args.uptime, MAX_BYTES) if args.uptime else None,
-                check_only=args.check_only,
-            )
+            manifest = read_input(study, MAX_BYTES)
+            data = read_input(csv, 4 * MAX_BYTES)
+            uptime = read_input(args.uptime, MAX_BYTES) if args.uptime else None
+            if args.require_preflight:
+                reviewed = read_study_json(
+                    read_input(args.require_preflight, MAX_BYTES)
+                )
+                current = observed(manifest, data, uptime=uptime, check_only=True)
+                # JSON comparison distinguishes true from 1. Score the same in-memory bytes.
+                if json.dumps(reviewed, sort_keys=True, allow_nan=False) != json.dumps(
+                    {**metadata, **current}, sort_keys=True, allow_nan=False
+                ):
+                    parser.error(
+                        "Preflight mismatch. Review inputs and revision before scoring."
+                    )
+            result = observed(manifest, data, uptime=uptime, check_only=args.check_only)
+            if args.require_preflight:
+                result["preflight_verified"] = True
         except BufferError:
             parser.error(
-                "Input exceeds size limit (1 MiB manifest or uptime, 4 MiB calls CSV)"
+                "Input exceeds size limit (1 MiB manifest, preflight or uptime, 4 MiB calls CSV)"
             )
         except (
+            RecursionError,
             ValueError,
             TypeError,
             OSError,
@@ -163,28 +196,11 @@ def main():
         ):
             # Pydantic and timestamp parsing errors may embed private source values.
             parser.error(
-                "Check study schema, timezone, coverage, uptime, dataset rows and archive digests"
+                "Check study schema, timezone, coverage, uptime, dataset rows and archive digests or preflight"
             )
     else:
         result = benchmark(stress=args.stress)
-    revision = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=root, text=True
-    ).strip()
-    print(
-        json.dumps(
-            {
-                "protocol": "calibration-v1",
-                "revision": revision,
-                "locks": {
-                    name: sha256((root / name).read_bytes()).hexdigest()
-                    for name in ("uv.lock", "package-lock.json")
-                },
-                **result,
-            },
-            indent=2,
-            allow_nan=False,
-        )
-    )
+    print(json.dumps({**metadata, **result}, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

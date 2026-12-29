@@ -199,3 +199,69 @@ def test_coverage_distinguishes_quiet_minutes_from_missing_minutes(study):
     assert missing["observed_minutes"] == [20] * 7
     assert quiet["horizons"]["1"]["test"]["complete"] == 21
     assert missing["horizons"]["1"]["test"]["complete"] == 20
+
+
+@pytest.mark.parametrize("key", ["timezone", "minutes"])
+def test_duplicate_study_fields_rejected(study, key):
+    template, data = study
+    field = f'"{key}":'
+    manifest = json.dumps(template).replace(
+        field, f'{field} "private-value", {field}', 1
+    )
+    with pytest.raises(ValueError, match="Duplicate JSON"):
+        observed(manifest.encode(), data, uptime=log(), check_only=True)
+
+
+def test_review_before_scoring(study, tmp_path, capsys, monkeypatch):
+    from scripts.calibrate import main
+
+    template, data = study
+    manifest, calls, uptime, review = [
+        tmp_path / name
+        for name in ("study.json", "calls.csv", "uptime.csv", "check.json")
+    ]
+    manifest.write_text(json.dumps(template))
+    calls.write_bytes(data)
+    uptime.write_bytes(log())
+    args = [
+        "calibrate",
+        "--observed",
+        str(manifest),
+        str(calls),
+        "--uptime",
+        str(uptime),
+    ]
+    monkeypatch.setattr("sys.argv", args + ["--check-only"])
+    main()
+    check = capsys.readouterr().out
+    review.write_text(check)
+    monkeypatch.setattr("sys.argv", args + ["--require-preflight", str(review)])
+    main()
+    report = json.loads(capsys.readouterr().out)
+    assert report["preflight_verified"] is True
+    assert "test" in report["horizons"]["15"]
+
+    monkeypatch.setattr(
+        "floorcast.calibration_input.evaluate", lambda *_: pytest.fail("scored")
+    )
+    for path, changed in [
+        (manifest, manifest.read_bytes() + b" "),
+        (uptime, log(end=239)),
+        (
+            review,
+            json.dumps(dict(json.loads(check), revision="private-value")).encode(),
+        ),
+        (
+            review,
+            check.replace('"source":', '"source":"private-value","source":').encode(),
+        ),
+        (review, check.replace('"check_only": true', '"check_only": 1').encode()),
+    ]:
+        original = path.read_bytes()
+        path.write_bytes(changed)
+        with pytest.raises(SystemExit) as exc:
+            main()
+        assert exc.value.code == 2
+        output = capsys.readouterr()
+        assert not output.out and "private-value" not in output.err
+        path.write_bytes(original)

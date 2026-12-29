@@ -2,6 +2,7 @@
 
 import csv
 import io
+import json
 from datetime import datetime, timedelta
 from hashlib import sha256
 from zoneinfo import ZoneInfo
@@ -13,6 +14,21 @@ from .config import Scenario, Settings
 from .datasets import MAX_DATASET_ROWS, normalize
 from .field_study import ArchiveRef, Uptime, check_design, config_digest
 from .learning import MINUTE
+
+
+def read_study_json(raw: bytes) -> dict:
+    """Reject ambiguous keys at every depth, including in reviewed reports."""
+
+    def unique(pairs: list[tuple[str, object]]) -> dict:
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("Duplicate JSON field")
+        return obj
+
+    result = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    if not isinstance(result, dict):
+        raise TypeError("Expected a JSON object")
+    return result
 
 
 class Study(Settings):
@@ -33,7 +49,10 @@ def observed(
     uptime: bytes | None = None,
     check_only: bool = False,
 ) -> dict:
-    spec = Study.model_validate_json(manifest)
+    # Keep strict JSON validation for tuple fields after checking key uniqueness.
+    spec = Study.model_validate_json(
+        json.dumps(read_study_json(manifest), allow_nan=False)
+    )
     if spec.archive:
         if spec.archive.csv_sha256 != sha256(data).hexdigest():
             raise ValueError("CSV mismatch")
