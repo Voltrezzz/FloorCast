@@ -68,6 +68,8 @@ Run `.venv/bin/python -m scripts.calibrate --stress` to compare 1-, 5- and 15-mi
 
 ### Try idle parking
 
+Run `.venv/bin/python -m scripts.audit_parking > parking-audit.json` for matched shared-car decisions, wait and fairness results. See [why parking rarely activates](docs/EXPERIMENTS.md#correction-phase-7--why-parking-rarely-activates).
+
 In **Building and demand → Idle parking**, choose **Return to lobby**. Leave the manual fixture and 180-second delay unchanged. Apply and play at 60×. The rider finishes at 00:00:10, the empty cabin starts down at 00:03:10 and parks at L0 at 00:03:14. Select the cabin for its next check and parking target. A passenger assignment cancels the countdown. An empty car already moving can take a call at its next permitted landing.
 
 For a predictive run, choose **Automatic** demand, 45 minutes, seed 17, 0.6 trips per person-hour, two cars starting at L0 and **Predictive · adaptive delay**. Use five floors with 120 occupants on L4 and zero elsewhere. Keep other defaults. The first parking move starts near 00:13:39. Inspect **Data archive → Simulation runs → Event origin → Parking** for the costs, demand estimate and decisions. The screen's empty travel total already includes parking travel.

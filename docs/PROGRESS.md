@@ -1,3 +1,15 @@
+# Correction Phase 7 • predictive positioning
+
+**Complete locally on main** in a0237d9 plus this checkpoint. Missing uncertainty or inconsistent readiness could authorize empty movement on constructed inputs. The planner now holds for these inputs and for duplicated or excessive origin probability. The audit records forecast, coverage and cost decisions without changing event text. Independent review caught a replay mismatch when an unrelated policy enabled sensors. The audit now normalizes its policy list before simulation and distinguishes timer or movement cancellation counts from planner evaluations.
+
+**Validation** scripts/check.sh passed lock, Ruff, formatting, 297 Python tests, TypeScript, 15 frontend tests, production build and 19 live browser tests. Following review, Ruff, formatting and all 300 Python tests passed with PostgreSQL. Local check-hosted.sh passed HTTPS, WSS, PostgreSQL and controls. build-pages.sh and the Pages browser test passed. No outstanding failures or skips. Vite warns about chunk size. No public deployment or remote CI.
+
+**Research** scripts/audit_parking.py reproduced all 220 runs on a second pass after normalizing the cancellation label. The 210 previously archived runs matched traffic, events and metrics. At 90 seconds the office horizon policy moved four times, with mean wait down 16 ms and worst-origin mean up 258 ms. Both paired intervals include zero. At 180 seconds no office timer reached evaluation. The five longer studies reached 17,933 evaluations without a move. See EXPERIMENTS.md for counts and limits. Retain the baseline.
+
+**Learning checkpoint** Study choose_horizon in floorcast/parking.py and tests/test_parking.py. How can a positive rate yield zero conservative demand? Why count timer cancellations separately from evaluations? Why might average wait and worst-floor service disagree? Exercise — construct a two-car coverage example where the second car removes all benefit from the first move. Longer observation limits speculative movement but may eliminate opportunities to act.
+
+**Next** Phase 8 maintenance and virtual sensors with Sol High after authorization. Begin with HANDOVER.md. Use independent review for critical transitions.
+
 # Correction Phase 6 • adaptive demand prediction
 
 **Complete locally on main** in 04ec98e and ac07edd. Three regression cases reproduced acceptance of out-of-order calls, coverage and clock advances in one minute. The forecast now enforces nondecreasing time, allowing simultaneous observations. Independent review found an offline clock-only checkpoint mismatch. Reproduced on SQLite and verified the fix on SQLite and PostgreSQL. The fix prevents new mismatches and does not repair previously stale records.

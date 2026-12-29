@@ -2,11 +2,11 @@
 
 ## Current checkpoint
 
-Correction Phase 6 completed locally on main. Forecast and recovery fix 04ec98e, study ac07edd and the following documentation commit are unpublished. Check `git log -3 --oneline` and `git status -sb`. Pushing triggers public Pages deployment. The last verified public replay was 738ad3f.
+Correction Phase 7 completed locally on main. Implementation a0237d9 and the following documentation commit are unpublished. Check `git log -3 --oneline` and `git status -sb`. Pushing triggers public Pages deployment. The last verified public replay was 738ad3f.
 
-**Evidence** See PROGRESS.md and EXPERIMENTS.md. The live observation clock in floorcast/forecast.py rejects reordered inputs. Archive.save in floorcast/storage.py now persists the first partial offline minute. Existing stale checkpoints were not rewritten. Tests in test_learning.py, test_storage.py and test_calibration.py cover these changes and chronological scoring. Run `.venv/bin/python -m scripts.calibrate --stress` to replay six synthetic conditions. Weekly 15-minute coverage fell to 70.9% after a peak shift. Leave selection offline. Field records and independent uptime remain unavailable.
+**Evidence** Read PROGRESS.md and the Phase 7 correction in EXPERIMENTS.md. Run `.venv/bin/python -m scripts.audit_parking` for 110 matched pairs. floorcast/parking.py validates projections and explains decisions via an optional observer in simulation.py. The 90-second office study moved four times. Its 180-second counterpart had no evaluations. In the longer research families all 17,933 evaluations held. No scoring thresholds changed. Keep group service with last-landing parking as the reference. Real traffic and uptime remain unavailable.
 
-**Next task when Phase 7 is authorized** Use Astra 6.3 Medium for predictive positioning. Inspect floorcast/parking.py, floorcast/simulation.py, tests/test_parking.py and scripts/validate_research.py. Reconcile the original zero horizon moves in 100 trials with four in the Phase 5 office study. Trace readiness, delay, benefit, uncertainty, coverage and cancellation on matched shared-car inputs. Test priority of active service and compare wait, empty travel and fairness against collective with identical demand. Preserve baseline if gains are inconclusive. Avoid tuning against held-out results.
+**Next task when Phase 8 is authorized** Use Sol High for maintenance and virtual sensors. Inspect floorcast/maintenance.py, floorcast/sensors.py, floorcast/simulation.py, tests/test_maintenance.py and tests/test_sensors.py. Verify withdrawal during shared boarding and empty travel, restoration, simultaneous faults and delayed telemetry. Exercise restart during observation loss. Check passenger conservation, assignment ownership, censored learning, separation of ground truth from sensor observations and deterministic replay. Review critical state transitions independently.
 
 ## Run and verify
 

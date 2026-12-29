@@ -324,3 +324,32 @@ Mean absolute error counts hall calls per block. Coverage measures the fraction 
 | Shift and outage | 15 | 4.900 | 4.260 | 5.986 | 94.1% | 85.0% | [−1.007, −0.273] |
 
 The outage also changes online learning and forces weekly to use FloorCast on 25% of test blocks. That fallback coincides with the changed peak hour. The improved error in the combined condition cannot establish that missing observations help. Under shift alone, the FloorCast 15-minute interval averaged 28.79 calls wide versus 18.60 for weekly. More coverage can cost precision. These exploratory intervals have no multiple-comparison adjustment. All observations are synthetic and these scores say nothing directly about passenger waiting times.
+
+## Correction Phase 7 • why parking rarely activates
+
+Reproduce from the repository root with `.venv/bin/python -m scripts.audit_parking > parking-audit.json`. Each pair uses one generated demand stream, identical initial conditions and shared-car group service. The comparator stays at the last landing. The contender uses the existing 1/5/15-minute policy. No scoring parameters were fitted. Traffic digests, event digests and metrics for both arms matched all 200 corresponding archived research runs and all ten Phase 5 office runs. The extra ten runs change only the office idle delay to 180 seconds. These are sensitivity checks on previously seen synthetic scenarios.
+
+Counts below cover planner evaluations after the study cutoff. A car may have several reviews in one idle period. Repeated seed identifiers across scenarios and repeated decisions within cars make these counts unsuitable as independent statistical samples.
+
+| Scenario | Insufficient evidence | Zero adjusted rate | No positive saving | Below margin or tied | Moves |
+|---|---:|---:|---:|---:|---:|
+| Steady | 1183 | 3763 | 88 | 84 | 0 |
+| Peak | 2436 | 1861 | 54 | 94 | 0 |
+| Irregular | 2602 | 1875 | 131 | 181 | 0 |
+| Withdrawal | 1310 | 1900 | 93 | 135 | 0 |
+| Congestion | 97 | 46 | 0 | 0 | 0 |
+| Office, 90 s | 0 | 0 | 3 | 4 | 4 |
+| Office, 180 s | 0 | 0 | 0 | 0 | 0 |
+
+None lacked an eligible unreserved target after the evidence check. In the five original families, 9,445 of 17,933 evaluations clipped all projected minute rates to zero after subtracting predictive count standard deviation. That includes ordinary arrival variability, so a positive raw rate can still yield zero. Another 7,628 evaluations lacked usable evidence. Of the remaining 860, 366 had no positive uncertainty-adjusted coverage saving. The other 494 failed to clear travel cost, required benefit and any reversal penalty. No moves occurred. Wait, travel, starvation and worst-origin wait differences were zero.
+
+The office preset uses three cars, different traffic and a 30-minute demand window with no warm-up. Its 90-second timer allowed eleven evaluations. With 180 seconds, none reached the planner. There were 597 and 569 passenger-triggered timer or movement cancellations respectively. Cancellations are separate from planner outcomes and include timers interrupted before any evaluation. The observation window can also expire before a deadline. This does not isolate the effect of changing delay in the five longer studies.
+
+| Horizon minus collective, office 90 s | Mean across five paired seeds | 95% Student interval |
+|---|---:|---:|
+| Mean wait (ms) | −15.93 | [−41.24, 9.39] |
+| Passenger p95 wait (ms) | +98.40 | [−174.80, 371.60] |
+| Worst origin mean wait (ms) | +257.56 | [−457.55, 972.68] |
+| Empty floors | −0.20 | [−2.42, 2.02] |
+
+Worst origin is the maximum of the passenger-weighted mean waits by pickup floor in each run. The maximizing floor may change. Each split portion contributes its own count and wait. Pairs with unserved people are excluded from this statistic. No office passenger went unserved or waited at least 60 seconds. All four intervals include zero and are exploratory without multiplicity correction. No demonstrated service or energy advantage warrants changing the default.

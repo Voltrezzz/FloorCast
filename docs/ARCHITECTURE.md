@@ -182,3 +182,7 @@ The benchmark adapter applies policy overrides to a copy of the building, parkin
 ## Forecast time and recovery
 
 LiveForecast rejects timestamps earlier than its last observed millisecond before changing call counts, time or monitoring state. Equal timestamps remain legal. The guard is reconstructed through ordered replay and the simulation clock. Forecast projections do not advance that clock. A feed outage at a minute boundary changes partial coverage on the first later tick even without events. Archive.save checkpoints that transition alongside the run time so replay can verify both SQLite and PostgreSQL records.
+
+## Parking decision diagnostics
+
+An optional observer receives only the simulated timestamp and frozen Decision after horizon scoring. The offline audit counts outcomes after warm-up and compares started moves with the existing event ledger. The observer has no return path into scoring. Existing event reasons and stored replay payloads remain unchanged. The audit normalizes the policy pair before building either simulation to prevent unrelated policy overrides from enabling sensors.
