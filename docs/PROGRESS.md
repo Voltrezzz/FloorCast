@@ -1,3 +1,17 @@
+# Correction Phase 11 • field validation
+
+**Collection workflow ready on main. Real-world validation blocked.** No authorized, de-identified hall calls or independent uptime were available. No field metrics, service improvements or automatic model selection are claimed. Phase 12 remains separate. Source changes 35df1a5 and 234d30c precede this local documentation checkpoint.
+
+**Problem and solution** The offline workflow depended on manual comparison after evaluation. Duplicate manifest keys could silently change the timezone or window duration. Two regression cases and the new CLI test failed before implementation. The optional --require-preflight gate recomputes the report using the buffered inputs and rejects mismatch before scoring. Both JSON inputs reject duplicate fields. The evaluator, historical splits and legacy CLI remain available. Independent review verified changed CSV rejection and identified the clean-checkout assumption now in FIELD_STUDY.md.
+
+**Validation** 30 focused calibration and field tests passed. The first full Python run had 327 passes and one immediate PostgreSQL restart failure. A fresh run passed 328 tests. A separate reproduction failed once in 150 opens. Added a failing contention regression, then one bounded retry. The final Python run passed all 329 tests including PostgreSQL, all 150 immediate opens succeeded locally and 11 targeted database and fault tests passed. Independent review confirmed persistent writer exclusion. A longer disconnect can still require a new startup attempt.
+
+**Integration** Lockfile, Ruff, formatting, TypeScript, 15 frontend tests and production build passed. The live suite passed 18 of 19 on the full run. The phone transfer test timed out at the editor click and then passed twice in isolation with unchanged settings. Timing sensitivity remains unresolved. The local hosted HTTPS, WSS, PostgreSQL and controls check passed. The Pages build and one static browser test passed. Remote CI and deployment were not run.
+
+**Learning** Study scripts/calibrate.py, floorcast/calibration_input.py, tests/test_field_study.py and floorcast/postgres.py. Why does missing uptime differ from zero calls? Why use the same immutable bytes for validation and scoring? How does a session lock prevent concurrent writers during restart? Exercise — modify only the uptime offset representation in a synthetic fixture while preserving the same instant and predict the verification result. Exact byte matching improves traceability at the cost of repeating review for harmless edits.
+
+**Next** Use Sol High for the private seven-week protocol in FIELD_STUDY.md and Astra 6.3 Medium for statistical review when observations exist. Freeze the window plan before inspecting outcomes. Phase 12 presentation can use synthetic evidence alone if separately authorized.
+
 # Correction Phase 10 • production engineering and cloud readiness
 
 **Local engineering complete on main. External deployment pending authorization.** Session fixes 39173d6 and backup rehearsal 5a76506. Orderly shutdown now preserves active clocks. Independent review identified two more regressions. Silent completion could stay archived as running and archive requests did not renew the idle timeout. Each issue failed a regression test before correction. A first full run showed one extra cursor increment during shutdown. Removed the increment and retained the original recovery assertion.

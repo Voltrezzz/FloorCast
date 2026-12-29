@@ -157,3 +157,11 @@ A rejected passenger cannot contribute a completed wait. Counting fewer long wai
 Keep event-based and periodic checkpoint batching during ordinary playback. A terminal transition is a durability boundary even without a passenger event. On clean shutdown, flush active sessions after the ticker stops. Keep the last observed cursor so restart agrees with existing replay semantics. Handle each failed write independently and retain the prior durable state for that session. This adds synchronous work during shutdown. The host must allow time for that work before forcing termination.
 
 Retain a single writer and browser-scoped history. A second browser authenticated with the same role still requires its own session. Exercise that boundary and benchmark report recovery in the logical backup drill.
+
+## Correction Phase 11 • field preflight
+
+Reject duplicate object keys recursively before strict study validation. Different readers can select different values from an ambiguous manifest. Preserve direct scoring for existing studies and add an explicit report comparison for reviewed work. Repeating the bounded conversion costs a second parse but keeps the evaluator and the coverage logic unchanged. Even formatting changes to source files require a new review. A report is a reproducibility check, not proof of identity or authorization.
+
+## Archive restart during field workflow checks
+
+A PostgreSQL client can finish disconnecting before the server releases the advisory lock. Retry once after 50 ms only on lock contention. That delay succeeded in a local reproduction. It bounds the extra sleep and carries no guarantee on a remote host. Do not unlock another session or bypass the single-writer constraint.

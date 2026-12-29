@@ -202,3 +202,7 @@ The simulator and scheduler never receive evaluation results. After simulation, 
 The single worker serializes commands, socket snapshots and periodic ticks. During playback, changes with events or at least one simulated second since the previous save trigger checkpoints. A running-to-stopped transition also saves immediately. Otherwise a silent final fraction of a minute could leave an obsolete forecast and a running archive record indefinitely.
 
 A valid owner-scoped request refreshes last_seen, including archive reads. Live sockets also refresh it. Inactivity eviction and a graceful worker stop both pause playback. Shutdown first waits for the ticker to stop and then checkpoints each running session without advancing its clock or cursor. The next connection receives a full snapshot. Storage failures are logged and isolated by session. Hard termination still relies on the most recent durable checkpoint.
+
+## Offline study review
+
+The field CLI reads bounded private files once per invocation. With `--require-preflight`, it passes the same immutable bytes to the coverage check and the subsequent evaluator. The check uses the existing weekly window construction, archive validation and observation mask. Only matching reports reach scoring. The CLI includes the committed revision and lock digests in the comparison. It sends no data to the dashboard or runtime controller. The human reviewer retains the original frozen plan separately.

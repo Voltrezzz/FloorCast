@@ -41,7 +41,7 @@ In automatic and hybrid modes the clock runs through the demand window and finis
 
 On the live dashboard, use **Building and demand → Export JSON** to check the draft schema and save a configuration up to 32 KiB. **Import JSON and restart** applies it in another session. Starting the run enforces the 1,000-request limit. To transfer a building with session-specific historical origins, clear the history selection in the draft before exporting and select the appropriate dataset on the receiving device.
 
-For an authorized seven-week observation study, use **Data archive → Imported datasets → Study ZIP · all rows**. The [field recording guide](docs/FIELD_STUDY.md) includes blank templates and the offline coverage check.
+For an authorized seven-week observation study, use **Data archive → Imported datasets → Study ZIP · all rows**. The [field recording guide](docs/FIELD_STUDY.md) includes blank templates, an offline coverage check and instructions for verifying the reviewed inputs before scoring.
 
 Each browser session has its own archive. Tabs sharing a cookie share controls, and a backend restart restores the last saved run paused when the browser keeps that cookie. Reset starts a new archived run. The server uses one local SQLite file at `.floorcast/archive.sqlite3` by default. Set `FLOORCAST_DATABASE` to use a different file. Keep a backup or export datasets before disposing of the workspace.
 
