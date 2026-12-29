@@ -1,7 +1,7 @@
 """Idle-car planning over public forecasts and projected fleet positions."""
 
 from dataclasses import dataclass
-from math import expm1
+from math import expm1, isclose, isfinite
 
 from .config import Parking
 from .learning import Forecast
@@ -26,6 +26,7 @@ class Decision:
     reason: str
     saving_ms: float = 0
     cost_ms: float = 0
+    gate: str | None = None
 
 
 @dataclass
@@ -171,6 +172,22 @@ def choose(
     return Decision(target if score > 0 else None, reason, saving, cost)
 
 
+def _usable_projection(f: Forecast) -> bool:
+    """Allow a subset of origin floors, but never double-count probability."""
+    if not _ready(f) or f.count_sd is None:
+        return False
+    if not isfinite(f.count_sd) or f.count_sd < 0 or not isfinite(f.calls_per_minute):
+        return False
+    if len({floor.number for floor in f.floors}) != len(f.floors):
+        return False
+    if any(
+        not 0 <= floor.probability <= 1 or not 0 <= floor.sd <= 1 for floor in f.floors
+    ):
+        return False
+    mass = sum(floor.probability for floor in f.floors)
+    return mass <= 1 or isclose(mass, 1)
+
+
 def choose_horizon(
     settings: Parking,
     car: Position,
@@ -179,27 +196,29 @@ def choose_horizon(
     previous: int | None,
 ) -> Decision:
     """Compare conservative savings in disjoint 1, 4 and 10 minute bands."""
-    if len(outlook) != 15 or any(forecast.fallback for forecast in outlook):
-        return Decision(None, "Hold · insufficient forecast evidence")
+    if len(outlook) != 15 or not all(_usable_projection(f) for f in outlook):
+        return Decision(None, "Hold · insufficient forecast evidence", gate="evidence")
     others = [c for c in fleet if c.id != car.id and c.group == car.group]
     reserved = {c.floor for c in others if c.available_ms == 0}
-    best = Decision(None, "Hold · travel costs exceed forecast savings")
+    hold = "Hold · travel costs exceed forecast savings"
+    targets = [t for t in car.stops if t != car.floor and t not in reserved]
+    if not targets:
+        return Decision(None, hold, gate="no_target")
+    chances = [-expm1(-max(0, f.calls_per_minute - f.count_sd)) for f in outlook]
+    if not any(chances):
+        return Decision(None, hold, gate="zero_rate")
+    best = Decision(None, hold, gate="nonpositive_saving")
     best_score = 0.0
     # Prefer near-term service. Give each band a fixed share of the score.
     bands = ((0, 1, 0.5), (1, 5, 0.3), (5, 15, 0.2))
-    for target in car.stops:
-        if target == car.floor or target in reserved:
-            continue
+    for target in targets:
         travel = car.travel(target)
         cost = travel * settings.move_cost
         saving = 0.0
         for start, stop, weight in bands:
             for minute, forecast in enumerate(outlook[start:stop], start):
                 arrival_ms = 60_000 * minute + 30_000
-                rate = max(
-                    0, (forecast.calls_per_minute or 0) - (forecast.count_sd or 0)
-                )
-                chance = -expm1(-rate)
+                chance = chances[minute]
                 expected = 0.0
                 for floor in forecast.floors:
                     if floor.number not in car.stops or floor.probability is None:
@@ -224,6 +243,8 @@ def choose_horizon(
         score = saving - cost - settings.min_benefit_ms
         if target == previous:
             score -= settings.hysteresis_ms
+        if saving > 0 and best.gate == "nonpositive_saving":
+            best = Decision(None, hold, gate="margin")
         if score > best_score:
             best_score = score
             best = Decision(
@@ -231,5 +252,6 @@ def choose_horizon(
                 f"Move · L{car.floor} → L{target} · 1/5/15 min saving {saving:.0f} ms · cost {cost:.0f} ms",
                 saving,
                 cost,
+                gate="move",
             )
     return best

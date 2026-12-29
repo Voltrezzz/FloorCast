@@ -22,7 +22,7 @@ from .maintenance import (
     Withdraw,
     anomaly,
 )
-from .parking import Position, Standby, choose, choose_horizon, delay_ms
+from .parking import Decision, Position, Standby, choose, choose_horizon, delay_ms
 from .sensors import SensorSuite
 
 
@@ -88,6 +88,7 @@ class Simulation:
         sensors: Sensors | None = None,
         horizon_ms: int = 0,
         forecast_factory: Callable[[], LiveForecast] | None = None,
+        horizon_observer: Callable[[int, Decision], None] | None = None,
     ):
         if type(available) is not bool:
             raise ValueError("Availability must be boolean")
@@ -100,6 +101,7 @@ class Simulation:
         self.parking = parking or Parking()
         self.horizon_ms = milliseconds(horizon_ms)
         self._forecast_factory = forecast_factory
+        self._horizon_observer = horizon_observer
         self.reset()
 
     @property
@@ -927,6 +929,8 @@ class Simulation:
             plan = choose_horizon(
                 self.parking, position, (*fleet, *projections), outlook, idle.previous
             )
+            if self._horizon_observer is not None:
+                self._horizon_observer(self.now, plan)
         else:
             plan = choose(self.parking, position, fleet, prediction, idle.previous)
         idle.reason = plan.reason

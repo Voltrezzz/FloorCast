@@ -297,3 +297,98 @@ def test_directional_dispatch_uses_last_parking_heading_at_handoff():
     events = sim.advance(3_000)
     assert [e.request_id for e in events if e.kind == "assigned"] == ["down"]
     assert sim.car.floor == 1 and sim.car.state is State.OPENING
+
+
+@pytest.mark.parametrize("missing", ["count", "origin", "status"])
+def test_horizon_requires_complete_uncertainty_and_readiness(missing):
+    from floorcast.parking import choose_horizon
+
+    incomplete = {
+        "count": replace(PEAK, count_sd=None),
+        "origin": replace(PEAK, floors=(FloorEstimate(2, 1.0, None),)),
+        "status": replace(PEAK, status="drift"),
+    }[missing]
+    outlook = (PEAK,) * 14 + (incomplete,)
+    plan = choose_horizon(Parking(policy="horizon"), CAR, (CAR,), outlook, None)
+    assert plan.target is None
+
+
+def test_horizon_diagnostics_distinguish_conservative_holds():
+    from floorcast.parking import choose_horizon
+
+    def gate(peak=PEAK, fleet=(CAR,), **settings):
+        return choose_horizon(
+            Parking(policy="horizon", **settings), CAR, fleet, (peak,) * 15, None
+        ).gate
+
+    assert gate() == "move"
+    assert gate(forecast(rate=1)) == "zero_rate"
+    assert gate(forecast(peak=0)) == "nonpositive_saving"
+    assert gate(min_benefit_ms=60000) == "margin"
+    assert (
+        gate(
+            fleet=(CAR, replace(CAR, id="E2", floor=1), replace(CAR, id="E3", floor=2))
+        )
+        == "no_target"
+    )
+
+
+@pytest.mark.parametrize("arrival, assigned", [(1000, 1000), (1500, 3000)])
+def test_horizon_yields_to_service_at_deadline_or_next_landing(arrival, assigned):
+    class Peak(LiveForecast):
+        def parking_outlook(self):
+            return (PEAK,) * 15
+
+    sim = Simulation(
+        building=Building(engine="collective"),
+        parking=Parking(policy="horizon", idle_seconds=1),
+        forecast_factory=lambda: Peak(Building().floors, Learning(), Demand().start()),
+    )
+    sim.request("waiting", 1, 0, at_ms=arrival)
+    events = sim.advance(assigned)
+    assert [e.time_ms for e in events if e.kind == "assigned"] == [assigned]
+    assert sum(e.kind == "parking_started" for e in events) == int(arrival > 1000)
+    assert sum(e.kind == "parking_cancelled" for e in events) == 1
+    sim.advance(15000)
+    assert not sim.pending
+
+
+def test_paired_parking_diagnostics_and_split_origin_waits():
+    from scripts.audit_parking import audit, inputs, worst_origin_ms
+
+    calls = [
+        {
+            "origin": 0,
+            "portions": [{"count": 2, "wait_ms": 10}, {"count": 1, "wait_ms": 40}],
+        },
+        {"origin": 1, "portions": [{"count": 1, "wait_ms": 19}]},
+    ]
+    assert worst_origin_ms({"calls": calls}) == 20
+    office = dict(inputs())["office"]
+    result = audit(office.model_copy(update={"seeds": office.seeds[:1]}))
+    assert result["horizon_minus_collective"]["wait_ms"]["pairs"] == 1
+    assert result["totals"] == result["runs"][0]["gates"]
+
+
+def test_audit_replay_excludes_unrelated_policy_overrides():
+    from floorcast.benchmarks import Manifest
+    from scripts.audit_parking import audit, inputs
+
+    office = dict(inputs())["office"]
+    result = audit(
+        office.model_copy(
+            update={"seeds": (7101,), "policies": ("collective", "congestion")}
+        )
+    )
+    assert result == audit(Manifest.model_validate(result["manifest"]))
+
+
+@pytest.mark.parametrize("numbers", [(1, 2), (2, 2)])
+def test_horizon_rejects_excess_probability_or_duplicate_floors(numbers):
+    from floorcast.parking import choose_horizon
+
+    probability = 0.5 if numbers[0] == numbers[1] else 0.95
+    floors = tuple(FloorEstimate(n, probability, 0.01) for n in numbers)
+    peak = replace(PEAK, floors=floors)
+    plan = choose_horizon(Parking(policy="horizon"), CAR, (CAR,), (peak,) * 15, None)
+    assert plan.target is None

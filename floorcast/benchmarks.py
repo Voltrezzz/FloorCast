@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from collections.abc import Callable
 from dataclasses import asdict
 from hashlib import sha256
 from pathlib import Path
@@ -17,6 +18,7 @@ from .demand import generate
 from .domain import Request
 from .forecast import MINUTE_MS, LiveForecast, Scores
 from .maintenance import Withdraw
+from .parking import Decision
 from .simulation import Simulation
 
 PolicyName = Literal[
@@ -108,6 +110,8 @@ def trial(
     requests: tuple[Request, ...],
     withdrawal: Withdraw | None,
     timing: list | None,
+    *,
+    horizon_observer: Callable[[int, Decision], None] | None = None,
 ):
     s = spec.scenario
     shared = policy in ("collective", "look", "scan")
@@ -156,6 +160,7 @@ def trial(
         sensors=sensors,
         horizon_ms=horizon,
         forecast_factory=lambda: forecast,
+        horizon_observer=horizon_observer,
     )
     sim.latencies = []
     if withdrawal:
