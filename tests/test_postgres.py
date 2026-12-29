@@ -63,6 +63,17 @@ def test_hosted_restore(monkeypatch):
         ).json()
         assert "id" in dataset, (dataset, preview)
         endpoint = "/api/datasets/" + str(dataset["id"])
+        original = c.get(endpoint).json()
+        args["content"] = b"id,timestamp,origin,direction\nb,2026-01-01T00:01,0,up\n"
+        append = c.post("/api/dataset-import", **args).json()
+        assert (
+            c.post(
+                "/api/dataset-import",
+                **args,
+                headers={"X-Import-Preview": append["token"]},
+            ).json()["version"]
+            == 2
+        )
         result = c.post(
             "/api/experiments",
             json={
@@ -81,7 +92,10 @@ def test_hosted_restore(monkeypatch):
         assert c.get("/api/view").status_code == 200
         assert c.get("/api/archive").json() == archive
         assert c.get("/api/archive/runs/" + run).json() == events
-        assert c.get(endpoint).json()[0]["source_event_id"] == "a"
+        assert [r["source_event_id"] for r in c.get(endpoint).json()] == ["a", "b"]
+        assert c.get(endpoint + "?version=1").json() == original
+        assert len(c.get(endpoint + "/imports?version=1").json()) == 1
+        assert c.get(endpoint + "/study.zip?version=1").status_code == 200
         study = c.get(endpoint + "/study.zip")
         assert study.status_code == 200 and study.content.startswith(b"PK")
         assert c.get(url).json()["runs"] == report["runs"]

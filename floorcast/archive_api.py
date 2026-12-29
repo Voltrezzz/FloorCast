@@ -59,7 +59,7 @@ def register_archive(
         session_for(request)
         return request.cookies["floorcast"]
 
-    def dataset_for(request: Request, dataset_id: int):
+    def dataset_for(request: Request, dataset_id: int, version: int | None = None):
         owner = owner_key(key_for(request))
         row = (
             storage()
@@ -68,8 +68,8 @@ def register_archive(
             )
             .fetchone()
         )
-        if row is None:
-            raise HTTPException(404, "Dataset not found")
+        if row is None or (version is not None and version > row["version"]):
+            raise HTTPException(404, "Dataset or version not found")
         return row
 
     @app.get("/api/archive")
@@ -165,9 +165,14 @@ def register_archive(
         ]
 
     @app.get("/api/datasets/{dataset_id}/study.zip")
-    async def study_download(request: Request, dataset_id: int):
-        dataset = dataset_for(request, dataset_id)
-        revision, version = dataset["revision"], dataset["version"]
+    async def study_download(
+        request: Request,
+        dataset_id: int,
+        version: Annotated[int | None, Query(ge=1)] = None,
+    ):
+        dataset = dataset_for(request, dataset_id, version)
+        revision = dataset["revision"]
+        version = version if version is not None else dataset["version"]
         stored = (
             storage()
             .db.execute(
@@ -213,26 +218,37 @@ def register_archive(
     async def dataset(
         request: Request,
         dataset_id: int,
+        version: Annotated[int | None, Query(ge=1)] = None,
         floor: int | None = None,
         direction: Literal["up", "down"] | None = None,
         after: int = 0,
         limit: Annotated[int, Query(ge=1, le=MAX_DATASET_ROWS)] = 100,
         format: Literal["csv", "json", "xlsx"] = "json",
     ):
-        dataset = dataset_for(request, dataset_id)
+        dataset = dataset_for(request, dataset_id, version)
+        version = version if version is not None else dataset["version"]
         rows = observation_rows(
-            dataset_id, dataset["version"], after, floor, direction, limit
+            dataset_id,
+            version,
+            after,
+            floor,
+            direction,
+            limit,
         )
-        return export(rows, format, f"dataset-{dataset_id}")
+        return export(rows, format, f"dataset-{dataset_id}-v{version}")
 
     @app.get("/api/datasets/{dataset_id}/imports")
-    async def imports(request: Request, dataset_id: int):
-        dataset_for(request, dataset_id)
+    async def imports(
+        request: Request,
+        dataset_id: int,
+        version: Annotated[int | None, Query(ge=1)] = None,
+    ):
+        dataset = dataset_for(request, dataset_id, version)
         return [
             dict(row)
             for row in storage().db.execute(
-                "SELECT * FROM imports WHERE dataset_id=? ORDER BY version DESC",
-                (dataset_id,),
+                "SELECT * FROM imports WHERE dataset_id=? AND version<=? ORDER BY version DESC",
+                (dataset_id, version if version is not None else dataset["version"]),
             )
         ]
 

@@ -133,3 +133,87 @@ def test_invalid_rows_conflicts_and_excel_json_formats():
         assert "daylight-saving" in ambiguous["errors"][0]["message"]
         assert upload(client, b"bad", "broken.xlsx").status_code == 422
         assert upload(client, b"x" * 1_048_577).status_code == 413
+
+
+def test_invalid_times_cannot_commit_or_collapse_into_a_duplicate():
+    data = (
+        b"id,time,origin,destination\n"
+        b"a,2026-01-05T08:00:00.123456Z,0,2\n"
+        b"a,2026-01-05T08:00:00.1234567Z,0,2\n"
+        b"b,2026-01-05T08:00+00:60,0,2\n"
+    )
+    with TestClient(create_app()) as client:
+        client.get("/api/view")
+        preview = upload(client, data).json()
+        assert [error["row"] for error in preview["errors"]] == [3, 4]
+        assert preview["duplicates"] == 0
+        assert upload(client, data, token=preview["token"]).status_code == 422
+        assert client.get("/api/datasets").json() == []
+
+
+def test_json_never_overwrites_an_event_id_or_infers_from_invalid_direction():
+    data = b"""[
+        {"id":"a","id":"b","time":"2026-01-05T08:00Z","origin":0,"destination":2},
+        {"id":"c","time":"2026-01-05T08:00Z","origin":0,"destination":2,"direction":false}
+    ]"""
+    with TestClient(create_app()) as client:
+        client.get("/api/view")
+        result = upload(client, data, "events.json").json()
+        assert [error["row"] for error in result["errors"]] == [1, 2]
+        assert result["added"] == 0
+
+
+def test_import_version_is_reproducible_across_restart_and_formats(tmp_path):
+    import json
+    from zipfile import ZipFile
+
+    path = tmp_path / "version.sqlite"
+    with TestClient(create_app(database=path)) as client:
+        initial = client.get("/api/view").json()
+        key = client.cookies["floorcast"]
+        first = upload(client).json()
+        saved = upload(client, token=first["token"]).json()
+        url = f"/api/datasets/{saved['id']}"
+        prior = client.get(url).json()
+        extra = (
+            b'[{"id":"c","time":"2026-01-05T10:00+0530","floor":1,"direction":"down"}]'
+        )
+        pending = upload(client, extra, "extra.json").json()
+        result = upload(client, extra, "extra.json", pending["token"]).json()
+        assert result["version"] == 2
+        assert upload(client, extra, "extra.json", pending["token"]).status_code == 409
+    with TestClient(create_app(database=path)) as client:
+        client.cookies.set("floorcast", key)
+        assert client.get(url + "?version=1").json() == prior
+        assert client.get(url + "?version=3").status_code == 404
+        assert client.get(url + "?version=0").status_code == 422
+        rows = client.get(url).json()
+        assert [r["version"] for r in rows] == [1, 1, 2]
+        assert rows[-1]["import_sha256"] == pending["sha256"]
+        assert rows[-1]["observed_at"] == "2026-01-05T04:30:00.000000Z"
+        for kind in ("csv", "xlsx", "json"):
+            body = client.get(url + f"?version=1&format={kind}").content
+            check = upload(client, body, "again." + kind).json()
+            assert (check["added"], check["duplicates"], check["error_count"]) == (
+                0,
+                2,
+                0,
+            )
+        archive = client.get(url + "/study.zip?version=1")
+        with ZipFile(io.BytesIO(archive.content)) as package:
+            study = json.loads(package.read("study.json"))
+            assert study["archive"]["version"] == 1 and study["row_count"] == 2
+            assert (
+                package.read("calls.csv")
+                == client.get(url + "?version=1&format=csv").content
+            )
+        assert client.get(url + "/study.zip?version=3").status_code == 404
+        assert len(client.get(url + "/imports").json()) == 2
+        history = client.get(url + "/imports?version=1").json()
+        assert len(history) == 1 and history[0]["sha256"] == first["sha256"]
+        client.put(
+            "/api/config",
+            json={"revision": initial["revision"], "scenario": initial["scenario"]},
+        ).raise_for_status()
+        assert upload(client).status_code == 422
+        assert client.get(url + "?version=1").json() == prior

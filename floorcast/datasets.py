@@ -71,15 +71,19 @@ def batches(headers: Iterable, rows: Iterable, first: int):
             yield number, list(zip(headers, values, strict=False))
 
 
+class _ObjectPairs(list):
+    """Keep repeated JSON keys visible to the shared column conflict check."""
+
+
 def read_rows(filename: str, content: bytes) -> list:
     extension = Path(filename).suffix.lower()
     if extension == ".json":
-        rows = json.loads(content.decode("utf-8-sig"))
-        if not isinstance(rows, list) or len(rows) > MAX_ROWS:
+        rows = json.loads(content.decode("utf-8-sig"), object_pairs_hook=_ObjectPairs)
+        if type(rows) is not list or len(rows) > MAX_ROWS:
             raise ValueError(f"Expected a JSON array of up to {MAX_ROWS} objects")
-        if any(not isinstance(row, dict) or len(row) > 64 for row in rows):
+        if any(not isinstance(row, _ObjectPairs) or len(row) > 64 for row in rows):
             raise ValueError("Each JSON row must be an object with at most 64 fields")
-        return [(number, list(row.items())) for number, row in enumerate(rows, 1)]
+        return list(enumerate(rows, 1))
     if extension == ".csv":
         reader = csv.reader(io.StringIO(content.decode("utf-8-sig")), strict=True)
         return list(batches(next(reader, []), reader, 2))
@@ -117,9 +121,18 @@ def read_rows(filename: str, content: bytes) -> list:
 
 def normalize_time(value, zone: ZoneInfo | None) -> str:
     if isinstance(value, str):
-        if "T" not in value and " " not in value.strip():
-            raise ValueError("Timestamp must include a date and time")
-        value = datetime.fromisoformat(value.strip())
+        value = value.strip()
+        # fromisoformat alone carries offset minutes and drops sub-microseconds.
+        if not re.fullmatch(
+            r"[0-9]{4}-?[0-9]{2}-?[0-9]{2}[T ][0-9]{2}:?[0-9]{2}"
+            r"(?::?[0-9]{2}(?:[.,][0-9]{1,6})?)?"
+            r"(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)?",
+            value,
+        ):
+            raise ValueError(
+                "Use a date and time with a valid offset or local zone and at most six fractional digits"
+            )
+        value = datetime.fromisoformat(value)
     if not isinstance(value, datetime):
         raise TypeError("Expected an ISO 8601 timestamp or Excel datetime")
     if value.tzinfo is None:
@@ -161,7 +174,9 @@ def normalize(fields: dict, floors: tuple[int, ...], zone: ZoneInfo | None) -> d
     destination = (
         None if destination in (None, "") else integer(destination, "Destination")
     )
-    direction = fields.get("direction") or ""
+    direction = fields.get("direction")
+    if direction is None:
+        direction = ""
     if not isinstance(direction, str):
         raise TypeError("Direction must be up or down")
     direction = direction.strip().lower()
@@ -215,6 +230,7 @@ def preview(
         OverflowError,
         TypeError,
         IndexError,
+        RecursionError,
         SyntaxError,
         UnicodeError,
         csv.Error,

@@ -187,3 +187,15 @@ def test_archive_metadata_bound_to_study(study, key):
     template["archive"][key] += 1
     with pytest.raises(ValueError, match="Configuration mismatch"):
         observed(json.dumps(template).encode(), data, uptime=log())
+
+
+def test_coverage_distinguishes_quiet_minutes_from_missing_minutes(study):
+    template, data = study
+    # Only the first 20 minutes contain calls. Minute 21 is silent.
+    manifest = json.dumps(template).encode()
+    quiet = observed(manifest, data, uptime=log(end=21), check_only=True)
+    missing = observed(manifest, data, uptime=log(end=20), check_only=True)
+    assert quiet["observed_minutes"] == [21] * 7
+    assert missing["observed_minutes"] == [20] * 7
+    assert quiet["horizons"]["1"]["test"]["complete"] == 21
+    assert missing["horizons"]["1"]["test"]["complete"] == 20
