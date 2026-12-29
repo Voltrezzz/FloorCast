@@ -82,7 +82,7 @@ In automatic or hybrid mode, **Simulate feed outage** marks the building's obser
 
 ### Inspect and import data
 
-Open **Data archive** in the header. **Simulation runs** shows observed events, supports floor and origin filters, and exports the event trace and its scenario revision. **Imported datasets** shows source versions, normalized rows, and import history, with CSV, JSON and Excel exports. Archive a dataset before replacing observations for the same source. Archived rows remain available.
+Open **Data archive** in the header. **Simulation runs** shows observed events, supports floor and origin filters, and exports the event trace and its scenario revision. **Imported datasets** shows source versions, normalized rows, and import history, with CSV, JSON and Excel exports. Use **Through version** to review and download all batches up to a selected import. Archive a dataset before replacing observations for the same source. Archived rows remain available.
 
 Give each source record a stable event ID. Upload CSV, JSON objects, or the first worksheet of an Excel `.xlsx` file. For example, a CSV row can use these headers and values.
 

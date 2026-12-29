@@ -167,3 +167,9 @@ The inspector filters service rows first and counts distinct parent IDs in the r
 ## Draft validation for scenario export
 
 POST `/api/config/validate` accepts Scenario v1 and returns the normalized scenario or HTTP 422 with field errors. It has no database or simulator side effects. Hosted authentication and origin checks apply to all roles. The route requires no mutation key. PUT `/api/config` still enforces operator access, revision checks, session history ownership and runtime demand limits. Scenario files carry a history reference only. A different session may need its own matching import.
+
+## Reproducing a dataset version
+
+GET `/api/datasets/{id}`, its `/imports` route and its `/study.zip` route accept an optional positive integer `version`. Omitting it selects the latest version. A request for version N includes all observations or imports from 1 through N. A version above the dataset head returns 404. Zero and negative versions return 422. For paginated reads, supply the same version on every page. The study package pins the selected version and the dataset's original scenario revision. Archived sources remain accessible to their owner.
+
+Text timestamps use calendar dates, hours and minutes, optional seconds with up to six fractional digits, and a valid offset or a supplied local timezone. For example, 2026-01-05T10:00+0530 and 2026-01-05T04:30Z describe one instant. The importer rejects offset minutes above 59 and precision beyond microseconds before deduplication. Duplicate recognized JSON keys and aliases for the same column cause a row error. A missing or null direction can be inferred from a valid destination. Boolean and numeric directions are invalid.

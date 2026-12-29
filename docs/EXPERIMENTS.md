@@ -270,3 +270,14 @@ Run `.venv/bin/python -m pytest -q tests/test_profiles.py` and, after building, 
 For each preset and each seed from 0 through 19, change only the dispatch policy on the serialized scenario. Compare the complete generated request tuple to the original for group, nearest, directional and FCFS. All 560 comparisons matched. These test exogenous demand only. In a separate residential check, marking L5 staff-only led to 20 rejected requests and 124 delivered passengers. The residential generator retains intended trips, including inaccessible routes. The eligibility filter rejected every affected public party before assignment.
 
 The seed 73 regression edits the basement, fleet and schedule before serialization and checks all three demand modes. The browser test imports a hospital configuration with seven fractional fields, exercises hidden-field validation, edits the rate and compares the download and re-imported scenario to the expected values.
+
+## Correction Phase 4 • observation integrity and snapshot recovery
+
+Reproduce with `.venv/bin/python -m pytest -q tests/test_datasets.py tests/test_field_study.py tests/test_postgres.py` using a disposable FLOORCAST_TEST_POSTGRES database. All observations in these checks are generated fixtures.
+
+- A two-call CSV became version 1. A JSON append added a third call at version 2. After reopening SQLite the selected v1 read retained the original rows, IDs and source digest. Its CSV, JSON and Excel previews each returned two exact duplicates, zero additions and zero errors. The study ZIP contained the exact same unfiltered CSV. A separate PostgreSQL restart check recovered one original row at v1 and two at v2.
+- A timestamp with seven fractional digits previously collapsed onto an existing microsecond timestamp. An invalid +00:60 offset was accepted. Both rows now fail preview and block the entire commit. Duplicate recognized JSON keys and a boolean direction also produce row errors.
+- Seven synthetic weekly windows each contained calls in the first 20 minutes. Extending independently recorded uptime to include the silent minute immediately afterward increased the count of covered minutes from 20 to 21 per window. In the test split the one-minute complete target count also changed from 20 to 21. The input calls were identical.
+- A versioned export may exceed the upload limit. Independent review verified a 2,001-row CSV needed splitting. Keep each re-import within both 2,000 rows and 1 MiB. The dataset cap is 10,000 observations.
+
+These tests check data handling. No measured building performance follows from them.

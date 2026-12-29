@@ -127,3 +127,7 @@ Replace the single-trip Pages recording with a two-car trace from Viewer. Retain
 ## Reuse scenario validation for portable drafts
 
 Fixed browser steps blocked valid decimal settings imported from the API. Keep unit steps on integers and permit fractional values within the schema bounds for continuous inputs. Native form validation covers mounted fields only. The editor also sends the full draft through the existing Scenario validator before download, catching hidden invalid values and conflicting time windows. This adds one same-origin request and requires a connected backend at export time.
+
+## Reproduce observation snapshots by import version
+
+Use the existing cumulative import ledger to reconstruct any previously accepted dataset prefix. Pin the same version in browser requests, downloads and study manifests. A fresh request without the parameter keeps the original latest-version behavior. This reuses the stored rows and requires no migration. Validate timestamp precision and preserve JSON key pairs through mapping so malformed records cannot silently change identities before conflict checks.

@@ -170,3 +170,7 @@ The Pages build uses scripts/pages_replay.py to run the existing manual viewer a
 ## Portable scenario drafts
 
 The live editor permits decimal inputs where the Scenario model accepts continuous quantities. Integer controls retain a step of one. Export checks visible form constraints and submits the entire draft to the same schema used by the configuration endpoint. This catches invalid values in hidden panels and overlapping schedule windows. All authenticated roles can validate their own draft through the same-origin POST endpoint. The handler only returns the normalized payload, so it requires no database write reservation. Import uses the existing revision-checked configuration path. Apply performs runtime demand generation and history lookup.
+
+## Dataset snapshot reads
+
+The archive resolves dataset ownership and the requested version before reading rows. Browser pagination, filtered downloads, provenance and study packages use a common version boundary. Each snapshot includes all additions through that version. The study package rebuilds the complete CSV and binds its digest to the source scenario revision and selected version. Imported calls supply arrival observations. Independent uptime records establish the minutes that can be counted as quiet.

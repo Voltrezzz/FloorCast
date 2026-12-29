@@ -1,3 +1,21 @@
+# Correction Phase 4 • data engineering
+
+**Complete locally on main.** Backend 97555bc and archive UI 6780441. The previous importer silently accepted malformed offsets, discarded excess fractional seconds or repeated JSON fields, and inferred direction from invalid values. Regression tests reproduced each issue. Explicit version selection now reconstructs earlier cumulative snapshots for the archive, history, filtered exports and study bundles. Independent review identified a filter reset after append. A mobile test reproduced it and verified the correction.
+
+**Validation** The final bash scripts/check.sh passed dependency lock, Ruff, formatting, 266 Python tests including SQLite and PostgreSQL, TypeScript, 15 frontend tests, production build and 19 live browser tests. Local bash scripts/check-hosted.sh verified HTTPS, WSS and PostgreSQL. bash scripts/build-pages.sh and the Pages Playwright configuration passed one static replay test. No final failures or skips. Vite still warns about chunk size. See EXPERIMENTS.md for the generated fixtures and coverage evidence.
+
+**Limits** The importer accepts 2,000 rows and 1 MiB per upload. A larger cumulative export needs splitting for re-import. Existing stored observations retain their original normalized values. No new field data or external deployment.
+
+**Study** Follow the preview and commit path in floorcast/datasets.py and version filtering in floorcast/archive_api.py. Cumulative versions avoid copying every row for each snapshot and require a consistent version across all reads.
+
+1. Why can timestamp rounding conceal a conflicting event?
+2. What changes between preview and commit invalidate a confirmation?
+3. Why does an empty minute require independent uptime evidence?
+
+**Exercise** Append a third batch, fetch version 2 one row per page and compare its ordered IDs with a single unfiltered version 2 read.
+
+**Next** Phase 5 multi-elevator scheduling with Astra Medium for review. Start with effective policy and engine comparisons in HANDOVER.md.
+
 # Correction Phase 3 • configurable buildings
 
 **Complete locally on main.** Backend and preset tests a369ec3, editor and browser checks e5087af. The live editor blocked reapplying seven valid fractional values in an imported hospital scenario. Continuous inputs now follow schema bounds. Independent review identified a second issue where selecting Manual hid invalid fields. Export now checks the complete draft with the server before download.
