@@ -6,7 +6,7 @@ from math import log
 
 from .clock import milliseconds
 from .config import Category, Floor, Learning
-from .learning import MINUTE, VERSION, Counts, DemandModel, Forecast
+from .learning import MINUTE, Counts, DemandModel, Forecast
 
 MINUTE_MS = 60_000
 HistoryRows = tuple[tuple[datetime, int], ...]
@@ -161,7 +161,7 @@ class LiveForecast:
             "calls_per_minute": rate,
             "count_sd": forecast.count_sd,
             "floors": [asdict(f) for f in forecast.floors],
-            "version": VERSION,
+            "version": self.model.settings.version,
             "observed_calls": self.model.calls + sum(self.pending),
             "historical_calls": self.model.historical,
             "minutes": self.model.exposure,

@@ -1,6 +1,7 @@
 """Causal, per-building statistical forecasts from observable call origins."""
 
 from collections import deque
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from math import sqrt
@@ -36,6 +37,31 @@ class Slot:
     origins: list[float]
     calls: float = 0
     exposure: float = 0
+
+
+@dataclass
+class RecurringSlot(Slot):
+    # Whole calendar days since the local epoch, independent of observation gaps.
+    seeded: list[float] | None = None
+    day: int = 0
+    anomaly: str | None = None
+    anomaly_day: int = 0
+
+    def weight(self, at: datetime, half_life: int) -> float:
+        days = at.toordinal() - self.day
+        return 0.5 ** (days * 1440 / half_life) if self.day else 1.0
+
+    def scale(self, weight: float) -> None:
+        self.calls *= weight
+        self.exposure *= weight
+        self.origins = [x * weight for x in self.origins]
+        if self.seeded is not None:
+            self.seeded = [x * weight for x in self.seeded]
+
+
+def _bin(at: datetime) -> int:
+    # Match the same five local minutes across weekdays or across weekend days.
+    return (int(at.weekday() >= 5) * 1440 + at.hour * 60 + at.minute) // WINDOW
 
 
 def _slot(at: datetime) -> int:
@@ -112,6 +138,7 @@ class DemandModel:
         *,
         category: Category = "residential",
     ):
+        self.recurring = settings.version == "demand-v2"
         self.category = category
         self.floors = floors
         self.settings = settings
@@ -123,6 +150,16 @@ class DemandModel:
         self._decay = 0.5 ** (1 / settings.half_life_minutes)
 
     def _get_slot(self, at: datetime) -> Slot:
+        if self.recurring:
+            key = _bin(at)
+            if key not in self.slots:
+                self.slots[key] = RecurringSlot([0.0] * len(self.floors))
+            slot = self.slots[key]
+            assert isinstance(slot, RecurringSlot)
+            if slot.day != at.toordinal():
+                slot.scale(slot.weight(at, self.settings.half_life_minutes))
+                slot.day = at.toordinal()
+            return slot
         key = _slot(at)
         if key not in self.slots:
             self.slots[key] = Slot([0.0] * len(self.floors))
@@ -133,7 +170,12 @@ class DemandModel:
         if self.exposure or (self.cutoff is not None and at < self.cutoff):
             raise ValueError("History must be chronological and precede live learning")
         index = tuple(f.number for f in self.floors).index(origin)
-        self._get_slot(at).origins[index] += 1
+        slot = self._get_slot(at)
+        slot.origins[index] += 1
+        if isinstance(slot, RecurringSlot):
+            if slot.seeded is None:
+                slot.seeded = [0.0] * len(self.floors)
+            slot.seeded[index] += 1
         self.historical += 1
         self.cutoff = at
 
@@ -149,6 +191,15 @@ class DemandModel:
         ):
             raise ValueError("Expected one nonnegative integer count per floor")
 
+    def _evidence(self, at: datetime) -> Iterator[tuple[Slot, float]]:
+        if self.recurring:
+            slot = self.slots.get(_bin(at))
+            if isinstance(slot, RecurringSlot):
+                yield slot, slot.weight(at, self.settings.half_life_minutes)
+        else:
+            for key, slot in self.slots.items():
+                yield slot, _weight(key, _slot(at))
+
     def predict(self, at: datetime, pending: Counts | None = None) -> Forecast:
         self._check_time(at)
         if pending is None:
@@ -158,12 +209,21 @@ class DemandModel:
         informative = settings.cold_start == "prior"
         evidence = [float(n) for n in pending]
         calls = exposure = 0.0
-        for key, slot in self.slots.items():
-            w = _weight(key, _slot(at))
+        for slot, w in self._evidence(at):
             exposure += w * slot.exposure
             calls += w * slot.calls
             for index, n in enumerate(slot.origins):
                 evidence[index] += w * n
+
+        if self.recurring and exposure < WINDOW and len(self.recent) >= WINDOW:
+            # A new run has no comparable days yet. Substitute the contiguous
+            # recent window for sparse rate evidence. Never add overlapping bins.
+            recent = [
+                sum(col) for col in zip(*(c for _, c in self.recent), strict=True)
+            ]
+            calls, exposure = sum(recent), len(self.recent)
+            if sum(evidence) == sum(pending):
+                evidence = [n + p for n, p in zip(recent, pending, strict=True)]
 
         mass = sum(evidence)
         # Pure mode abstains before evidence, then uses Jeffreys smoothing.
@@ -213,6 +273,62 @@ class DemandModel:
         for i, n in enumerate(counts):
             slot.origins[i] += n
 
+    def _recurring_update(self, at: datetime, counts: Counts) -> None:
+        slot = self._get_slot(at)
+        assert isinstance(slot, RecurringSlot)
+        slot.exposure += 1
+        slot.calls += sum(counts)
+        for i, n in enumerate(counts):
+            slot.origins[i] += n
+        if at.minute % WINDOW != WINDOW - 1 or len(self.recent) < WINDOW:
+            return
+
+        # recent is cleared on gaps. Remove this complete block from the totals
+        # before comparing it with earlier days at the same time.
+        rows = [row for _, row in list(self.recent)[-WINDOW:]]
+        current = [sum(col) for col in zip(*rows, strict=True)]
+        past_minutes = slot.exposure - WINDOW
+        if past_minutes < WINDOW:
+            return
+        past_calls = slot.calls - sum(current)
+        expected = WINDOW * past_calls / past_minutes
+        observed = sum(current)
+        anomaly = None
+        if abs(observed - expected) > 3 * sqrt(observed + expected):
+            anomaly = "rise" if observed > expected else "fall"
+        elif min(observed, past_calls) >= MIN_CALLS:
+            differences = [
+                n / observed - (total - seeded - n) / past_calls
+                for n, total, seeded in zip(
+                    current,
+                    slot.origins,
+                    slot.seeded or [0.0] * len(current),
+                    strict=True,
+                )
+            ]
+            if sum(map(abs, differences)) / 2 >= 0.5:
+                anomaly = f"origin-{differences.index(max(differences))}"
+
+        # Two consecutive comparable days must agree. Monday follows Friday,
+        # and Saturday follows Sunday of the previous weekend.
+        gap = {0: 3, 5: 6}.get(at.weekday(), 1)
+        if anomaly and anomaly == slot.anomaly and slot.day - slot.anomaly_day == gap:
+            self.shifts += 1
+            self.cooldown = WINDOW
+            # Retain one block of historical exposure in the affected bin.
+            scale = WINDOW / past_minutes
+            if slot.seeded is not None:
+                slot.seeded = [n * scale for n in slot.seeded]
+            slot.exposure = 2 * WINDOW
+            slot.calls = observed + past_calls * scale
+            slot.origins = [
+                n + (total - n) * scale
+                for n, total in zip(current, slot.origins, strict=True)
+            ]
+            anomaly = None
+        slot.anomaly = anomaly
+        slot.anomaly_day = slot.day
+
     def update(self, at: datetime, counts: Counts | None) -> None:
         self._check_time(at)
         if counts is not None:
@@ -226,7 +342,9 @@ class DemandModel:
         self.calls += sum(counts)
         self.recent.append((at, counts))
         self.cooldown = max(0, self.cooldown - 1)
-        if not self.cooldown and _shift(self.recent):
+        if self.recurring:
+            self._recurring_update(at, counts)
+        elif not self.cooldown and _shift(self.recent):
             self.shifts += 1
             self.cooldown = WINDOW
             self.slots.clear()
@@ -238,7 +356,7 @@ class DemandModel:
 
     def parameters(self) -> dict:
         return {
-            "version": VERSION,
+            "version": self.settings.version,
             "cutoff": self.cutoff.isoformat() if self.cutoff else None,
             "slots": {str(key): asdict(slot) for key, slot in self.slots.items()},
             "recent": [

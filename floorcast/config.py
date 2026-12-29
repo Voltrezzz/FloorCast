@@ -188,15 +188,31 @@ class History(Settings):
     timezone: Label = "UTC"
 
 
+RUSH_HALF_LIFE = 28 * 24 * 60
+
+
 class Learning(Settings):
+    # Omit legacy defaults so historical config digests and exports stay stable.
+    version: Literal["demand-v1", "demand-v2"] = Field(
+        default="demand-v1", exclude_if=lambda v: v == "demand-v1"
+    )
     cold_start: Literal["pure", "prior"] = "pure"
     prior_strength: float = Field(default=3, ge=0.1, le=100)
     prior_calls_hour: float = Field(default=30, ge=0.1, le=6000)
-    half_life_minutes: int = Field(default=30, ge=1, le=1440)
+    half_life_minutes: int = Field(
+        default_factory=lambda data: (
+            RUSH_HALF_LIFE if data["version"] == "demand-v2" else 30
+        ),
+        ge=1,
+        le=RUSH_HALF_LIFE,
+    )
     history: History | None = None
 
 
 class Parking(Settings):
+    horizon_version: Literal["horizon-v1", "horizon-v2"] = Field(
+        default="horizon-v1", exclude_if=lambda v: v == "horizon-v1"
+    )
     policy: Literal["last", "lobby", "immediate", "fixed", "adaptive", "horizon"] = (
         "last"
     )

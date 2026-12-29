@@ -1,7 +1,7 @@
 """Idle-car planning over public forecasts and projected fleet positions."""
 
 from dataclasses import dataclass
-from math import expm1, isclose, isfinite
+from math import expm1, isclose, isfinite, log1p
 
 from .config import Parking
 from .learning import Forecast
@@ -188,6 +188,20 @@ def _usable_projection(f: Forecast) -> bool:
     return mass <= 1 or isclose(mass, 1)
 
 
+def arrival_chance(rate: float, count_sd: float, scale: float = 1.0) -> float:
+    """Probability of at least one call under the model's Gamma-Poisson law."""
+    # Predictive count variance = mean + uncertainty in the underlying rate.
+    # With no estimated excess variance the limit is the ordinary Poisson law.
+    if rate <= 0:
+        return 0.0
+    dispersion = scale * max(0.0, count_sd * count_sd - rate) / rate
+    if not isfinite(dispersion):
+        return 0.0
+    if dispersion == 0:
+        return -expm1(-rate)
+    return -expm1(-rate * (log1p(dispersion) / dispersion))
+
+
 def choose_horizon(
     settings: Parking,
     car: Position,
@@ -204,7 +218,10 @@ def choose_horizon(
     targets = [t for t in car.stops if t != car.floor and t not in reserved]
     if not targets:
         return Decision(None, hold, gate="no_target")
-    chances = [-expm1(-max(0, f.calls_per_minute - f.count_sd)) for f in outlook]
+    if settings.horizon_version == "horizon-v2":
+        chances = [arrival_chance(f.calls_per_minute, f.count_sd) for f in outlook]
+    else:
+        chances = [-expm1(-max(0, f.calls_per_minute - f.count_sd)) for f in outlook]
     if not any(chances):
         return Decision(None, hold, gate="zero_rate")
     best = Decision(None, hold, gate="nonpositive_saving")
