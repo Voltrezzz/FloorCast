@@ -23,6 +23,14 @@ type Call = {
 };
 type Stats = Record<string, number | null>;
 export type Run = {
+  effective?: {
+    dispatch: string;
+    engine: string;
+    sweep_to_terminal: boolean;
+    parking: string;
+    sensors: boolean;
+    lobby: boolean;
+  };
   seed: number;
   policy: string;
   events: string;

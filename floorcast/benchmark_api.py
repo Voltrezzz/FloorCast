@@ -124,6 +124,7 @@ def register_benchmarks(
                     "policy": r["policy"],
                     "withdrawal": bool(data["manifest"]["withdrawal"])
                     and group == "runs",
+                    **r.get("effective", {}),
                     **r["metrics"],
                 }
                 for group in ("runs", "healthy")

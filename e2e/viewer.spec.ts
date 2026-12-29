@@ -559,9 +559,19 @@ test("paired reports survive reload and replay on mobile", async ({ page }) => {
   await open();
   const panel = page.getByRole("dialog", { name: "Benchmarks" });
   await panel.getByLabel("Seeds").fill("17,42");
+  await panel.getByRole("checkbox", { name: "nearest", exact: true }).uncheck();
+  await panel
+    .getByRole("combobox", { name: "Group and parking cabin service" })
+    .selectOption("collective");
   await panel.getByRole("button", { name: "Run comparison" }).click();
   await expect(panel.getByText("95% interval")).toBeVisible();
   await panel.getByRole("button", { name: "adaptive · 42" }).click();
+  await expect(
+    panel.getByText("Changed · parking", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText(/Configured dispatch · group · Shared cabin · Parking · adaptive/),
+  ).toBeVisible();
   await panel.getByLabel("Breakdown").selectOption("Route");
   await expect(panel.locator("caption")).toContainText("destination");
   await expect(panel.getByRole("link", { name: "Metrics CSV" })).toBeVisible();

@@ -8,7 +8,16 @@ type Difference = {
   pairs: number;
   ci95: number[] | null;
 };
-type Comparison = Record<string, Difference>;
+const metrics = [
+  "wait_ms",
+  "p95_ms",
+  "empty_floors",
+  "unserved_people",
+  "energy_proxy",
+  "throughput",
+] as const;
+type Metric = (typeof metrics)[number];
+type Comparison = Record<Metric, Difference>;
 type Report = {
   manifest: {
     scenario: Scenario;
@@ -18,7 +27,7 @@ type Report = {
   };
   runs: Run[];
   healthy: Run[];
-  comparisons: (Comparison & { policy: string })[];
+  comparisons: (Comparison & { policy: string; changed?: string[] })[];
   maintenance_effect: Comparison | null;
   timing: { mean_dispatch_us: number | null }[];
 };
@@ -61,7 +70,7 @@ async function request(url: string, body?: unknown) {
 
 function Results({ data: d }: { data: Report }) {
   const [index, select] = useState(0);
-  const [metric, choose] = useState("wait_ms");
+  const [metric, choose] = useState<Metric>("wait_ms");
   const runs = [...d.runs, ...d.healthy];
   const r = runs[index];
   const label = (i: number) =>
@@ -69,11 +78,21 @@ function Results({ data: d }: { data: Report }) {
     " · " +
     runs[i].seed +
     (i >= d.runs.length ? " · healthy" : "");
-  function difference(name: string, stats: Comparison) {
+  function difference(name: string, stats: Comparison, changed?: string[]) {
     const m = stats[metric];
     return (
       <tr key={name}>
-        <th>{name}</th>
+        <th>
+          {name}
+          {changed && (
+            <div className="detail">
+              {changed.length
+                ? "Changed · " +
+                  changed.map((key) => key.replaceAll("_", " ")).join(", ")
+                : "Same settings"}
+            </div>
+          )}
+        </th>
         <td>{fmt(m.delta)}</td>
         <td>{m.ci95?.map(fmt).join(" to ") ?? "—"}</td>
         <td>{m.pairs}</td>
@@ -85,15 +104,8 @@ function Results({ data: d }: { data: Report }) {
       <h3>{d.manifest.scenario.building.name} · simulated results</h3>
       <label>
         Paired change from {d.manifest.policies[0]}
-        <select value={metric} onChange={(e) => choose(e.target.value)}>
-          {[
-            "wait_ms",
-            "p95_ms",
-            "empty_floors",
-            "unserved_people",
-            "energy_proxy",
-            "throughput",
-          ].map((k) => (
+        <select value={metric} onChange={(e) => choose(e.target.value as Metric)}>
+          {metrics.map((k) => (
             <option key={k} value={k}>
               {k.replaceAll("_", " ")}
             </option>
@@ -111,7 +123,7 @@ function Results({ data: d }: { data: Report }) {
             </tr>
           </thead>
           <tbody>
-            {d.comparisons.map((c) => difference(c.policy, c))}
+            {d.comparisons.map((c) => difference(c.policy, c, c.changed))}
             {d.maintenance_effect &&
               difference(
                 "Withdrawal vs healthy · " + d.manifest.policies.at(-1),
@@ -122,7 +134,8 @@ function Results({ data: d }: { data: Report }) {
       </div>
       <p>
         Positive means higher. Wait comparisons require identical served calls.
-        Intervals need at least two seeds. Energy is a travel proxy.
+        A parking-only comparison changes just parking. Intervals need at least
+        two seeds. Energy is a travel proxy.
       </p>
       <div className="scroll">
         <table>
@@ -159,6 +172,23 @@ function Results({ data: d }: { data: Report }) {
         </table>
       </div>
       <h3>{label(index)}</h3>
+      {r.effective && (
+        <p>
+          Configured dispatch · {r.effective.dispatch} ·{" "}
+          {r.effective.engine === "collective"
+            ? "Shared cabin"
+            : "One party per trip"}
+          {r.effective.sweep_to_terminal && " · Terminal sweep"} · Parking ·{" "}
+          {r.effective.parking} · Sensors ·{" "}
+          {r.effective.sensors
+            ? r.effective.lobby
+              ? "On with lobby"
+              : "On without lobby"
+            : "Off"}
+          {r.effective.sensors &&
+            " · Missing telemetry can trigger priority and car ID fallback."}
+        </p>
+      )}
       <p>
         Mean dispatch time · {fmt(d.timing[index].mean_dispatch_us)} μs on this
         host
@@ -174,6 +204,7 @@ function Results({ data: d }: { data: Report }) {
 
 export function Benchmarks({ scenario }: { scenario: Scenario }) {
   const [building, setBuilding] = useState("hospital");
+  const [engine, setEngine] = useState("");
   const [seeds, setSeeds] = useState("17,42,91");
   const [selected, setSelected] = useState(["nearest", "group", "adaptive"]);
   const [train, setTrain] = useState(5),
@@ -207,8 +238,8 @@ export function Benchmarks({ scenario }: { scenario: Scenario }) {
             : await request("/api/presets/" + building);
         const third = s.demand.minutes * 20000;
         body = {
-          version: 3,
-          scenario: s,
+          version: 4,
+          scenario: engine ? { ...s, building: { ...s.building, engine } } : s,
           seeds: seeds.split(",").map(Number),
           policies: selected,
           train_minutes: train,
@@ -267,6 +298,14 @@ export function Benchmarks({ scenario }: { scenario: Scenario }) {
             </select>
           </label>
           <label>
+            Group and parking cabin service
+            <select value={engine} onChange={(e) => setEngine(e.target.value)}>
+              <option value="">Use building setting</option>
+              <option value="legacy">One party per trip</option>
+              <option value="collective">Shared cabin</option>
+            </select>
+          </label>
+          <label>
             Seeds
             <input value={seeds} onChange={(e) => setSeeds(e.target.value)} />
           </label>
@@ -317,7 +356,9 @@ export function Benchmarks({ scenario }: { scenario: Scenario }) {
         </label>
         <p>
           Baseline · {selected[0] ?? "Choose policies"}. Use fresh automatic or
-          hybrid demand. Congestion enables sensors for all runs.
+          hybrid demand. Congestion enables sensors for all runs. Collective,
+          LOOK and SCAN use shared cabins. FCFS, nearest and directional serve
+          one party per trip.
         </p>
         <div className="editor-row">
           <button disabled={selected.length < 2} onClick={() => load()}>

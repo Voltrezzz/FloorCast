@@ -38,7 +38,7 @@ Seed = Annotated[int, Field(ge=0, le=2**32 - 1)]
 
 
 class Manifest(Settings):
-    version: Literal[1, 2, 3] = 1
+    version: Literal[1, 2, 3, 4] = 1
     scenario: Scenario
     seeds: tuple[Seed, ...] = Field(
         default=(17, 42, 91), strict=False, min_length=1, max_length=20
@@ -171,6 +171,7 @@ def trial(
             role=r.role,
             group=r.group,
             urgent=r.urgent,
+            load_kg=r.load_kg,
         )
     trace = []
     minutes = []
@@ -245,6 +246,16 @@ def trial(
         observation_end=horizon if spec.version >= 2 else None,
         portion_reasons=spec.version >= 3,
     )
+    if spec.version >= 4:
+        # Report the settings actually supplied to this simulation, after overrides.
+        result["effective"] = {
+            "dispatch": building.policy,
+            "engine": building.engine,
+            "sweep_to_terminal": building.sweep_to_terminal,
+            "parking": parking.policy,
+            "sensors": sensors.enabled,
+            "lobby": sensors.lobby,
+        }
     result["metrics"].update(
         forecast_mae=scores.summary()["mae"],
         forecast_rmse=mean(squared) ** 0.5 if squared else None,
@@ -281,10 +292,18 @@ def run(spec: Manifest, timing: list | None = None) -> dict:
         timing.extend(reference_timing)
     last = [r for r in runs if r["policy"] == spec.policies[-1]]
     baseline = [r for r in runs if r["policy"] == spec.policies[0]]
-    comparisons = [
-        {"policy": p, **compare(baseline, [r for r in runs if r["policy"] == p])}
-        for p in spec.policies[1:]
-    ]
+    comparisons = []
+    for policy in spec.policies[1:]:
+        contender = [r for r in runs if r["policy"] == policy]
+        comparison = {"policy": policy, **compare(baseline, contender)}
+        if spec.version >= 4:
+            # Settings are constant across seeds within a policy.
+            comparison["changed"] = [
+                key
+                for key, value in baseline[0]["effective"].items()
+                if contender[0]["effective"][key] != value
+            ]
+        comparisons.append(comparison)
     root = Path(__file__).resolve().parents[1]
     return {
         "manifest": spec.model_dump(mode="json"),
@@ -332,7 +351,7 @@ if __name__ == "__main__":
         study = Manifest.model_validate(data.get("manifest", data))
     else:
         study = Manifest(
-            version=3,
+            version=4,
             scenario=preset(args.preset),
             train_minutes=5,
             validation_minutes=5,

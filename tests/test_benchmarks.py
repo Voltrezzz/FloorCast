@@ -94,7 +94,9 @@ def test_sensor_and_maintenance_pairs():
 def test_reports_restore_isolation_and_export(tmp_path):
     db = tmp_path / "history.db"
     path = "/api/experiments"
-    body = Manifest(scenario=preset("hospital"), seeds=(4,)).model_dump(mode="json")
+    body = Manifest(version=4, scenario=preset("hospital"), seeds=(4,)).model_dump(
+        mode="json"
+    )
     with TestClient(create_app(database=db)) as client:
         assert client.post(path, json=body).status_code == 403
         client.get("/api/view")
@@ -116,7 +118,9 @@ def test_reports_restore_isolation_and_export(tmp_path):
         client.cookies.set("floorcast", cookie)
         assert client.get(path).json()[0]["id"] == saved["id"]
         assert client.get(url).json()["runs"] == saved["runs"]
-        assert client.get(url + "?format=csv").text.startswith("seed,policy,withdrawal")
+        assert client.get(url + "?format=csv").text.startswith(
+            "seed,policy,withdrawal,dispatch,engine,sweep_to_terminal,parking,sensors,lobby"
+        )
         body["seeds"] = list(range(10))
         body["policies"].append("fixed")
         assert client.post(path, json=body).status_code == 422
