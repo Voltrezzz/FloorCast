@@ -89,7 +89,19 @@ def compact_study(data: dict) -> dict:
         policy: [r for r in data["runs"] if r["policy"] == policy]
         for policy in data["manifest"]["policies"]
     }
+    manifest = data["manifest"]
+    seeds = manifest["seeds"]
+    if len(data["runs"]) != len(seeds) * len(arms):
+        raise ValueError("Unexpected policy trial count")
     reference = arms["collective"]
+    controls = data["healthy"]
+    policy = manifest["policies"][-1]
+    expected = [(seed, policy) for seed in seeds] if manifest["withdrawal"] else []
+    if [(row["seed"], row["policy"]) for row in controls] != expected:
+        raise ValueError("Healthy controls do not match the withdrawal design")
+    effect = compare(controls, arms[policy]) if controls else None
+    if effect != data["maintenance_effect"]:
+        raise ValueError("Inconsistent withdrawal effect")
     for row in data["runs"] + data["healthy"]:
         m = row["metrics"]
         if (

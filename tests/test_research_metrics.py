@@ -139,3 +139,35 @@ def test_old_starvation_contrast_is_retained_for_replay_only():
     assert current["maintenance_effect"]["starvation"]["pairs"] == 0
     assert current["maintenance_effect"]["unserved_people"]["delta"] > 0
     assert current["maintenance_effect"]["journey_ms"]["delta"] is None
+
+
+@pytest.mark.parametrize(
+    "change", ["missing", "policy", "traffic", "seed", "effect", "extra"]
+)
+def test_compact_rejects_unverified_withdrawal_contrasts(change):
+    from scripts.validate_research import compact_study
+
+    data = run(
+        Manifest(
+            version=5,
+            scenario=scenario(),
+            policies=("collective", "nearest"),
+            seeds=(17, 42),
+            withdrawal=Withdraw(car_id="E1", reason="inspection"),
+        )
+    )
+    assert compact_study(data)["maintenance_effect"] == data["maintenance_effect"]
+    if change == "missing":
+        data["healthy"].pop()
+    elif change == "effect":
+        data["maintenance_effect"]["unserved_people"]["delta"] = -999
+    elif change == "extra":
+        data["runs"].append(dict(data["runs"][0], policy="undeclared"))
+    else:
+        data["healthy"][0][change] = {
+            "policy": "collective",
+            "traffic": "other",
+            "seed": 42,
+        }[change]
+    with pytest.raises(ValueError):
+        compact_study(data)
