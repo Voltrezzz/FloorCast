@@ -169,3 +169,7 @@ A PostgreSQL client can finish disconnecting before the server releases the advi
 ## Correction Phase 12 • presentation
 
 Generate portable HTML and PDF locally from the static build and documented synthetic results. The presentation owns no simulation state. Use the recorded 100 ms samples and server motion intervals for cabin positions. Keep generated files outside Git. Separate the five-seed office comparison from the longer study because the inputs and parking activation differ.
+
+## Final audit • preserve time and paired evidence
+
+An accepted configuration replacement closes the previous run at the request clock. Advance once before the existing save. The replacement starts at zero. During summary generation, require one healthy control per withdrawal seed using the final declared policy. Recompute the contrast against that same policy under withdrawal and reject a mismatch instead of silently rewriting the stored result.

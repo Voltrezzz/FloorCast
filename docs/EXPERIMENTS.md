@@ -427,3 +427,7 @@ The first full run failed at the immediate reopen in tests/test_fault_recovery.p
 ## Correction Phase 12 • communicating existing results
 
 Slides 8, 10 and 11 use the correction 6, 5 and 9 tables respectively. The two forecast conditions illustrate the effect of a test-week shift. Refer to correction 6 for outages and shorter horizons. The short office comparison had four horizon parking moves. The longer 100-run comparison had none. The five-rider replay is a deterministic functional example. No new trial, performance estimate or field result is implied.
+
+## Final audit • reproducibility and control integrity
+
+The 45 matched office trials were rerun. The five full v5 reports were reaggregated from 800 policy outcomes and 20 healthy controls. All six synthetic calibration summaries were recomputed from their saved trials. Results matched the archived values. See RESEARCH_AUDIT.md for the scope of each check. No independent data were added. A v5 summary now rejects missing or mismatched healthy controls, inconsistent withdrawal estimates and extra policy rows.

@@ -210,3 +210,7 @@ The field CLI reads bounded private files once per invocation. With `--require-p
 ## Presentation boundary
 
 scripts/presentation.mjs consumes the static dashboard, replay.json and three experiment tables. It packages a dashboard capture and a reduced trace in the offline slide deck. The playback control selects recorded frames and cannot schedule cars, submit calls or access the archive. No deployment or backend is needed to present.
+
+## Configuration replacement
+
+After validating the revision, the handler advances the existing viewer to the request instant before checkpointing it. A completed old run keeps its completion state. An unfinished one becomes replaced when the new run is saved. The two runs have separate time origins.

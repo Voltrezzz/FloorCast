@@ -1,3 +1,13 @@
+# Final engineering audit
+
+**Local audit complete.** Reviewed main at 50ed05c with independent review. Fixed stale archived time on configuration replacement (530aaf6), incomplete validation of paired maintenance evidence (4a762c5) and competing 3D rendering in the cross-device test (61ea991). See RESEARCH_AUDIT.md for evidence, limitations and reproduction details. No remote publication.
+
+**Validation** 336 Python tests with PostgreSQL and 15 frontend tests passed. Live browser suite passed 18/19 initially. The isolated phone transfer test passed three consecutive times after the desktop switched to 2D. The complete browser suite was not repeated after that test-only change. The staging backup and restore drill passed. The office replay matched 45 runs. Checks of 820 stored service outcomes and 120 synthetic calibration trials found no change to reported conclusions.
+
+**Study** Read floorcast/api.py, scripts/validate_research.py and the associated tests in tests/test_session_lifecycle.py and tests/test_research_metrics.py. Why is the request instant a checkpoint boundary? How can missing controls distort a paired estimate? What does a same-cluster restore leave untested? Exercise — extend the configuration test with a switch before completion and verify the old clock and replaced state. Trade-off — an extra checkpoint protects history but synchronous database latency can delay other sessions.
+
+**Next** Sol High for deployment preparation on an approved host. Review CLOUD.md, check remote divergence and distinguish Pages publication from interactive service rollout. Retain the field validation gate.
+
 # Correction Phase 12 • final presentation
 
 **Complete locally on main at e319553.** The project needed a reproducible walkthrough that separates observed simulation behavior from prospective field claims. The 12-slide portable deck includes a dashboard capture, a two-car shared pickup, architecture and decision diagrams, comparative results and limitations. See docs/presentation/README.md for speaker notes and build commands.

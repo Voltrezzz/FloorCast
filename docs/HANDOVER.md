@@ -2,11 +2,13 @@
 
 ## Current checkpoint
 
-Phase 12 presentation completed on local main. Build and deck e319553 followed by this documentation commit. Check `git log -2 --oneline` and `git status -sb`. No push or deployment. Pushing triggers public Pages. The last verified public replay was 738ad3f.
+Final engineering audit on local main. Read RESEARCH_AUDIT.md, PROGRESS.md and EXPERIMENTS.md. The two fixes are 530aaf6 for configuration replacement and 4a762c5 for withdrawal controls. Use `git log -3 --oneline` and `git status -sb` to check this documentation checkpoint. There was no external publish. Local origin/main pointed to 738ad3f at inspection. Do not assume that tracking ref is current.
 
-**Resume** Read docs/presentation/README.md and the latest PROGRESS.md entry. Build with `bash scripts/build-pages.sh` then `node scripts/presentation.mjs`. Verify both outputs in dist-presentation. The HTML uses recorded frames. PDF shows the six-second pickup. Data sources are the correction 5, 6 and 9 experiment tables. Keep the two parking studies distinct. Recheck narrative numbers if tables change.
+**Next action** Prepare the live deployment only on an approved host. Review CLOUD.md and scripts/check-staging.sh. Confirm direct PostgreSQL with verified TLS, same-origin HTTPS and WSS, single-worker replacement, secret storage, retention and recovery to a separate cluster. Before publishing source compare the remote history and verify authorization for the accompanying automatic Pages update. Pages is a static replay. The release and backend deployment are separate operations.
 
-**Outstanding work** The presentation is ready to rehearse. Real-world claims remain blocked. Before examining authorized observations, freeze docs/field-templates/window-plan.md. Use Sol High for the private workflow in FIELD_STUDY.md, verify seven weekly windows and independent uptime, then review with Astra 6.3 Medium. The optional --require-preflight check assumes a clean checkout. Keep automatic model selection disabled. External hosting still requires separate authorization.
+**Research** The audit evidence ZIP contains synthetic inputs and an offline checker. Regeneration commands are in EXPERIMENTS.md. Keep automatic selection disabled. Before examining authorized field observations, freeze docs/field-templates/window-plan.md. Use FIELD_STUDY.md and independent monitoring logs for seven weekly windows. Study setup requires the same clean checkout for preflight and scoring.
+
+**Handover prompt** Use Sol High for approved staging integration. Rehearse isolation, provider sleep, reauthentication, backup and recovery on the approved target with synthetic inputs. Stop before paid activation or public rollout. Use Astra 6.3 Medium for a statistical review if genuine data become available.
 
 ## Run and verify
 
