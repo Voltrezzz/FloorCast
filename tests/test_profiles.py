@@ -170,3 +170,94 @@ def test_editor_api_and_checkpoint_retain_edited_profile(tmp_path):
     with TestClient(create_app(lambda: clock[0], database=path)) as client:
         client.cookies.set("floorcast", key)
         assert client.get("/api/view").json() == before
+
+
+@pytest.mark.parametrize("category", get_args(Category))
+def test_edited_preset_replays_across_modes_and_policies(category):
+    data = preset(category).model_dump(mode="json")
+    data["building"]["floors"][0].update(occupants=17, purpose="Bike parking")
+    data["building"]["cars"][0].update(floor_ms=1750, capacity=9)
+    data["demand"].update(
+        seed=73,
+        trips_per_person_hour=0.125,
+        periods=[{"start_hour": 0, "end_hour": 24, "multiplier": 1.075}],
+    )
+    scenario = Scenario.model_validate(data)
+    restored = Scenario.model_validate_json(scenario.model_dump_json())
+    assert restored == scenario
+    expected = generate(scenario)
+    assert expected
+    for policy in ("group", "nearest", "directional", "fcfs"):
+        building = restored.building.model_copy(update={"policy": policy})
+        assert generate(restored.model_copy(update={"building": building})) == expected
+
+    viewer = Viewer(0)
+    for mode in ("automatic", "hybrid", "manual"):
+        configured = with_demand(restored, mode=mode)
+        viewer.configure(0, configured)
+        if mode == "automatic":
+            with pytest.raises(ValueError, match="manual or hybrid"):
+                viewer.add(0, 1)
+        else:
+            viewer.add(0, 1)
+        viewer.advance_to(4_000_000)
+        arrivals = [e for e, _ in viewer.uncommitted if e.kind == "arrival"]
+        synthetic = [
+            (e.request_id, e.time_ms, e.origin, e.destination, e.count)
+            for e in arrivals
+            if e.source == "synthetic"
+        ]
+        assert synthetic == (
+            []
+            if mode == "manual"
+            else [
+                (r.request_id, r.time_ms, r.origin, r.destination, r.count)
+                for r in expected
+            ]
+        )
+        # Manual mode includes the initial fixture trip.
+        assert (
+            sum(e.source == "manual" for e in arrivals)
+            == {"manual": 2, "hybrid": 1, "automatic": 0}[mode]
+        )
+        assert not viewer.can_play
+
+
+def test_export_validation_checks_hidden_fields_and_windows_without_starting_run():
+    with TestClient(create_app()) as client:
+        before = client.get("/api/view").json()
+        scenario = client.get("/api/presets/office").json()
+        url = "/api/config/validate"
+        assert client.post(url, json=scenario).json() == scenario
+        demand = scenario["demand"]
+        demand.update(mode="manual", max_party=1.5)
+        assert client.post(url, json=scenario).status_code == 422
+        demand["max_party"] = 1
+        demand["periods"].append(demand["periods"][0])
+        assert client.post(url, json=scenario).status_code == 422
+        assert client.get("/api/view").json() == before
+
+
+def test_edited_residential_access_is_enforced_for_existing_demand():
+    data = preset("residential").model_dump(mode="json")
+    restricted = data["building"]["floors"][-1]
+    restricted["staff_only"] = True
+    scenario = Scenario.model_validate(data)
+    trips = generate(scenario)
+    denied = {
+        r.request_id
+        for r in trips
+        if restricted["number"] in (r.origin, r.destination) and r.role != "staff"
+    }
+    assert denied
+    viewer = Viewer(0)
+    viewer.configure(0, scenario)
+    viewer.advance_to(4_000_000)
+    assert {
+        e.request_id for e, _ in viewer.uncommitted if e.kind == "unserved"
+    } == denied
+    assert not any(
+        e.request_id in denied and e.kind in ("assigned", "boarded")
+        for e, _ in viewer.uncommitted
+    )
+    assert viewer.served == sum(r.count for r in trips if r.request_id not in denied)

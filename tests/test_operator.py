@@ -16,6 +16,7 @@ def test_operator_gate_precedes_sessions_and_validation(monkeypatch):
         for method, path in [
             ("POST", "control"),
             ("PUT", "config"),
+            ("POST", "config/validate"),
             ("POST", "experiments"),
             ("POST", "datasets/1/archive"),
             ("POST", "dataset-import"),
@@ -60,6 +61,23 @@ def test_roles_and_stream_ticket(monkeypatch):
         c.get("/api/view", auth=("viewer", password)).raise_for_status()
         for role in ("viewer", "editor", "operator"):
             auth = (role, password)
+            c.post("/api/config/validate", auth=auth, json={}).raise_for_status()
+            assert (
+                c.post(
+                    "/api/config/validate",
+                    auth=auth,
+                    json={},
+                    headers={"Origin": "https://other.test"},
+                ).status_code
+                == 403
+            )
+            if role != "operator":
+                assert (
+                    c.put(
+                        "/api/config", auth=auth, json={"revision": 1, "scenario": {}}
+                    ).status_code
+                    == 403
+                )
             assert c.post(
                 "/api/control", auth=auth, json={"action": "pause"}
             ).status_code == (200 if role == "operator" else 403)

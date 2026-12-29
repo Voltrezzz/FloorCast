@@ -82,7 +82,12 @@ def protect(app: FastAPI, database: object) -> None:
             "origin"
         ) != (origin or str(request.base_url).rstrip("/")):
             return Response(status_code=403)
-        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        # All authenticated roles can validate their own draft for download.
+        validation = (
+            request.method == "POST" and request.url.path == "/api/config/validate"
+        )
+        mutation = request.method not in {"GET", "HEAD", "OPTIONS"} and not validation
+        if mutation:
             path = request.url.path
             if role != "admin" and not (
                 role == "operator"
@@ -94,7 +99,7 @@ def protect(app: FastAPI, database: object) -> None:
                 )
             ):
                 return Response(status_code=403)
-        if postgres and request.method not in {"GET", "HEAD", "OPTIONS"}:
+        if postgres and mutation:
             session = request.cookies.get("floorcast")
             if not session:
                 return Response(status_code=403)

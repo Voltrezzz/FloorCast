@@ -195,6 +195,11 @@ def create_app(
     async def building_preset(category: Category) -> Scenario:
         return preset(category)
 
+    @app.post("/api/config/validate")
+    async def validate_draft(scenario: Scenario) -> Scenario:
+        """Validate all draft fields without reading history or starting a run."""
+        return scenario
+
     @app.put("/api/config")
     async def configure(request: Request, config: Configuration):
         run = session_for(request)
