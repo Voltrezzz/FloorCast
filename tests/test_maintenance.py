@@ -210,3 +210,62 @@ def test_plausible_occupancy_mismatch_uses_independent_reference():
     )
     assert sim.advance(0)[-1].kind == "fault_cleared"
     assert sim.car.occupancy == 0
+
+
+def test_draining_idle_clock_processes_immediate_controls_without_future_ticks():
+    sim = Simulation()
+    sim.maintain(Coverage(online=False))
+    sim.maintain(Diagnostic(car_id="E1", signal="heartbeat", reading=6000))
+    assert [e.kind for e in sim.advance_until_idle(10000)] == [
+        "hall_feed_unavailable",
+        "fault_suspected",
+    ]
+    assert sim.now == 0 and not sim.feed_online
+    sim.maintain(Withdraw(car_id="E1", reason="Inspection"))
+    sim.advance_until_idle(10000)
+    assert not sim.car.available
+    sim.maintain(Restore(car_id="E1"))
+    assert [e.kind for e in sim.advance_until_idle(0)] == ["maintenance_ended"]
+    assert sim.car.available and sim.now == 0
+
+
+def test_same_tick_new_diagnostic_blocks_queued_confirmed_fault_restore():
+    sim = Simulation()
+    sim.maintain(Diagnostic(car_id="E1", signal="heartbeat", reading=6000))
+    sim.advance(0)
+    sim.maintain(Withdraw(car_id="E1", reason="Confirmed", confirm_fault=True))
+    sim.advance(0)
+    sim.maintain(Diagnostic(car_id="E1", signal="heartbeat", reading=0))
+    sim.advance(0)
+    sim.maintain(Diagnostic(car_id="E1", signal="sensor_link", reading=0))
+    sim.maintain(Restore(car_id="E1"))
+    sim.request("blocked", 0, 1)
+    events = sim.advance(0)
+    assert not sim.car.available
+    assert [e.kind for e in events if e.request_id] == ["arrival", "unserved"]
+    assert [e.kind for e in events if e.source == "maintenance"] == [
+        "fault_suspected",
+        "maintenance_restore_blocked",
+    ]
+    sim.maintain(Diagnostic(car_id="E1", signal="sensor_link", reading=1))
+    sim.advance(0)
+    sim.maintain(Restore(car_id="E1"))
+    sim.advance(0)
+    assert sim.car.available
+
+
+def test_same_tick_alert_clear_prevents_stale_fault_confirmation():
+    sim = Simulation()
+    sim.maintain(Diagnostic(car_id="E1", signal="heartbeat", reading=6001))
+    sim.advance(0)
+    sim.maintain(Diagnostic(car_id="E1", signal="heartbeat", reading=0))
+    sim.maintain(Withdraw(car_id="E1", reason="Fault", confirm_fault=True))
+    sim.request("ride", 0, 1)
+    events = sim.advance_until_idle(20000)
+    assert [e.kind for e in events if e.source == "maintenance"] == [
+        "fault_cleared",
+        "maintenance_cancelled",
+    ]
+    assert sum(e.count for e in events if e.kind == "exited") == 1
+    assert sim.maintenance_status("E1")["status"] == "in_service"
+    assert not sim.maintenance_pending and sim.car.available

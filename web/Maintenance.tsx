@@ -31,6 +31,7 @@ export const maintenanceEvents: Record<string, string> = {
   maintenance_scheduled: "Maintenance scheduled",
   maintenance_withdrawal: "Service withdrawal",
   maintenance_started: "Maintenance started",
+  maintenance_restore_blocked: "Restoration blocked",
   maintenance_ended: "Returned to service",
   maintenance_cancelled: "Schedule cancelled",
   pickup_released: "Pickup released",

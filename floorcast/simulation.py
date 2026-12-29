@@ -201,12 +201,16 @@ class Simulation:
             return self.advance(until_ms)
         milliseconds(until_ms)
         events = []
-        while (
-            self.pending
-            or self.parking_pending
-            or self.maintenance_pending
-            or self.sensor_pending
-        ) and (self.now < until_ms or self._clock.next_deadline == self.now):
+        # Immediate controls can be the only work queued on an idle fleet.
+        while self._clock.next_deadline == self.now or (
+            self.now < until_ms
+            and (
+                self.pending
+                or self.parking_pending
+                or self.maintenance_pending
+                or self.sensor_pending
+            )
+        ):
             events.extend(self.advance(min(until_ms, self._clock.next_deadline)))
         return tuple(events)
 
@@ -1125,6 +1129,10 @@ class Simulation:
     def _withdraw(self, unit: _Unit, order: Withdraw) -> None:
         if unit.maintenance.order is not order:
             return
+        if order.confirm_fault and not unit.maintenance.faults:
+            # A diagnostic ahead of this command cleared the last alert.
+            self._restore_car(unit)
+            return
         unit.maintenance.status = "draining"
         unit.maintenance.since_ms = self.now
         self._maintenance_event(
@@ -1178,6 +1186,12 @@ class Simulation:
     def _restore_car(self, unit: _Unit) -> None:
         state = unit.maintenance
         if state.status not in {"scheduled", "offline"}:
+            return
+        # Earlier diagnostics in this tick may have invalidated the request.
+        if state.order and state.order.confirm_fault and state.faults:
+            self._maintenance_event(
+                unit, "maintenance_restore_blocked", "Clear active diagnostic alerts"
+            )
             return
         cancelled = state.status == "scheduled"
         state.order = None
