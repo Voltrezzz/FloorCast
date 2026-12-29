@@ -1,6 +1,24 @@
+# Correction Phase 3 • configurable buildings
+
+**Complete locally on main.** Backend and preset tests a369ec3, editor and browser checks e5087af. The live editor blocked reapplying seven valid fractional values in an imported hospital scenario. Continuous inputs now follow schema bounds. Independent review identified a second issue where selecting Manual hid invalid fields. Export now checks the complete draft with the server before download.
+
+**Validation** All seven presets passed JSON round trips and manual, automatic and hybrid checks. Across 20 seeds per preset, 560 policy comparisons preserved identical demand. See EXPERIMENTS.md for counts and restricted residential access. A browser selector initially timed out. Using the Mode combobox by accessible role resolved it. The final bash scripts/check.sh passed lock, lint, formatting, 262 Python tests with PostgreSQL, TypeScript, 15 frontend tests, build and 19 browser tests. Local bash scripts/check-hosted.sh passed HTTPS, WSS and PostgreSQL. bash scripts/build-pages.sh and the Pages Playwright configuration passed one replay test. No final skips or failures. Vite still warns about chunk size.
+
+**Limits and trade-off** Reusing server validation requires connectivity for draft download. Starting a run additionally checks the request cap and referenced history in the receiving session. The public Pages recording has playback controls only. No Phase 3 deployment.
+
+**Study** Compare floorcast/config.py with web/ScenarioEditor.tsx and e2e/configuration.spec.ts.
+
+1. Why can an API-valid number block browser form submission?
+2. How can switching modes hide invalid configuration fields?
+3. Why must a dispatch policy comparison preserve the complete passenger sequence?
+
+**Exercise** Change the hospital start time by one hour at fixed seed, compare generated requests and explain the schedule boundary. Then change only the dispatcher and check for equality.
+
+**Next** Phase 4 data engineering with Sol Medium after authorization. Check dataset identity, provenance, observation coverage and recovery across import formats. No specialist required by default.
+
 # Correction Phase 2 • multi-car visualization
 
-**Complete locally on main.** Trace ef12d3f, rendering cab099f, Pages 323e61f. The local build shows two elevators and five passengers in a six-level building. No external rollout. The static version accepts playback and camera controls only. A backend is required to change demand.
+**Complete locally on main.** Trace ef12d3f, rendering cab099f, Pages 323e61f. The local build shows two elevators and five passengers in a six-level building. Public Pages deployment verified at 738ad3f. The static version accepts playback and camera controls only. A backend is required to change demand.
 
 **Corrections** A measured 0.07-floor center offset came from placing a shorter cabin against the bottom of the floor band. Align cabin and floor centers. Independent review also identified shared mutable floor counters in the initial export. Copy each floor before storing a frame. No changes to the dispatch algorithm or car travel timing.
 

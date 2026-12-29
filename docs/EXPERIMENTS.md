@@ -252,3 +252,21 @@ At four seconds E1 has moved (4 − 3) / 2 = 0.5 floors. E2 has moved (4 − 3.5
 The first 2D measurement gave 0.93 and 3.93 at five seconds. The old test asserted CSS bottom positions, missing the displacement of the cabin centers. Measure center displacement in actual row pitches instead. For 3D compare screen-space displacement of projected cabin labels to the front camera's floor pitch within two pixels. The controlled WebSocket fixture supplies paused server snapshots and reconnects at four seconds. A separate live test exercises real connection recovery. These checks sample selected states and do not measure frame rate.
 
 Independent review caught mutable floor counters in the initial export. Retained snapshots could show final floor totals at time zero. Copy the floor entries before retaining each snapshot. Check every frame after capture for waiting, boarding, exit and occupancy consistency. No service or policy improvement follows from this visualization test.
+
+## Correction Phase 3 • building configurations
+
+Run `.venv/bin/python -m pytest -q tests/test_profiles.py` and, after building, `npx playwright test e2e/configuration.spec.ts`. Each preset supplies its own local start time and 30-minute schedule. The default seed is 42. Count calls with `len(generate(preset(category)))` and riders by summing request counts. These are synthetic demand examples. The different populations and schedules preclude ranking policies from this table.
+
+| Preset | Calls | People | Distinct directed routes |
+|---|---:|---:|---:|
+| Residential | 84 | 166 | 25 |
+| Hospital | 134 | 267 | 21 |
+| Office | 212 | 427 | 47 |
+| Mall | 200 | 404 | 28 |
+| Hotel | 91 | 177 | 23 |
+| Education | 131 | 261 | 16 |
+| Custom | 30 | 68 | 6 |
+
+For each preset and each seed from 0 through 19, change only the dispatch policy on the serialized scenario. Compare the complete generated request tuple to the original for group, nearest, directional and FCFS. All 560 comparisons matched. These test exogenous demand only. In a separate residential check, marking L5 staff-only led to 20 rejected requests and 124 delivered passengers. The residential generator retains intended trips, including inaccessible routes. The eligibility filter rejected every affected public party before assignment.
+
+The seed 73 regression edits the basement, fleet and schedule before serialization and checks all three demand modes. The browser test imports a hospital configuration with seven fractional fields, exercises hidden-field validation, edits the rate and compares the download and re-imported scenario to the expected values.

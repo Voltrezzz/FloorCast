@@ -123,3 +123,7 @@ Capture the assignment when riders board. A later assignment can happen before t
 ## Demonstrate coordinated motion without a second simulation engine
 
 Replace the single-trip Pages recording with a two-car trace from Viewer. Retain the original live reset fixture and the existing playback controls. The larger JSON download buys a reproducible intermediate pickup, opposite travel and independent stops without hosting an API or reimplementing dispatch in JavaScript. The recorded example cannot accept new hall calls.
+
+## Reuse scenario validation for portable drafts
+
+Fixed browser steps blocked valid decimal settings imported from the API. Keep unit steps on integers and permit fractional values within the schema bounds for continuous inputs. Native form validation covers mounted fields only. The editor also sends the full draft through the existing Scenario validator before download, catching hidden invalid values and conflicting time windows. This adds one same-origin request and requires a connected backend at export time.

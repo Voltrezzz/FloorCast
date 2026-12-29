@@ -166,3 +166,7 @@ The staging drill exercises the production entry point on loopback without chang
 ## Two-car replay and elevation coordinates
 
 The Pages build uses scripts/pages_replay.py to run the existing manual viewer and record snapshots every 100 simulated milliseconds. The snapshot determines each car's current landing, target and allowed motion interval. Both renderers use web/session.ts for travel interpolation. A paused view uses its exact snapshot time. In the 2D elevation, the cabin height is 86% of a floor band, so its lower edge sits 7% above the band boundary at a landing. This puts its center on the floor centerline. The 3D cabin already uses the shaft's actual floor pitch. Sensor acquisition and delivery times never set the animation clock.
+
+## Portable scenario drafts
+
+The live editor permits decimal inputs where the Scenario model accepts continuous quantities. Integer controls retain a step of one. Export checks visible form constraints and submits the entire draft to the same schema used by the configuration endpoint. This catches invalid values in hidden panels and overlapping schedule windows. All authenticated roles can validate their own draft through the same-origin POST endpoint. The handler only returns the normalized payload, so it requires no database write reservation. Import uses the existing revision-checked configuration path. Apply performs runtime demand generation and history lookup.
