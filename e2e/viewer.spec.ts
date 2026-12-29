@@ -624,6 +624,9 @@ test("transfer a building to an isolated phone without sharing run history", asy
   page,
 }) => {
   await page.goto("/");
+  // Keep the phone on its default 3D view without two competing software renderers.
+  await page.getByRole("button", { name: "2D", exact: true }).click();
+  await expect(page.locator("canvas")).toHaveCount(0);
   await page.getByRole("button", { name: "Building and demand" }).click();
   const editor = page.getByRole("dialog");
   await editor.getByLabel("Name", { exact: true }).fill("Transfer tower");
