@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from math import log
 
+from .clock import milliseconds
 from .config import Category, Floor, Learning
 from .learning import MINUTE, VERSION, Counts, DemandModel, Forecast
 
@@ -69,6 +70,7 @@ class LiveForecast:
     ):
         self.model = DemandModel(floors, settings, category=category)
         self.start = start
+        self._observed_ms = 0
         for at, origin in history:
             if at >= start:
                 raise ValueError("Historical calls must precede the run")
@@ -91,6 +93,9 @@ class LiveForecast:
 
     def advance(self, observed_ms: int) -> None:
         """Score complete observed bins and record coverage gaps explicitly."""
+        if milliseconds(observed_ms) < self._observed_ms:
+            raise ValueError("Observation time cannot go backwards")
+        self._observed_ms = observed_ms
         while self._elapsed_minutes < observed_ms // MINUTE_MS:
             at = self.minute
             if self.online and not self._partial_gap:
@@ -110,11 +115,8 @@ class LiveForecast:
         self.online = online
 
     def call(self, observed_ms: int, origin: int) -> None:
-        if (
-            observed_ms < self._elapsed_minutes * MINUTE_MS
-            or origin not in self.indices
-        ):
-            raise ValueError("Invalid or late observed call")
+        if origin not in self.indices:
+            raise ValueError("Invalid observed origin")
         self.advance(observed_ms)
         if self.online and not self._partial_gap:
             self.pending[self.indices[origin]] += 1

@@ -1,5 +1,8 @@
+import os
+import secrets
 import sqlite3
 
+import pytest
 from fastapi.testclient import TestClient
 
 from floorcast.api import create_app
@@ -209,5 +212,38 @@ def test_replaced_run_cannot_write_or_claim_next_revision(tmp_path):
         with pytest.raises(RuntimeError, match="cursor"):
             archive.save("key", stale, new=True)
         assert archive.restore("key", 0).snapshot() == current.snapshot()
+    finally:
+        archive.close()
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "postgres"])
+def test_restore_during_first_partial_minute_of_feed_outage(tmp_path, backend):
+    from floorcast.config import Demand, Scenario
+    from floorcast.maintenance import Coverage
+    from floorcast.storage import Archive
+    from floorcast.viewer import Viewer
+
+    run = Viewer(0)
+    run.configure(0, Scenario(demand=Demand(mode="hybrid", trips_per_person_hour=0)))
+    run.maintain(Coverage(online=False))
+    database = tmp_path / "gap.sqlite"
+    if backend == "postgres":
+        database = os.getenv("FLOORCAST_TEST_POSTGRES")
+        if not database:
+            pytest.skip("Requires a dedicated PostgreSQL test database")
+    key = secrets.token_urlsafe()
+    archive = Archive(database)
+    try:
+        archive.save(key, run, new=True)
+        for at in (1500, 60000, 61500):
+            run.advance_to(at)
+            assert not run.uncommitted
+            archive.save(key, run)
+            run = archive.restore(key, 0)
+            assert run.sim.now == at
+        run.maintain(Coverage(online=True))
+        run.advance_to(120000)
+        assert run.forecast.censored_minutes == 2
+        assert run.forecast.model.exposure == 0
     finally:
         archive.close()

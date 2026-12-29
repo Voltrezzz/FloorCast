@@ -210,6 +210,13 @@ class Archive:
             new
             or bool(run.uncommitted)
             or run.sim.now // MINUTE_MS != run.saved_ms // MINUTE_MS
+            # An offline clock tick marks the open bin partially unobserved
+            # even if no simulation event occurred since the minute boundary.
+            or (
+                not run.forecast.online
+                and run.saved_ms % MINUTE_MS == 0
+                and run.sim.now > run.saved_ms
+            )
         )
         if isinstance(self.db, Postgres) and not (
             model_due or run.inputs or run.controls

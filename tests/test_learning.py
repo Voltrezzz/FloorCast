@@ -241,3 +241,22 @@ def test_live_history_excludes_the_exact_start_boundary():
 
     with pytest.raises(ValueError, match="precede"):
         LiveForecast(Building().floors, Learning(), START, ((START, 0),))
+
+
+@pytest.mark.parametrize("operation", ["call", "advance", "coverage"])
+def test_live_stream_rejects_reordered_inputs_within_minute(operation):
+    from floorcast.forecast import LiveForecast
+
+    stream = LiveForecast(Building().floors, Learning(), START)
+    stream.call(65_000, 1)
+    before = stream.checkpoint()
+    with pytest.raises(ValueError):
+        if operation == "call":
+            stream.call(64_999, 0)
+        elif operation == "coverage":
+            stream.coverage(64_999, False)
+        else:
+            stream.advance(64_999)
+    assert stream.checkpoint() == before
+    stream.call(65_000, 2)
+    assert stream.pending == [0, 1, 1]
