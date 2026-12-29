@@ -218,3 +218,9 @@ After validating the revision, the handler advances the existing viewer to the r
 ## Hosted recovery boundary
 
 A logical database backup includes the session archives and experiment records. Cluster logins and platform secrets require separate provisioning. The staging test recreates the schema owner with a fresh password, restores before starting the single writer, and checks that the same browser cookies resolve to their original isolated histories. In-flight trips load paused. Operators resume the simulation explicitly.
+
+## Recurring rush study • Phase 1
+
+The existing forecast and parking interfaces accept separate version settings. The dashboard exposes them under Building and demand. Select automatic or hybrid mode, Forecast method → Recurring · 5 minutes, Parking policy → Predictive · 1/5/15 minutes, and Arrival probability → Gamma–Poisson. Changing the forecast method resets the half-life to that version's default. Apply the configuration to start a versioned run.
+
+DemandModel owns the matching time slots. LiveForecast supplies observations and passes a read-only outlook to the existing simulator. A new run can use recent monitored evidence while it builds history. The live demand window remains capped at one day. Multiweek tests advance the model directly. Raw imported calls supply origin shares and do not establish monitoring uptime.

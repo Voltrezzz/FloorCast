@@ -2,15 +2,19 @@
 
 ## Current checkpoint
 
-GitHub main at cab777c contains the 33 approved commits. GitHub CI and public Pages verification passed for that revision. Pages shows the recorded two-car scenario.
+Recurring rush study Phase 1 is complete locally on main. Implementation 0d6a153, dashboard and simulator checks b76fdd8, followed by this documentation commit. Run `git log -3 --oneline` and `git status -sb`. Last published source cab777c. The public Pages replay uses that release. The owner requires a stop for approval after every phase.
+
+**Evidence** Read the first PROGRESS.md entry, the recurring rush sections in EXPERIMENTS.md, THEORY.md and ARCHITECTURE.md, and tests/test_recurring.py. Both v2 choices are opt-in. The controller still uses its existing travel score. The 90.02% result is a forecast probability on an artificial repeated pattern. No paired passenger improvement has been established.
+
+**Next task after approval** Use Sol Medium. Implement only Phase 2 in scripts/make_dataset.py with tests, data/calls.csv and data/README.md. Use an office with L0–L9, two lifts and 12 weeks in +05:30. Include morning, lunch and evening traffic, L5 departures near 18:00, smaller exits elsewhere, light background, quiet weekends, holidays, event days, random counts and rush timing jitter up to ten minutes. Move the L5 rush to 17:00 in week 12. Use event_id, timestamp, origin, destination, direction, passenger_count. Check reproducibility and reserve weeks 1–8 for training, 9–10 for validation and 11–12 for testing. Later models will read the file directly. Wait for approval again before Phase 3.
 
 **Live backend check** The existing FastAPI application ran in Cloud on loopback with a disposable SQLite archive. A Chromium session connected over WebSocket, configured two collective cars and submitted two groups of two riders in opposite directions. Both cars carried passengers and all four exited with zero waiting or unserved. The archive showed persisted events.
 
-**Next task for Sol High** Continue the authorized free-tier Render and Neon rollout once the Cloud environment can reach those providers and authenticated access is available. The normal proxy returned HTTP 403 for both provider APIs and no provider credentials were connected. Use the production build and launch commands in CLOUD.md, configure provider secrets securely and verify the actual HTTPS endpoint, WebSocket, isolation and recovery. The loopback test did not exercise external hosting.
+**Deferred hosting work** Continue the authorized free-tier Render and Neon rollout once the Cloud environment can reach those providers and authenticated access is available. The normal proxy returned HTTP 403 for both provider APIs and no provider credentials were connected. Use the production build and launch commands in CLOUD.md, configure provider secrets securely and verify the actual HTTPS endpoint, WebSocket, isolation and recovery. The loopback test did not exercise external hosting.
 
 **Research** The audit evidence ZIP contains synthetic inputs and an offline checker. Regeneration commands are in EXPERIMENTS.md. Keep automatic selection disabled. Before examining authorized field observations, freeze docs/field-templates/window-plan.md. Use FIELD_STUDY.md and independent monitoring logs for seven weekly windows. Study setup requires the same clean checkout for preflight and scoring.
 
-**Handover prompt** Use Sol High for approved staging integration. Rehearse isolation, provider sleep, reauthentication, backup and recovery on the approved target with synthetic inputs. Stop before paid activation or public rollout. Use Astra 6.3 Medium for a statistical review if genuine data become available.
+**Hosting only** Use Sol High for approved staging integration. Rehearse isolation, provider sleep, reauthentication, backup and recovery on the approved target with synthetic inputs. Stop before paid activation or public rollout. Use Astra 6.3 Medium for a statistical review if genuine data become available.
 
 ## Run and verify
 

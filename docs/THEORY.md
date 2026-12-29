@@ -98,3 +98,21 @@ Drain outstanding service after generation ends. A 24-hour drain overrun fails t
 ## Interpreting horizon parking holds
 
 For minute rate λ and discounted exposure E, the model supplies predictive standard deviation √(λ(1 + 1/E)). The planner uses max(0, λ − SD) before converting the rate to a probability of at least one call. For positive λ this adjusted rate is zero whenever λ ≤ 1 + 1/E. Consequently even a precisely learned low arrival rate may never justify movement. This is a conservative heuristic, not a calibrated confidence bound. The separate floor-share uncertainty penalty reduces marginal pickup savings when the direction of improvement is uncertain. Existing group coverage can also eliminate the benefit. A move must strictly exceed travel cost, minimum benefit and any penalty for reversing a previous move.
+
+## Recurring rush study • Phase 1
+
+### Learning by comparable time
+
+The opt-in demand-v2 model uses the same five local minutes on earlier weekdays or on earlier weekend days. The default half-life is four weeks. Each slot decays lazily by a factor of 2 raised to the negative elapsed days divided by 28. This lets a full day pass without scanning every slot on every tick. The clock is local calendar time and the model treats public holidays as ordinary weekdays or weekends. Historical imports provide origin evidence only. The rate needs monitored exposure.
+
+If a slot has less than five effective monitored minutes and at least five consecutive minutes have been observed, the last five to ten complete contiguous minutes provide the rate. Their origins also provide a fallback when the matching slot lacks evidence. Substitution avoids adding the same observations twice. An observation gap clears the consecutive window.
+
+At the end of each fully observed block, compare the call count with the earlier live rate scaled to five minutes. A difference above three times the square root of the sum of observed and expected counts flags a candidate rise or fall. Otherwise, when both samples have at least ten calls, total variation of at least 0.5 flags a candidate origin shift toward the floor with the largest increase in share. Exclude seeded calls from this comparison. Require a matching signal in the same slot on the next comparable day. A confirmed shift reduces that slot's past weight to five effective minutes and starts the five-observation cooldown. These are heuristics. A missing block interrupts confirmation. The thresholds have no formal false-positive guarantee.
+
+### Arrival probability for horizon-v2
+
+Let λ be the mean call count in a minute and σ its predictive standard deviation. Poisson arrivals alone contribute variance λ. Under Gamma rate uncertainty, the excess variance is σ² − λ. Define d = max(0, σ² − λ) / λ for λ > 0. The Gamma distribution then has shape λ/d and scale d. Averaging the conditional probability of zero calls over the rate distribution gives
+
+    P(at least one call) = 1 − exp(−λ × log(1 + d) / d).
+
+At d = 0 use the Poisson limit 1 − exp(−λ). Evaluate with log1p and expm1 to limit cancellation. This probability discounts uncertain rates while allowing a well-established rate below one call per minute to affect a decision. Origin uncertainty, projected fleet coverage, travel cost, minimum benefit and reversal margin still apply. This is an input to the policy's estimate of pickup time saved. Passenger waiting outcomes require paired simulations.

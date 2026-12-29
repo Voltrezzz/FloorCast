@@ -177,3 +177,9 @@ An accepted configuration replacement closes the previous run at the request clo
 ## Deployment preparation • separate PostgreSQL recovery target
 
 A second database in the source cluster shares its roles and server state. Exercise recovery with that cluster offline and a fresh cluster with a distinct system identifier, port and role password. Restore ownership by creating the unprivileged login before restoring the schema. Use an application-only passfile for the worker. Keep this a disposable loopback exercise. A provider recovery test needs an approved host.
+
+## Recurring rush study • Phase 1
+
+Keep the model and parking rule independently selectable. Unversioned settings retain demand-v1 and horizon-v1. Omit legacy version fields from serialized settings so old configuration hashes stay stable. The new options are learning.version = demand-v2 and parking.horizon_version = horizon-v2 with parking.policy = horizon. The model identifier appears in forecasts and checkpoints. Run recovery rebuilds the model from its original scenario and checks its saved parameters.
+
+Use comparable five-minute slots, a 28-day default half-life and two consecutive comparable anomalies before reducing one slot's weight. Apply the Gamma–Poisson arrival probability in horizon-v2. Select the dispersion multiplier on synthetic probability validation only. The treatment of exposure, missing minutes and uncertainty is detailed in THEORY.md.

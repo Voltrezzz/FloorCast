@@ -1,3 +1,17 @@
+# Recurring rush study • Phase 1
+
+**Problem and changes** A regular rush triggered global resets and short decay erased earlier observations. The conservative arrival gate could eliminate a useful moderate rate. Two tests failed on the previous implementation. Commit 0d6a153 introduced independent opt-in demand-v2 and horizon-v2 settings, five-minute weekday and weekend profiles, four-week default decay, persistent drift checks and a Gamma–Poisson arrival probability. See docs/THEORY.md and docs/EXPERIMENTS.md for derivation and reproducible validation. The dashboard now exposes both settings.
+
+**Review** Independent review reproduced an unseen-slot hold on the first day and false drift when historical origin counts were mixed with observed rates. Both tests failed before the fixes. Sparse slots now use contiguous recent observations for rates. The drift comparison excludes imported origins. A separate review confirmed both fixes and the corrected editor half-life limit.
+
+**Measured outcomes** In a continuous synthetic fortnight, v1 predicted 10.04% L5 and v2 predicted 90.02% against the simulated 90.91%. The number of drift alerts fell from 27 to zero. The separate 0.8 calls/minute fixture produced a hold in horizon-v1 and a move to L5 in horizon-v2. A live forecaster and an independent simulator trace exercised both components. The expected benefit is a model estimate. Measured wait and empty-travel differences remain open. The regular daily test omits rush jitter and schedule changes.
+
+**Learning** Study floorcast/learning.py, floorcast/parking.py and tests/test_recurring.py. Why compare the same local time on different days? How does uncertainty in the rate differ from randomness in the count? How does omitting legacy version keys preserve replay hashes? Exercise — introduce one missed monitoring block between two anomalous days and explain the alert outcome. The trade-off is slower reaction to genuine schedule changes in exchange for retaining regular patterns.
+
+**Checks** Local main at 0d6a153 and b76fdd8. scripts/check.sh passed locks, Ruff, Python, TypeScript, 15 frontend tests and the build with a chunk-size warning. The final Python run after adding the simulator case passed 348 tests with disposable PostgreSQL. The first browser run passed the existing 19 tests. The new test timed out because its exact label selector missed the Mode dropdown. It passed in isolation after switching to the accessible combobox name. TypeScript passed again. All 45 archived matched-office runs reproduced their settings, event hashes, traffic hashes and metrics. The original Pages replay JSON matched byte for byte. No fresh Pages deployment or remote CI run.
+
+**Next** Await approval for Phase 2. Use Sol Medium for the seeded 12-week synthetic CSV generator and its tests. The last two weeks stay reserved for future evaluation.
+
 # Live backend check after publication
 
 Published main at cab777c. GitHub CI and the public Pages replay verification passed. Started the existing FastAPI server on loopback and exercised it in Chromium. An edited two-car building accepted new hall calls in opposite directions. Both cars carried two passengers, all four exited, and the archive recorded the run. Used a disposable SQLite file for the Cloud test. No application code changed.

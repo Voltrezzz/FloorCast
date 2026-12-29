@@ -435,3 +435,36 @@ The 45 matched office trials were rerun. The five full v5 reports were reaggrega
 ## Deployment rehearsal • separate cluster restore
 
 A clean production build ran the disposable drill documented in CLOUD.md. With the original cluster stopped, a new PostgreSQL 17 cluster accepted the logical backup under a recreated role. TLS and exclusive writer ownership passed. Two browser sessions retained distinct archives. The saved study, first paused snapshot, forecast and events matched. Both moving cars recovered paused with two passengers each. After resuming, four passengers exited and both cars were empty at the opposite floors with zero waiting or unserved. The original fixture finished at ten simulated seconds. These are local recovery checks under orderly shutdown. No provider availability or crash-loss guarantee follows.
+
+## Recurring rush study • Phase 1 regression and validation
+
+Run `.venv/bin/python -m pytest -q tests/test_recurring.py` and `.venv/bin/python -m scripts.validate_rate_gate` from the repository root. This phase uses deterministic test fixtures and a separate synthetic validation sample. The twelve-week dataset and passenger-level evaluation belong to later phases.
+
+### Recurring origins
+
+The test advances 20,160 consecutive local minutes starting Monday at 18:00. Each day between 18:00 inclusive and 18:05 exclusive, ten calls per minute start at L5 and one at L0. Elsewhere one call per minute rotates over ten floors. Forecast the next Monday at 18:00 before observing its arrivals. L5's simulated share during the rush is 10/11, or 90.91%.
+
+| Model | Predicted L5 share | Calls/min | Drift alerts |
+|---|---:|---:|---:|
+| demand-v1 | 10.04% | 1.00 | 27 |
+| demand-v2 | 90.02% | 11.00 | 0 |
+
+The initial failing test used only 65 minutes around each daily rush and yielded 32.81% on v1. The committed test includes the entire day to exercise the daily decay and both edges of each rush. These results depend on the synthetic inputs. The tests also exercise a single anomalous day, persistent changes, missing exposure, seeded origins, archive recovery and first-day projections.
+
+### Moderate-rate parking
+
+At L0 with two seconds per floor, the test gives the controller fifteen equal projections. Each has 0.8 calls per minute, 100 minutes of effective exposure, 90% L5 and 10% L0 origin probability, and a 0.03 standard deviation on each origin share. The original gate clipped the rate to zero. Horizon-v2 chose L5. Estimated pickup benefit of 4,062 ms cleared the 2,500 ms travel penalty and 500 ms minimum benefit. A higher movement cost makes the same test hold. These values are planner estimates. Measuring average waiting time and empty floors requires a separate paired experiment.
+
+### Validation design
+
+Seed 48017 generates 2,000 independent validation draws for each combination of six means (0.1, 0.3, 0.6, 1, 1.5 and 3 calls/minute) and four exposures (1, 5, 30 and 120 minutes). For each draw sample a Gamma rate, then record whether the first exponential arrival occurs within one minute. Minimize average squared probability error (Brier score) across these 48,000 binary outcomes.
+
+| Excess variance multiplier | Validation Brier score |
+|---|---:|
+| 0.5 | 0.166469 |
+| 1.0 | 0.165957 |
+| 2.0 | 0.166988 |
+
+The selected multiplier was 1.0. The validation generator follows the same Gamma–Poisson assumptions as the policy. This verifies calibration under that assumption. There is no field evidence or measured waiting-time benefit here. Prior frozen office trials and the recorded Pages snapshot were used solely for compatibility checks.
+
+The end-to-end simulator test uses a separate, higher-rate fixture. Twenty one-person trips leave L5 for L0 five seconds apart. A collective car with ten places serves all twenty, then makes one empty L0 to L5 move after its 180-second idle period. It remains at L5 through the end of the check. This verifies execution independently of the 0.8 calls/minute planner test.
