@@ -2,11 +2,11 @@
 
 ## Current checkpoint
 
-Correction Phase 9 completed locally on main. Metrics 868dff5, dashboard 232fe57 and the following documentation commit are unpublished. Check `git log -3 --oneline` and `git status -sb`. Pushing main triggers public Pages deployment. The last verified public replay was 738ad3f.
+Correction Phase 10 local engineering completed on main. Session fixes 39173d6, recovery drill 5a76506 and the following documentation checkpoint are unpublished. Run `git log -3 --oneline` and `git status -sb`. Pushing main triggers public Pages deployment. The last verified public Pages replay was 738ad3f. No external interactive service was deployed.
 
-**Evidence** Read PROGRESS.md and the Phase 9 correction in EXPERIMENTS.md. Reproduce with `.venv/bin/python -m scripts.validate_research ../research-results --metrics-v5`. The 820 synthetic runs reproduced archived metrics. See floorcast/benchmark_metrics.py, floorcast/benchmarks.py, tests/test_research_metrics.py and web/Benchmarks.tsx. Use v5 for new comparisons, especially with partial rejection. Collective is the compact reference. LOOK helped under congestion but waits still exceeded 33 minutes on average. No new field evidence or predictive deployment recommendation.
+**Evidence** Read PROGRESS.md, CLOUD.md and the Phase 10 section of EXPERIMENTS.md. Study floorcast/api.py, tests/test_session_lifecycle.py and scripts/check-staging.mjs. Checkpoint completion, shutdown, archive activity, experiment admission and two-browser backup recovery were tested. PostgreSQL writes remain synchronous. Provider uptime, real TLS, private backups, resource limits and independent cluster recovery need an approved host before rollout. Never publish credentials or private study inputs.
 
-**Next task when Phase 10 is authorized** Use Sol High for production engineering. Inspect the deployment runbooks, floorcast/api.py, floorcast/storage.py, floorcast/benchmark_api.py and scripts/check-hosted.sh. Verify session isolation, authentication, WebSocket reconnects, resource bounds, PostgreSQL restart and backup restoration with disposable infrastructure. Distinguish local rehearsals, the public Pages replay and the pending hosted interactive application. Do not deploy or incur charges without approval.
+**Next task when Phase 11 is authorized** Use Sol High for field validation and consult Astra 6.3 Medium for statistical review if needed. Start at docs/FIELD_STUDY.md, docs/field-templates/, floorcast/calibration_input.py and scripts/calibrate.py. No genuine records were available at this checkpoint. Verify authorization, de-identification and independent monitoring coverage for seven matching weekly windows before scoring. Preserve the frozen validation and calibration splits. Without actual observations limit work to acquisition readiness and report the field gate as blocked. Keep automatic selection disabled.
 
 ## Run and verify
 

@@ -196,3 +196,9 @@ The offline shared-car sensor audit has access to physical snapshots only for sc
 ## Research metrics and replay
 
 The simulator and scheduler never receive evaluation results. After simulation, benchmark_metrics reconstructs waiting and onboard balances from events and computes origin waits from served portions. The research CLI checks conservation, distance and cutoff totals, then compares each policy with collective using paired seeds and traffic digests. The original full report remains available. Compact v5 exports preserve manifests, lock hashes, per-run digests, per-seed metrics, effective settings and paired intervals.
+
+## Session lifecycle and durable completion
+
+The single worker serializes commands, socket snapshots and periodic ticks. During playback, changes with events or at least one simulated second since the previous save trigger checkpoints. A running-to-stopped transition also saves immediately. Otherwise a silent final fraction of a minute could leave an obsolete forecast and a running archive record indefinitely.
+
+A valid owner-scoped request refreshes last_seen, including archive reads. Live sockets also refresh it. Inactivity eviction and a graceful worker stop both pause playback. Shutdown first waits for the ticker to stop and then checkpoints each running session without advancing its clock or cursor. The next connection receives a full snapshot. Storage failures are logged and isolated by session. Hard termination still relies on the most recent durable checkpoint.

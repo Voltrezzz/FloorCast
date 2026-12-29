@@ -394,3 +394,22 @@ All contrasts below are contender minus reference. Two-sided 95% Student interva
 - Across policies, one-minute forecast MAE matched within each scenario. The collective means were 0.734, 0.937, 0.820, 0.868 and 0.917 calls per minute in table order. Matching errors are a consistency check because the predictor and exogenous calls are shared. See Phase 6 for model comparisons.
 
 No real building data or electricity measurements entered this analysis. Report the travel index only as a proxy. Replaying archived inputs checks reproducibility and adds no independent field evidence.
+
+## Correction Phase 10 • local recovery and checkpoint latency
+
+Three lifecycle regressions failed before correction. A running 1× session at 375 ms returned at 0 after orderly shutdown. A quiet one-minute run with its last save at 59,500 ms completed on screen but stayed running at 59,500 ms in the archive. An archive read at 1,799,999 ms did not prevent idle eviction at 1,800,001 ms. See tests/test_session_lifecycle.py for the injected-clock reproductions. Two concurrent WebSockets now recover paused at 375 and 750 ms on SQLite and PostgreSQL. A failed SQLite shutdown write in one session retains its previous durable state while another recovers at 400 ms.
+
+At the 100-session limit a new session received 503 and an existing owner could still fetch its archive. A controlled experiment test held the worker slot before launching a real two-policy trial. A second submission received 429, while play and pause completed during the hold. This checks admission and control routing. It does not estimate latency under 100 active simulations.
+
+The local Nginx rehearsal used PostgreSQL 17.12, TLS, WSS and a fresh logical restore into a second database on the same cluster. The original database refused further connections. The paused browser recovered its view, event history, forecast and saved v5 report. A separate 390 × 844 browser context with the same role retained its own running fixture as paused after the restart. Both before and after recovery, that context received 404 for the first browser's run and experiment.
+
+The checkpoint profiler used PostgreSQL 16.2 on a local Unix socket. Each cell measures 30 forced batches of sequential clock-only writes with snapshot equality checked after recovery. See the synchronous checkpoint protocol above for the relay and timing method.
+
+| Added delay per reply chunk | Sessions | Median batch ms | P95 batch ms |
+|---|---:|---:|---:|
+| 0 ms | 1 | 1.51 | 2.66 |
+| 0 ms | 4 | 5.82 | 24.85 |
+| 10 ms | 1 | 13.00 | 21.04 |
+| 10 ms | 4 | 56.05 | 67.82 |
+
+With four delayed writes the median exceeded the 50 ms ticker interval. Keep the service and database close and measure real deployment latency before scaling. The 10 ms injection applies per response chunk. It is not a measured network round trip. The rehearsal establishes neither provider uptime nor off-site disaster recovery.

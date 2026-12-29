@@ -1,3 +1,15 @@
+# Correction Phase 10 • production engineering and cloud readiness
+
+**Local engineering complete on main. External deployment pending authorization.** Session fixes 39173d6 and backup rehearsal 5a76506. Orderly shutdown now preserves active clocks. Independent review identified two more regressions. Silent completion could stay archived as running and archive requests did not renew the idle timeout. Each issue failed a regression test before correction. A first full run showed one extra cursor increment during shutdown. Removed the increment and retained the original recovery assertion.
+
+**Validation** Final scripts/check.sh passed dependency lock, Ruff, formatting, 325 Python tests including disposable PostgreSQL 16.2, TypeScript, 15 frontend tests, production build and 19 live browser tests. Local scripts/check-hosted.sh passed HTTPS, WSS, PostgreSQL and controls. scripts/build-pages.sh and one Pages browser test passed. scripts/build-hosted.sh built a separate production environment. scripts/check-staging.sh passed with the final backend, PostgreSQL 17.12 and Nginx 1.26.3. No final failures or skips. Vite warns about chunk size. Remote CI and external deployment were not run.
+
+**Evidence** See CLOUD.md and EXPERIMENTS.md. Two isolated browser sessions and a saved v5 report survived logical restoration with source connections disabled. This was local recovery on the same cluster. Four forced sequential saves with 10 ms added per response chunk had a 56.05 ms median, above the ticker interval. Production scaling, provider sleep, separate-cluster recovery, certificates and actual hosting costs remain unverified. No infrastructure was provisioned.
+
+**Learning checkpoint** Study floorcast/api.py, tests/test_session_lifecycle.py and scripts/check-staging.mjs. Why checkpoint quiet completion separately? Why is a session cap different from sustained capacity? How does disabling the original database strengthen a restore test? Exercise — add a third paused browser to the rehearsal and verify its archive remains isolated. Synchronous writes simplify ordering but can delay other clients.
+
+**Next** Phase 11 field validation with Sol High when authorized. No authorized building observations or monitoring logs were available. Start with HANDOVER.md and docs/FIELD_STUDY.md. Independent statistical review is appropriate before any real-world claims.
+
 # Correction Phase 9 • research and performance benchmarking
 
 **Complete locally on main** in 868dff5 and 232fe57 plus this checkpoint. A regression showed that starvation comparisons could favor rejection. New v5 reports condition service comparisons on equal served counts per call. Independent review identified late direct trial arrivals that polluted the backlog. Boundary tests reproduced and verified the fix. The mobile dashboard and CSV expose occupied travel, floor fairness and cutoff counts. Historical reports retain old behavior.

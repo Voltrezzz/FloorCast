@@ -151,3 +151,9 @@ Checking a command on submission catches ordinary operator errors. It cannot acc
 ## Compare service outcomes on matched cohorts in benchmark v5
 
 A rejected passenger cannot contribute a completed wait. Counting fewer long waits when more riders are rejected can reward worse service. Compare the same served count per request, including split parties, and report the number of eligible pairs. Retain old version behavior for saved replay. Separate waiting and riding at the cutoff to distinguish a pickup backlog from ongoing service. Keep the original research traffic, policy settings and evaluation window unchanged. The new analysis reuses previously seen inputs and supplies no new independent validation.
+
+## Persist quiet completion and orderly shutdown
+
+Keep event-based and periodic checkpoint batching during ordinary playback. A terminal transition is a durability boundary even without a passenger event. On clean shutdown, flush active sessions after the ticker stops. Keep the last observed cursor so restart agrees with existing replay semantics. Handle each failed write independently and retain the prior durable state for that session. This adds synchronous work during shutdown. The host must allow time for that work before forcing termination.
+
+Retain a single writer and browser-scoped history. A second browser authenticated with the same role still requires its own session. Exercise that boundary and benchmark report recovery in the logical backup drill.
