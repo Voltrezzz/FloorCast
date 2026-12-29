@@ -2,11 +2,11 @@
 
 ## Current checkpoint
 
-Correction Phase 11 field preparation on main. Input verification 35df1a5 and archive restart fix 234d30c precede this documentation commit. Run `git log -3 --oneline` and `git status -sb`. These changes remain local. Pushing triggers public Pages deployment. Last verified public replay 738ad3f. Interactive external deployment is still pending.
+Phase 12 presentation completed on local main. Build and deck e319553 followed by this documentation commit. Check `git log -2 --oneline` and `git status -sb`. No push or deployment. Pushing triggers public Pages. The last verified public replay was 738ad3f.
 
-**Scope and evidence** No authorized observations were available. Only synthetic collection fixtures were tested. See the first PROGRESS.md entry and the Phase 11 section of EXPERIMENTS.md. Read FIELD_STUDY.md, floorcast/calibration_input.py, scripts/calibrate.py and tests/test_field_study.py. The reviewed report must match before guarded scoring. Use a clean checkout because Git HEAD excludes local changes. The PostgreSQL restart regression and remaining delay risk are in tests/test_postgres.py and DECISIONS.md.
+**Resume** Read docs/presentation/README.md and the latest PROGRESS.md entry. Build with `bash scripts/build-pages.sh` then `node scripts/presentation.mjs`. Verify both outputs in dist-presentation. The HTML uses recorded frames. PDF shows the six-second pickup. Data sources are the correction 5, 6 and 9 experiment tables. Keep the two parking studies distinct. Recheck narrative numbers if tables change.
 
-**Resume prompt** Continue Phase 11 with Sol High once the owner has authorized, de-identified registered calls and independent all-floor monitoring intervals. Start by freezing docs/field-templates/window-plan.md privately before inspecting outcomes. Confirm building revision, expected row count, timezone and seven weekly windows. Run the offline check, review missingness, then score with --require-preflight on the same checkout. Keep all filled templates and outputs outside Git. Seek Astra 6.3 Medium review of held-out bias, drift and coverage before a separate paired service evaluation. Keep automatic model selection disabled. Until records exist, leave field results pending. On separate authorization, Phase 12 can present verified synthetic and engineering results with that limitation explicit.
+**Outstanding work** The presentation is ready to rehearse. Real-world claims remain blocked. Before examining authorized observations, freeze docs/field-templates/window-plan.md. Use Sol High for the private workflow in FIELD_STUDY.md, verify seven weekly windows and independent uptime, then review with Astra 6.3 Medium. The optional --require-preflight check assumes a clean checkout. Keep automatic model selection disabled. External hosting still requires separate authorization.
 
 ## Run and verify
 

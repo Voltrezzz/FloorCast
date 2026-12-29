@@ -423,3 +423,7 @@ No authorized building observations were available. Field bias, interval coverag
 ### PostgreSQL archive recovery diagnostic
 
 The first full run failed at the immediate reopen in tests/test_fault_recovery.py. Against a fresh local PostgreSQL database, opening and closing floorcast.postgres.Postgres 150 times in sequence reproduced one contention failure. Waiting 50 ms and trying again succeeded. With one internal retry all 150 opens completed in a separate run. These small runs expose a timing hazard and cannot estimate an external failure rate. The mocked regression forces a busy then available result. The live database test still checks refusal of a second writer.
+
+## Correction Phase 12 • communicating existing results
+
+Slides 8, 10 and 11 use the correction 6, 5 and 9 tables respectively. The two forecast conditions illustrate the effect of a test-week shift. Refer to correction 6 for outages and shorter horizons. The short office comparison had four horizon parking moves. The longer 100-run comparison had none. The five-rider replay is a deterministic functional example. No new trial, performance estimate or field result is implied.

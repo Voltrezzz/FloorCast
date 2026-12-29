@@ -165,3 +165,7 @@ Reject duplicate object keys recursively before strict study validation. Differe
 ## Archive restart during field workflow checks
 
 A PostgreSQL client can finish disconnecting before the server releases the advisory lock. Retry once after 50 ms only on lock contention. That delay succeeded in a local reproduction. It bounds the extra sleep and carries no guarantee on a remote host. Do not unlock another session or bypass the single-writer constraint.
+
+## Correction Phase 12 • presentation
+
+Generate portable HTML and PDF locally from the static build and documented synthetic results. The presentation owns no simulation state. Use the recorded 100 ms samples and server motion intervals for cabin positions. Keep generated files outside Git. Separate the five-seed office comparison from the longer study because the inputs and parking activation differ.

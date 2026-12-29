@@ -1,3 +1,13 @@
+# Correction Phase 12 • final presentation
+
+**Complete locally on main at e319553.** The project needed a reproducible walkthrough that separates observed simulation behavior from prospective field claims. The 12-slide portable deck includes a dashboard capture, a two-car shared pickup, architecture and decision diagrams, comparative results and limitations. See docs/presentation/README.md for speaker notes and build commands.
+
+**Verification** scripts/check.sh passed lock, lint, formatting, 329 Python tests with PostgreSQL, TypeScript, 15 frontend tests, production build and all 19 live browser tests. Reproduced the Pages frames byte for byte. The initial browser file navigation was blocked so Playwright now loads the generated HTML contents directly. The layout check caught cover overflow. Visual inspection caught a premature dashboard capture. Fixed both and verified 12 PDF pages, offline loading, navigation and replay controls. Independent review verified numerical results and corrected the description of the reverse-move penalty. No fresh benchmark runs, remote CI or deployment.
+
+**Interview practice** Why does a paired comparison use the same arrivals? What can zero parking moves establish? Why can a forecast improve without reducing waits? Exercise — use the Phase 5 table to explain the difference between the horizon and adaptive confidence intervals. Trade-off — the portable replay preserves a specific experiment but cannot answer new interactive requests.
+
+**Next** Rehearse the six-minute talk. Field validation and external hosting remain pending. Use Sol High for field work and Astra 6.3 Medium for statistical review when authorized data become available.
+
 # Correction Phase 11 • field validation
 
 **Collection workflow ready on main. Real-world validation blocked.** No authorized, de-identified hall calls or independent uptime were available. No field metrics, service improvements or automatic model selection are claimed. Phase 12 remains separate. Source changes 35df1a5 and 234d30c precede this local documentation checkpoint.

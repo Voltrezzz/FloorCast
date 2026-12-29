@@ -206,3 +206,7 @@ A valid owner-scoped request refreshes last_seen, including archive reads. Live 
 ## Offline study review
 
 The field CLI reads bounded private files once per invocation. With `--require-preflight`, it passes the same immutable bytes to the coverage check and the subsequent evaluator. The check uses the existing weekly window construction, archive validation and observation mask. Only matching reports reach scoring. The CLI includes the committed revision and lock digests in the comparison. It sends no data to the dashboard or runtime controller. The human reviewer retains the original frozen plan separately.
+
+## Presentation boundary
+
+scripts/presentation.mjs consumes the static dashboard, replay.json and three experiment tables. It packages a dashboard capture and a reduced trace in the offline slide deck. The playback control selects recorded frames and cannot schedule cars, submit calls or access the archive. No deployment or backend is needed to present.
