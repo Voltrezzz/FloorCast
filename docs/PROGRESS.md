@@ -1,3 +1,15 @@
+# Correction Phase 5 • multi-elevator scheduling
+
+**Complete locally on main** at d10cc40 plus this study checkpoint. Benchmark requests dropped explicit mass. A 180 kg passenger was incorrectly assigned to a 100 kg car under four policies. The corrected adapter selects the eligible 300 kg car. Existing dispatch logic passed split-party ownership, withdrawal and restricted aging tests. Version 4 reports and CSV expose policy settings. The dashboard supports matched shared-cabin parking studies. Independent review found misleading sensor wording during degraded service. The UI now distinguishes configured dispatch from telemetry fallback.
+
+**Validation** bash scripts/check.sh passed lock, Ruff, formatting, 280 Python tests with PostgreSQL, TypeScript, 15 frontend tests, production build and 19 live browser tests. Local check-hosted.sh passed HTTPS, WSS, PostgreSQL and controls. build-pages.sh and one Pages browser test passed. After final wording and type changes, TypeScript, frontend tests, build and the mobile benchmark test passed again. No outstanding failures or skips. Vite warns about chunk size. External CI and deployment were not run.
+
+**Study** Replay docs/studies/fleet-office.json as documented in EXPERIMENTS.md. All 45 run summaries, event and demand digests and paired comparisons matched. Adaptive minus collective averaged −0.099 seconds with 95% interval [−0.233, 0.036]. Retain the baseline. This study does not resolve field generalization or fairness under sustained overload.
+
+**Learning checkpoint** Trace trial in floorcast/benchmarks.py and the withdrawal test in tests/test_fleet_study.py. Why must a released pickup lose its owner before reassignment? Why can aging fail to bound waiting time? Why pair seeds and hold cabin sharing constant? Exercise — add a matched LOOK versus SCAN comparison and assert only terminal sweep changes. Preserving historic policy bundles enables replay but complicates causal attribution.
+
+**Next** Phase 6, adaptive prediction with Astra 6.3 Medium after authorization. Start with chronological leakage and coverage tests in HANDOVER.md. One primary agent is sufficient initially.
+
 # Correction Phase 4 • data engineering
 
 **Complete locally on main.** Backend 97555bc and archive UI 6780441. The previous importer silently accepted malformed offsets, discarded excess fractional seconds or repeated JSON fields, and inferred direction from invalid values. Regression tests reproduced each issue. Explicit version selection now reconstructs earlier cumulative snapshots for the archive, history, filtered exports and study bundles. Independent review identified a filter reset after append. A mobile test reproduced it and verified the correction.

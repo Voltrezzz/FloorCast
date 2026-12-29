@@ -131,3 +131,7 @@ Fixed browser steps blocked valid decimal settings imported from the API. Keep u
 ## Reproduce observation snapshots by import version
 
 Use the existing cumulative import ledger to reconstruct any previously accepted dataset prefix. Pin the same version in browser requests, downloads and study manifests. A fresh request without the parameter keeps the original latest-version behavior. This reuses the stored rows and requires no migration. Validate timestamp precision and preserve JSON key pairs through mapping so malformed records cannot silently change identities before conflict checks.
+
+## Separate fleet configuration from measured dispatch outcomes
+
+Keep established policy mappings so stored experiments remain reproducible. A label like nearest can imply both an assignment rule and one-party service. For new comparisons expose both dimensions and let the operator choose cabin service for group and parking policies without changing the live scenario. This makes matched parking experiments possible while retaining historical baselines. A difference in configuration alone cannot prove a difference in actual assignments.

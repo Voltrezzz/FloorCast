@@ -281,3 +281,21 @@ Reproduce with `.venv/bin/python -m pytest -q tests/test_datasets.py tests/test_
 - A versioned export may exceed the upload limit. Independent review verified a 2,001-row CSV needed splitting. Keep each re-import within both 2,000 rows and 1 MiB. The dataset cap is 10,000 observations.
 
 These tests check data handling. No measured building performance follows from them.
+
+## Correction Phase 5 • matched office fleet
+
+Reproduce with `.venv/bin/python -m floorcast.benchmarks --manifest docs/studies/fleet-office.json > office.json`. The frozen office preset uses 30 simulated minutes per seed, seeds 7101 through 7105, no warm-up, no withdrawal and no model selection. All nine policies received the same traffic digest within each seed. The table averages five seed summaries equally, including the individual p95 values. The final column shows paired mean wait differences versus collective in seconds with two-sided 95% Student t intervals across seeds.
+
+| Policy | Mean s | p95 s | Empty floors | Parking moves | Wait ≥60 s (people) | Δ s [95% interval] |
+|---|---:|---:|---:|---:|---:|---|
+| Collective | 7.644 | 19.895 | 547.4 | 0 | 0 | reference |
+| FCFS | 13.952 | 35.484 | 638.8 | 0 | 0 | +6.308 [2.942, 9.674] |
+| Nearest | 12.933 | 33.659 | 620 | 0 | 0 | +5.289 [2.370, 8.208] |
+| Directional | 13.554 | 39.840 | 619.6 | 0 | 6.2 | +5.910 [2.996, 8.825] |
+| LOOK | 8.449 | 20.734 | 557.2 | 0 | 0 | +0.805 [−0.046, 1.657] |
+| SCAN | 10.243 | 29.434 | 700.8 | 0 | 0 | +2.599 [1.483, 3.716] |
+| Fixed | 7.628 | 19.993 | 547.2 | 0.8 | 0 | −0.016 [−0.041, 0.009] |
+| Adaptive | 7.545 | 19.584 | 548.4 | 1.6 | 0 | −0.099 [−0.233, 0.036] |
+| Horizon | 7.628 | 19.993 | 547.2 | 0.8 | 0 | −0.016 [−0.041, 0.009] |
+
+All runs finished with zero unserved passengers after draining. Aging promotes old requests but cannot guarantee boarding by 60 seconds. FCFS, nearest and directional change both dispatch and cabin sharing. LOOK changes dispatch alone. SCAN also sweeps to the terminal. Only fixed, adaptive and horizon change parking alone here. None shows a clear wait advantage. The four horizon moves across five office seeds concern different inputs from the previous 100-trial study. Five seeds, one synthetic scenario and unadjusted intervals make these exploratory comparisons. Empty floors measure travel, not electrical consumption.

@@ -1,0 +1,236 @@
+{
+  "version": 4,
+  "scenario": {
+    "sensors": {
+      "enabled": false,
+      "seed": 17,
+      "miss": 0.05,
+      "reverse": 0.01,
+      "false_positive": 0.02,
+      "outage": 0.0,
+      "delay_ms": 0,
+      "average_kg": 75.0,
+      "noise_kg": 5.0,
+      "cargo_kg": 0.0,
+      "counter": true,
+      "depth": true,
+      "load": true,
+      "lobby": true,
+      "telemetry": true
+    },
+    "parking": {
+      "policy": "adaptive",
+      "idle_seconds": 90,
+      "min_seconds": 30,
+      "max_seconds": 360,
+      "cooldown_seconds": 120,
+      "move_cost": 0.25,
+      "min_benefit_ms": 500,
+      "hysteresis_ms": 750
+    },
+    "learning": {
+      "cold_start": "pure",
+      "prior_strength": 3.0,
+      "prior_calls_hour": 30.0,
+      "half_life_minutes": 30,
+      "history": null
+    },
+    "schema_version": 1,
+    "building": {
+      "category": "office",
+      "cars": [
+        {
+          "capacity": 10,
+          "rated_kg": 1000,
+          "floor_ms": 2000,
+          "start": 0,
+          "group": "passenger",
+          "roles": [
+            "passenger"
+          ],
+          "floors": null,
+          "available": true
+        },
+        {
+          "capacity": 8,
+          "rated_kg": 1200,
+          "floor_ms": 2000,
+          "start": 0,
+          "group": "service",
+          "roles": [
+            "passenger",
+            "staff"
+          ],
+          "floors": null,
+          "available": true
+        },
+        {
+          "capacity": 14,
+          "rated_kg": 1300,
+          "floor_ms": 1000,
+          "start": 0,
+          "group": "express",
+          "roles": [
+            "passenger",
+            "staff"
+          ],
+          "floors": [
+            -1,
+            0,
+            5,
+            6,
+            7
+          ],
+          "available": true
+        }
+      ],
+      "policy": "group",
+      "engine": "collective",
+      "sweep_to_terminal": false,
+      "name": "Office tower",
+      "floors": [
+        {
+          "staff_only": false,
+          "number": -1,
+          "purpose": "Parking",
+          "occupants": 50
+        },
+        {
+          "staff_only": false,
+          "number": 0,
+          "purpose": "Reception",
+          "occupants": 120
+        },
+        {
+          "staff_only": false,
+          "number": 1,
+          "purpose": "Canteen",
+          "occupants": 10
+        },
+        {
+          "staff_only": false,
+          "number": 2,
+          "purpose": "Conference hall",
+          "occupants": 10
+        },
+        {
+          "staff_only": false,
+          "number": 3,
+          "purpose": "Workspace",
+          "occupants": 32
+        },
+        {
+          "staff_only": false,
+          "number": 4,
+          "purpose": "Workspace",
+          "occupants": 32
+        },
+        {
+          "staff_only": false,
+          "number": 5,
+          "purpose": "Workspace",
+          "occupants": 32
+        },
+        {
+          "staff_only": false,
+          "number": 6,
+          "purpose": "Workspace",
+          "occupants": 32
+        },
+        {
+          "staff_only": false,
+          "number": 7,
+          "purpose": "Workspace",
+          "occupants": 32
+        }
+      ],
+      "floor_height_cm": 360,
+      "capacity": 1,
+      "floor_ms": 2000,
+      "open_ms": 1000,
+      "dwell_ms": 1000,
+      "close_ms": 1000
+    },
+    "demand": {
+      "mode": "hybrid",
+      "seed": 42,
+      "starts_at": "2026-01-05T08:00",
+      "minutes": 30,
+      "trips_per_person_hour": 0.6,
+      "max_party": 3,
+      "periods": [
+        {
+          "days": "weekdays",
+          "start_hour": 7,
+          "end_hour": 10,
+          "multiplier": 2.0,
+          "origin": "Reception",
+          "destination": "Workspace",
+          "preference": 12.0
+        },
+        {
+          "days": "weekdays",
+          "start_hour": 10,
+          "end_hour": 12,
+          "multiplier": 0.8,
+          "origin": null,
+          "destination": "Conference hall",
+          "preference": 6.0
+        },
+        {
+          "days": "weekdays",
+          "start_hour": 12,
+          "end_hour": 14,
+          "multiplier": 1.5,
+          "origin": null,
+          "destination": "Canteen",
+          "preference": 40.0
+        },
+        {
+          "days": "weekdays",
+          "start_hour": 14,
+          "end_hour": 17,
+          "multiplier": 0.8,
+          "origin": null,
+          "destination": "Workspace",
+          "preference": 6.0
+        },
+        {
+          "days": "weekdays",
+          "start_hour": 17,
+          "end_hour": 20,
+          "multiplier": 2.0,
+          "origin": "Workspace",
+          "destination": "Reception",
+          "preference": 6.0
+        }
+      ],
+      "off_peak": 0.25,
+      "staff_share": 0.0,
+      "medical_share": 0.0,
+      "urgent_share": 0.0
+    }
+  },
+  "seeds": [
+    7101,
+    7102,
+    7103,
+    7104,
+    7105
+  ],
+  "policies": [
+    "collective",
+    "fcfs",
+    "nearest",
+    "directional",
+    "look",
+    "scan",
+    "fixed",
+    "adaptive",
+    "horizon"
+  ],
+  "train_minutes": 0,
+  "validation_minutes": 0,
+  "starvation_ms": 60000,
+  "withdrawal": null
+}

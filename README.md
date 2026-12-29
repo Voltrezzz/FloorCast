@@ -135,6 +135,8 @@ Try **Office** at 08:00 and 12:00 or **Shopping mall** on a weekday and a weeken
 
 On the live dashboard, choose **Telemetry → Benchmarks**. Choose a preset or the current fresh automatic/hybrid configuration. Select policies in baseline-first order. Each run starts from the scenario's initial conditions, independently of playback. Select a row to see calls, routes, assignment explanations, forecast errors and parking decisions. Export the report before switching devices. Use **Replay manifest** to compare the saved deterministic results with a new run.
 
+To isolate parking, choose **Shared cabin** under **Group and parking cabin service** and compare collective against a parking policy. Check for **Changed · parking**. If the engine also changes, cabin sharing may explain the difference. This selector affects the study only.
+
 For a portable study, run from the project root
 
 ```sh

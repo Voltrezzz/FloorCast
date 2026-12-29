@@ -2,11 +2,11 @@
 
 ## Current checkpoint
 
-Correction Phase 4, data engineering, on main after the Phase 3 checkpoint at 6781b87. The last verified public Pages deployment is the two-car replay at 738ad3f. Use `git log -3 --oneline` and `git status -sb` to check the local checkpoint and publication status. A push to main triggers public Pages deployment. The archive requires the Python backend.
+Correction Phase 5 completed locally on main. Implementation d10cc40 and the following documentation commit are unpublished. Check `git log -2 --oneline` and `git status -sb`. Pushing main triggers public Pages deployment. The last verified public replay was 738ad3f.
 
-**Scope and evidence** Read floorcast/datasets.py, floorcast/archive_api.py, web/Archive.tsx, tests/test_datasets.py and tests/test_field_study.py. Versioned reads include every import through the selected version. Snapshot recovery was checked on SQLite and disposable PostgreSQL. Duplicate mapped keys, malformed times and invalid directions are rejected before storage. The mobile regression covers an append while browsing a historical snapshot. See PROGRESS.md and EXPERIMENTS.md for validation and limits. Large exports require batches within the import limits. Field verification still awaits genuine records and independent uptime.
+**Evidence** See PROGRESS.md and EXPERIMENTS.md. Read floorcast/benchmarks.py, floorcast/dispatch.py, floorcast/simulation.py, tests/test_fleet_study.py and web/Benchmarks.tsx. Explicit mass now reaches the simulator. Shared pickup ownership, restricted aging and v4 comparisons passed. All 45 office trials matched on replay. Parking gains remain inconclusive. Review fallback reasons before attributing differences to configured dispatch.
 
-**Next task when Phase 5 is authorized** Use Astra Medium for scheduling review. Read floorcast/dispatch.py, floorcast/simulation.py, floorcast/benchmarks.py, tests/test_dispatch.py and tests/test_collective.py. Reproduce matched demand across fleet policies. Verify effective cabin engine, direction, eligibility, assignment ownership, partial boarding and aging before comparing outcomes. Distinguish engine effects from parking or dispatch effects. Review complex fairness or state transitions independently as needed.
+**Next task when Phase 6 is authorized** Use Astra 6.3 Medium for adaptive demand prediction. Inspect floorcast/learning.py, floorcast/forecast.py, floorcast/calibration.py and scripts/validate_horizons.py. Reproduce the 1, 5 and 15 minute baselines, test that future observations cannot affect earlier predictions and check chronological calibration coverage under shifted demand and outages. Report measured errors and uncertainty before considering model changes. No genuine building observations or independent uptime records are available.
 
 ## Run and verify
 

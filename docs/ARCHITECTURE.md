@@ -174,3 +174,7 @@ The live editor permits decimal inputs where the Scenario model accepts continuo
 ## Dataset snapshot reads
 
 The archive resolves dataset ownership and the requested version before reading rows. Browser pagination, filtered downloads, provenance and study packages use a common version boundary. Each snapshot includes all additions through that version. The study package rebuilds the complete CSV and binds its digest to the source scenario revision and selected version. Imported calls supply arrival observations. Independent uptime records establish the minutes that can be counted as quiet.
+
+## Fleet comparison boundary
+
+The benchmark adapter applies policy overrides to a copy of the building, parking and sensor configuration. It forwards explicit passenger mass to the same simulation request interface used for live service. The simulator owns capacity checks, access, assignment and pickup release. The report records settings after overrides and compares them with the baseline. It never feeds comparison results back into dispatch. During telemetry loss the controller can still switch to eligible service by priority and car ID. Inspect assignment reasons to identify fallback service.
