@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloorCast · When should an idle elevator move?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#05111c;color:#eef6fb;font:26px/1.42 Arial,sans-serif;--mint:#64edca;--orange:#ffb775;--line:#365269;--muted:#b2c8d7}
+section{background:#0c1d2d;width:1440px;height:810px;padding:48px 72px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(var(--scale,1));display:none}
+section.active{display:block}
+header,footer,nav,.controls,.row{display:flex;align-items:center;gap:22px}
+header,footer{justify-content:space-between}header,footer,.tag,button,.num{font:19px/1.35 monospace;letter-spacing:.03em}
+header,.tag,b,a{color:var(--mint)}header{border-bottom:1px solid var(--line);padding-bottom:17px}
+footer{position:absolute;bottom:38px;left:72px;right:72px;color:var(--muted);font-size:16px}
+main{height:590px;margin-top:28px}
+h1,h2,h3,p{margin:0}h1{font-size:81px;line-height:1.05;letter-spacing:-3px;margin:26px 0}h2{font-size:52px;letter-spacing:-1.5px;line-height:1.13;margin-bottom:36px}h3{font-size:31px;margin:12px 0}
+p{color:var(--muted);margin:12px 0 24px}strong{color:white}em{color:var(--orange);font-style:normal}
+.split,.trio{display:grid;grid-template-columns:1fr 1fr;gap:58px;align-items:center}.trio{grid-template-columns:repeat(3,1fr);gap:36px;align-items:start}
+.rule{border-top:2px solid var(--line);padding-top:20px}
+.big{font-size:82px;font-weight:bold;letter-spacing:-3px;line-height:1.1;color:var(--mint)}
+.flow{display:flex;align-items:center;gap:14px;margin:26px 0 40px}.flow span{flex:1;background:#153044;padding:22px 15px;text-align:center;border-top:3px solid var(--mint);font-size:24px}
+small{display:block;font-size:20px;color:var(--muted);margin-top:6px}nav{z-index:1;position:fixed;bottom:1vh;left:50%;transform:translateX(-50%);gap:7px}
+button{padding:7px 15px;background:#153044;color:white;border:1px solid #6689a0;border-radius:5px;cursor:pointer}
+button:hover,button:focus-visible{color:var(--mint);border-color:var(--mint)}button:disabled{opacity:.5}
+.row{height:47px;font-size:23px}.row label{width:144px}.row i{height:19px;background:var(--mint);display:block}.row div{flex:1;background:#173046}.num{width:86px;text-align:right}
+#seek{accent-color:var(--mint);width:310px}svg,img{width:100%;display:block}.controls{gap:12px;margin-top:20px}
+table{border-collapse:collapse;width:100%;font-size:24px;text-align:right}td,th{padding:12px 8px;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}th{font-size:19px;color:var(--mint)}
+@page{size:1440px 810px;margin:0}
+@media screen{body{overflow:hidden}}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}section{display:block;position:relative;left:0;top:0;transform:none;break-after:page}section:last-child{break-after:auto}nav,.controls{display:none}}
+</style>
+<nav aria-label="Slides"><button id="prev" aria-label="Previous slide">←</button><button id="next" aria-label="Next slide">→</button></nav>
+<article></article>
+<script>
+const {frames,office,forecast,service}=@@DATA@@;
+const $=s=>document.querySelector(s);
+let count=0;
+function slide(topic,body,source){
+  document.querySelector("article").insertAdjacentHTML("beforeend",`<section><header><strong>▥ &nbsp; FLOORCAST</strong><span>${topic.toUpperCase()}</span></header><main>${body}</main><footer><span>${source}</span><span>${String(++count).padStart(2,"0")} / 12</span></footer></section>`);
+}
+function bars(rows,max){
+  return rows.map(([name,value,color])=>`<div class="row"><label>${name}</label><div><i style="width:${100*Number(value)/max}%;background:${color||"var(--mint)"}"></i></div><span class="num">${value}</span></div>`).join("");
+}
+const diagram=`<svg style="height:570px" viewBox="0 0 550 570" role="img" aria-label="Six levels and two elevator shafts, schematic">
+<g stroke="#5889a3" fill="none">${[0,1,2,3,4,5].map(i=>`<g transform="translate(0 ${i*70})"><path d="M45 112L267 20 505 112 280 210Z" fill="#234860" fill-opacity=".28"/><path d="M45 112v8l235 98 225-98v-8M156 66l237 96M385 66L162 161"/><text x="516" y="117" fill="#bad6e8" stroke="none" font-family="monospace" font-size="16">0${5-i}</text></g>`).join("")}
+${[170,308].map((x,i)=>`<g transform="translate(${x} 55)" stroke="${i?'#ffb775':'#64edca'}"><path d="M0 25v356l55 22 49-21V25M55 47v356M0 25L49 4l55 21-49 22Z" stroke-dasharray="5 4"/><g transform="translate(0 ${i?58:265})"><path fill="${i?'#c57839':'#219e90'}" d="M0 25L49 4l55 21v57L55 104 0 82Z"/><path d="M0 25l55 22 49-22M55 47v57M27 36v57" stroke-width="2"/></g></g>`).join("")}</g></svg>`;
+slide("Engineering research",`<div class="split"><div><div class="tag">ELEVATOR TRAFFIC / SIMULATION</div><h1>When should an idle elevator <b>move?</b></h1><p>An office lobby fills before work. By evening the next call may come from an upper floor. Sending an empty car to the wrong floor can make the next passenger wait longer.</p></div>${diagram}</div>`,"Research question · Synthetic experiments and a recorded demonstration");
+slide("Conventional scheduling",`<h2>One fleet, three different decisions</h2><div class="trio">${[
+["01","Dispatch","A hall call arrives. The nearest eligible car might already be carrying people away from the pickup.","Which car should answer?"],
+["02","Route","A second group calls from an intermediate floor. A stop can save a second trip but delay riders already inside.","Which stops can be shared?"],
+["03","Park","The car becomes idle. Staying put costs no travel. Returning to the lobby can leave the upper floors uncovered.","Is moving worth the cost?"]].map(([i,h,p,q])=>`<div class="rule"><b>${i}</b><h3>${h}</h3><p>${p}</p><strong>${q}</strong></div>`).join("")}</div><p class="rule">To isolate the effect of parking, hold dispatch, cabin sharing and incoming traffic fixed.</p>`,"Methods · docs/EXPERIMENTS.md · Matched office fleet");
+slide("Proposed solution",`<h2>Replay the same demand under each policy</h2><div class="flow"><span>Building<small>Floors, access, fleet</small></span>→<span>Seeded traffic<small>Fixed request stream</small></span>→<span>Policy runs<small>Same starting state</small></span>→<span>Paired outcomes<small>One difference per seed</small></span></div><div class="split"><div class="rule"><h3>Service quality</h3><p>Measure mean wait, tail wait, journey time and the worst origin. Count who is still waiting when the experiment ends.</p></div><div class="rule"><h3>Movement cost</h3><p>Track empty and occupied floors separately. Floor travel is a proxy. Electrical savings require power measurements.</p></div></div>`,"Experiment design · scripts/validate_research.py · floorcast/benchmark_metrics.py");
+slide("System architecture",`<h2>The simulator owns the clock and cabin state</h2><div class="flow"><span>Demand generator<small>Releases due calls</small></span>→<span>Python simulation<small>People, doors, motion</small></span>→<span>FastAPI / WebSocket<small>State snapshots</small></span>→<span>React / Three.js<small>Renders the fleet</small></span></div><div class="split"><div class="rule"><b>CONTROL LOOP</b><h3>Observations → forecast → action</h3><p>The controller uses released calls and available observations. The future arrival stream stays inside the experiment.</p></div><div class="rule"><b>RECOVERY</b><h3>Checkpoint → archive → restore</h3><p>SQLite supports local runs. PostgreSQL supports hosted recovery with a single writer. The browser can reconnect.</p></div></div>`,"Architecture · floorcast/simulation.py · floorcast/api.py · floorcast/storage.py · web/session.ts");
+slide("Dashboard demonstration",`<h2>Two cars serve a six-level residential tower</h2><div class="split" style="grid-template-columns:740px 1fr;gap:44px"><img src="data:image/jpeg;base64,@@DASHBOARD@@" alt="Captured FloorCast dashboard showing both cars"><div><b>RECORDED DASHBOARD</b><p>Play the <a href="https://voltrezzz.github.io/FloorCast/">Pages replay</a> to inspect the shafts. Switch to 2D and follow each cabin.</p><b>INTERACTIVE APPLICATION</b><p>Changing a building, adding calls and running experiments require the Python backend. Public hosting for that service is pending.</p></div></div>`,"Actual dashboard capture · Static Pages build · Internet required only for external links");
+slide("Simulation engine • recorded trace",`<h2>A shared pickup changes the route</h2><div class="split"><div><svg id="lift" viewBox="0 0 610 382" role="img" aria-label="Recorded cabin positions and passenger counts"></svg><div class="controls"><button id="play">Play</button><input id="seek" type="range" aria-label="Replay frame" min="0" max="220" value="60"><button id="pickup">6 s pickup</button></div></div><div><div class="tag">VIRTUAL TIME &nbsp; / &nbsp; SERVED</div><div class="big"><span id="time"></span> · <span id="served"></span>/5</div><p><strong>1.0 s</strong> &nbsp; E1 boards one rider for floor 5.<br><strong>1.5 s</strong> &nbsp; E2 boards two for the lobby.</p><p><strong>6.0 s</strong> &nbsp; E1 picks up two more on floor 1. Three of its four places are occupied.</p><p><strong>13.0 s</strong> &nbsp; Two exit on floor 3. The original passenger continues to floor 5.</p></div></div>`,"scripts/pages_replay.py · 221 recorded snapshots · 100 ms apart · Cabin labels show occupancy");
+slide("Demand forecasting",`<h2>Forecast calls before observing each block</h2><div class="flow"><span>Weeks 1–4<small>Build history</small></span>→<span>Week 5<small>Select by error</small></span>→<span>Week 6<small>Calibrate intervals</small></span>→<span>Week 7<small>Test on unseen calls</small></span></div><div class="split"><div class="rule"><h3>Three statistical baselines</h3><p>Compare FloorCast’s demand model with an exponentially weighted moving average and the mean of four matching weekly blocks.</p></div><div class="rule"><h3>One call per party</h3><p>Score 1, 5 and 15 minute blocks. Update only after observations arrive. Exclude incomplete targets. A monitored silent minute counts as zero.</p></div></div>`,"Seven-week synthetic protocol · scripts/calibrate.py · floorcast/calibration.py");
+slide("Forecast results",`<h2>An earlier end to the peak reverses the ranking</h2><div class="tag">MEAN ABSOLUTE ERROR · CALLS PER 15 MINUTES · LOWER IS BETTER</div><div class="split">${forecast.slice(0,2).map(([name,,fc,wk,ew,,coverage,ci],i)=>`<div><h3>${i?"Peak ends one hour early":"Repeating office schedule"}</h3>${bars([["FloorCast",fc],["Weekly",wk,"#ffb775"],["EWMA",ew,"#92adca"]],9)}<p>Weekly minus FloorCast<br>95% paired interval &nbsp; <strong>${ci}</strong></p></div>`).join("")}</div><div class="rule">Weekly coverage fell from <em>${forecast[0][6]}</em> to <em>${forecast[1][6]}</em> for nominal 90% prediction intervals. The shift occurred only in the test week.</div>`,"Synthetic office · 20 paired seeds per condition · docs/EXPERIMENTS.md, correction 6 · Selected conditions");
+slide("Predictive positioning",`<h2>Move only when expected savings clear the cost</h2><div class="flow"><span>Idle and eligible?<small>Honor active trips first</small></span>→<span>Other cars nearby?<small>Estimate fleet coverage</small></span>→<span>Demand reliable?<small>Discount uncertainty</small></span>→<span>Positive score?<small>Move or hold</small></span></div><div class="split"><div><b>FORECAST BAND WEIGHTS</b>${bars([["0–1 min","50"],["1–5 min","30"],["5–15 min","20"]],100)}<small>Percent of score weight per band</small></div><div class="rule"><h3>Score each feasible destination</h3><p>Subtract weighted travel time and the minimum benefit from forecast time saved. Discourage reversing the last parking move. Hold if no score exceeds zero.</p></div></div>`,"Implementation · floorcast/parking.py · Horizon weights are design choices");
+slide("Matched fleet comparison",`<h2>Parking gains were uncertain in the office test</h2><div class="split"><div><div class="tag">MEAN WAIT IN SECONDS · LOWER IS BETTER</div>${bars(office.map(([name,value],i)=>[name,value,i===0?"#64edca":i>5?"#ffb775":"#92adca"]),15)}</div><div><b>HORIZON MINUS COLLECTIVE</b><div class="big">−0.016 s</div><p>Paired 95% interval &nbsp; <strong>[−0.041, 0.009] s</strong><br>Four parking moves across five seeds.</p><p>Only fixed, adaptive and horizon isolate parking. All three intervals include zero. FCFS, nearest and directional also change cabin sharing.</p></div></div>`,"Five synthetic office seeds × 30 min · Exploratory Student intervals · docs/studies/fleet-office.json");
+slide("Six-hour stress tests",`<h2>One overloaded car exposes a capacity limit</h2><table><tr><th>Collective service</th><th>Mean wait (s)</th><th>p95 (s)</th><th>Exits/h</th><th>Waiting at cutoff</th><th>Empty floors</th></tr>${service.map(r=>"<tr>"+[0,1,2,5,6,8].map(j=>"<td>"+r[j]+"</td>").join("")+"</tr>").join("")}</table><div class="split" style="margin-top:22px"><div><b>CONGESTION</b><small>LOOK cut mean wait by 18.75 s [9.91, 27.59] versus collective. Riders still waited over 33 minutes on average.</small></div><div><b>100 HORIZON RUNS</b><small>Zero parking moves across these five scenarios. Horizon matched collective. The shorter office test used different inputs.</small></div></div>`,"20 seeds per scenario · Mean of seed summaries including p95 · Paired 95% intervals · docs/EXPERIMENTS.md, correction 9");
+slide("Decision and next study",`<h2>Keep collective service as the reference</h2><div class="split"><div><div class="tag">WHAT THE SIMULATOR SHOWED</div><h3>Prediction alone did not establish a service advantage.</h3><p>Adaptive parking saved about 5 milliseconds on average in irregular traffic. That effect is too small to justify a rollout.</p><p>Keep automatic selection disabled. Electricity savings and real passenger outcomes remain unmeasured.</p></div><div class="rule"><b>FIELD VALIDATION</b><h3>01 &nbsp; Freeze the design</h3><small>Secure permission and define seven weekly windows before looking at outcomes.</small><h3>02 &nbsp; Verify independent records</h3><small>Pair de-identified calls with monitoring logs. Check input digests and coverage before scoring.</small><h3>03 &nbsp; Test service separately</h3><small>Assess drift and forecast coverage, then compare service on matched traffic with independent review.</small></div></div>`,"Field validation pending · docs/FIELD_STUDY.md · No real building observations available");
+const slides=[...document.querySelectorAll("section")];
+let current=0,timer;
+function draw(){
+ const f=frames[Number($("#seek").value)];
+ $("#time").textContent=(f.ms/1000).toFixed(1)+"s";
+ $("#served").textContent=f.served;
+ $("#lift").innerHTML=`<g fill="#b2c8d7" font-size="21">${[0,1,2,3,4,5].map(i=>`<path d="M50 ${347-i*58}h500" stroke="#456075"/><text x="12" y="${336-i*58}">${i}</text>`).join("")}
+ ${f.cars.map(({n,id,y,state},i)=>`<g transform="translate(${95+i*245} 0)"><rect x="0" y="12" width="158" height="335" stroke="#53758b" fill="#152e43"/><rect x="5" y="${301-58*y}" width="148" height="46" fill="${i?"#ffb775":"#64edca"}"/><text x="79" text-anchor="middle" y="${331-58*y}" fill="#0c1d2d" font-weight="bold">${id} · ${n}/4</text><text x="79" y="375" text-anchor="middle">${state}</text></g>`).join("")}</g>`;
+}
+function stop(){clearInterval(timer);timer=null;$("#play").textContent="Play"}
+$("#play").onclick=()=>{
+ if(timer)return stop();
+ const seek=$("#seek");
+ if(seek.value===seek.max)seek.value=0;
+ $("#play").textContent="Pause";
+ timer=setInterval(()=>{seek.stepUp();draw();if(seek.value===seek.max)stop()},100);
+};
+$("#seek").oninput=()=>{stop();draw()};
+$("#pickup").onclick=()=>{stop();$("#seek").value=60;draw()};
+function show(i){
+ stop();current=Math.max(0,Math.min(i,slides.length-1));
+ slides.forEach((s,j)=>s.classList.toggle("active",j===current));
+ $("#prev").disabled=!current;$("#next").disabled=current===slides.length-1;
+}
+$("#prev").onclick=()=>show(current-1);
+$("#next").onclick=()=>show(current+1);
+onkeydown=e=>{
+ if(e.target.tagName==="INPUT")return;
+ if(e.key==="ArrowRight")show(current+1);
+ if(e.key==="ArrowLeft")show(current-1);
+};
+onresize=()=>document.body.style.setProperty("--scale",Math.min(innerWidth/1440,(innerHeight-58)/810));
+onresize();draw();show(0);
+</script>
+</html>

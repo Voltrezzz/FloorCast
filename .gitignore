@@ -14,3 +14,4 @@ test-results/
 playwright-report/
 .floorcast/
 dist-pages/
+dist-presentation/

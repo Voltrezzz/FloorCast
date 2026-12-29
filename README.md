@@ -1,5 +1,7 @@
 # FloorCast
 
+[Research presentation and speaker notes](docs/presentation/README.md)
+
 [Open the GitHub Pages replay](https://voltrezzz.github.io/FloorCast/) · Press Play to watch the recorded fleet scenario. Building edits, new passenger requests and experiments require the Python backend.
 
 A research project for simulating elevator traffic and evaluating building-specific dispatch policies. FloorCast simulates up to four independently moving elevators with manual, seeded automatic or hybrid demand. Compare group assignment, nearest eligible and directional dispatch, or run the original single-car FCFS fixture.
