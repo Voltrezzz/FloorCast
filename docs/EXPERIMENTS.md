@@ -299,3 +299,28 @@ Reproduce with `.venv/bin/python -m floorcast.benchmarks --manifest docs/studies
 | Horizon | 7.628 | 19.993 | 547.2 | 0.8 | 0 | −0.016 [−0.041, 0.009] |
 
 All runs finished with zero unserved passengers after draining. Aging promotes old requests but cannot guarantee boarding by 60 seconds. FCFS, nearest and directional change both dispatch and cabin sharing. LOOK changes dispatch alone. SCAN also sweeps to the terminal. Only fixed, adaptive and horizon change parking alone here. None shows a clear wait advantage. The four horizon moves across five office seeds concern different inputs from the previous 100-trial study. Five seeds, one synthetic scenario and unadjusted intervals make these exploratory comparisons. Empty floors measure travel, not electrical consumption.
+
+## Correction Phase 6 • forecast reliability during outages
+
+Run `.venv/bin/python -m scripts.validate_horizons` for the separate warm-up study. Two runs produced identical JSON. Weekly had the lowest held-out 15-minute MAE across its five families. The seven-week protocol above gives the candidates comparable chronological access to history and exposes a weakness under schedule change.
+
+Run `.venv/bin/python -m scripts.calibrate --stress > calibration-stress.json` for the original four conditions and two additional outage conditions. The original four conditions matched the default command exactly. The stress cases reuse the 20 office seeds 73101–73120. Only week 6 loses monitoring from 09:00 until 10:00. Week 7 keeps exactly the same targets as its corresponding complete-data control. The shift ends the peak at 09:00 in week 7. The outage removes 60, 12 and 4 calibration blocks respectively, leaving 180, 36 and 12. All 240, 48 and 16 test blocks remain available. Selection uses week 5 only.
+
+Mean absolute error counts hall calls per block. Coverage measures the fraction of test counts within the nominal 90% interval. The final column gives paired 95% Student intervals for weekly minus FloorCast MAE over seeds.
+
+| Office condition | Minutes | FloorCast MAE | Weekly MAE | EWMA MAE | FloorCast coverage | Weekly coverage | Paired interval |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Repeating | 1 | 0.885 | 0.934 | 0.894 | 89.7% | 90.6% | [0.031, 0.067] |
+| Repeating | 5 | 2.217 | 2.165 | 2.330 | 92.1% | 90.4% | [−0.146, 0.042] |
+| Repeating | 15 | 5.172 | 3.775 | 5.762 | 95.3% | 93.1% | [−1.768, −1.026] |
+| Shift | 1 | 0.720 | 1.018 | 0.726 | 93.4% | 88.8% | [0.278, 0.318] |
+| Shift | 5 | 1.946 | 3.303 | 2.095 | 93.5% | 72.6% | [1.230, 1.484] |
+| Shift | 15 | 5.126 | 8.067 | 5.986 | 94.1% | 70.9% | [2.556, 3.326] |
+| Outage | 1 | 0.884 | 0.919 | 0.894 | 86.2% | 89.7% | [0.022, 0.048] |
+| Outage | 5 | 2.190 | 2.127 | 2.330 | 89.8% | 87.2% | [−0.150, 0.024] |
+| Outage | 15 | 4.969 | 3.727 | 5.762 | 95.9% | 88.1% | [−1.521, −0.963] |
+| Shift and outage | 1 | 0.718 | 0.759 | 0.726 | 91.0% | 93.1% | [0.028, 0.056] |
+| Shift and outage | 5 | 1.913 | 1.903 | 2.095 | 93.2% | 89.7% | [−0.136, 0.116] |
+| Shift and outage | 15 | 4.900 | 4.260 | 5.986 | 94.1% | 85.0% | [−1.007, −0.273] |
+
+The outage also changes online learning and forces weekly to use FloorCast on 25% of test blocks. That fallback coincides with the changed peak hour. The improved error in the combined condition cannot establish that missing observations help. Under shift alone, the FloorCast 15-minute interval averaged 28.79 calls wide versus 18.60 for weekly. More coverage can cost precision. These exploratory intervals have no multiple-comparison adjustment. All observations are synthetic and these scores say nothing directly about passenger waiting times.

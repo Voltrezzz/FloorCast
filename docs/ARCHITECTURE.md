@@ -178,3 +178,7 @@ The archive resolves dataset ownership and the requested version before reading 
 ## Fleet comparison boundary
 
 The benchmark adapter applies policy overrides to a copy of the building, parking and sensor configuration. It forwards explicit passenger mass to the same simulation request interface used for live service. The simulator owns capacity checks, access, assignment and pickup release. The report records settings after overrides and compares them with the baseline. It never feeds comparison results back into dispatch. During telemetry loss the controller can still switch to eligible service by priority and car ID. Inspect assignment reasons to identify fallback service.
+
+## Forecast time and recovery
+
+LiveForecast rejects timestamps earlier than its last observed millisecond before changing call counts, time or monitoring state. Equal timestamps remain legal. The guard is reconstructed through ordered replay and the simulation clock. Forecast projections do not advance that clock. A feed outage at a minute boundary changes partial coverage on the first later tick even without events. Archive.save checkpoints that transition alongside the run time so replay can verify both SQLite and PostgreSQL records.

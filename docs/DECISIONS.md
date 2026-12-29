@@ -135,3 +135,7 @@ Use the existing cumulative import ledger to reconstruct any previously accepted
 ## Separate fleet configuration from measured dispatch outcomes
 
 Keep established policy mappings so stored experiments remain reproducible. A label like nearest can imply both an assignment rule and one-party service. For new comparisons expose both dimensions and let the operator choose cabin service for group and parking policies without changing the live scenario. This makes matched parking experiments possible while retaining historical baselines. A difference in configuration alone cannot prove a difference in actual assignments.
+
+## Retain the live forecaster after calibration stress testing
+
+Validation on repeating schedules often selects weekly for longer horizons. A change in peak duration makes that choice unreliable. Keep selection offline and preserve the current controller readiness rules. Add optional synthetic calibration outages without changing the original four-condition protocol. Record the first partial offline minute atomically with the clock. Keep strict replay checks so an inconsistent historical checkpoint remains detectable.

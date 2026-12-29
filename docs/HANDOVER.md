@@ -2,11 +2,11 @@
 
 ## Current checkpoint
 
-Correction Phase 5 completed locally on main. Implementation d10cc40 and the following documentation commit are unpublished. Check `git log -2 --oneline` and `git status -sb`. Pushing main triggers public Pages deployment. The last verified public replay was 738ad3f.
+Correction Phase 6 completed locally on main. Forecast and recovery fix 04ec98e, study ac07edd and the following documentation commit are unpublished. Check `git log -3 --oneline` and `git status -sb`. Pushing triggers public Pages deployment. The last verified public replay was 738ad3f.
 
-**Evidence** See PROGRESS.md and EXPERIMENTS.md. Read floorcast/benchmarks.py, floorcast/dispatch.py, floorcast/simulation.py, tests/test_fleet_study.py and web/Benchmarks.tsx. Explicit mass now reaches the simulator. Shared pickup ownership, restricted aging and v4 comparisons passed. All 45 office trials matched on replay. Parking gains remain inconclusive. Review fallback reasons before attributing differences to configured dispatch.
+**Evidence** See PROGRESS.md and EXPERIMENTS.md. The live observation clock in floorcast/forecast.py rejects reordered inputs. Archive.save in floorcast/storage.py now persists the first partial offline minute. Existing stale checkpoints were not rewritten. Tests in test_learning.py, test_storage.py and test_calibration.py cover these changes and chronological scoring. Run `.venv/bin/python -m scripts.calibrate --stress` to replay six synthetic conditions. Weekly 15-minute coverage fell to 70.9% after a peak shift. Leave selection offline. Field records and independent uptime remain unavailable.
 
-**Next task when Phase 6 is authorized** Use Astra 6.3 Medium for adaptive demand prediction. Inspect floorcast/learning.py, floorcast/forecast.py, floorcast/calibration.py and scripts/validate_horizons.py. Reproduce the 1, 5 and 15 minute baselines, test that future observations cannot affect earlier predictions and check chronological calibration coverage under shifted demand and outages. Report measured errors and uncertainty before considering model changes. No genuine building observations or independent uptime records are available.
+**Next task when Phase 7 is authorized** Use Astra 6.3 Medium for predictive positioning. Inspect floorcast/parking.py, floorcast/simulation.py, tests/test_parking.py and scripts/validate_research.py. Reconcile the original zero horizon moves in 100 trials with four in the Phase 5 office study. Trace readiness, delay, benefit, uncertainty, coverage and cancellation on matched shared-car inputs. Test priority of active service and compare wait, empty travel and fairness against collective with identical demand. Preserve baseline if gains are inconclusive. Avoid tuning against held-out results.
 
 ## Run and verify
 

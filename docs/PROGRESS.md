@@ -1,3 +1,15 @@
+# Correction Phase 6 • adaptive demand prediction
+
+**Complete locally on main** in 04ec98e and ac07edd. Three regression cases reproduced acceptance of out-of-order calls, coverage and clock advances in one minute. The forecast now enforces nondecreasing time, allowing simultaneous observations. Independent review found an offline clock-only checkpoint mismatch. Reproduced on SQLite and verified the fix on SQLite and PostgreSQL. The fix prevents new mismatches and does not repair previously stale records.
+
+**Validation** scripts/check.sh passed the dependency lock, Ruff, formatting, 288 Python tests, TypeScript, 15 frontend tests, production build and 19 live browser tests. After the recovery change the full Python suite passed 290 tests with disposable PostgreSQL and Ruff passed again. Local check-hosted.sh passed HTTPS, WSS, PostgreSQL and controls. build-pages.sh and the Pages Playwright test passed. No outstanding failures or skips. Vite still warns about chunk size. No external deployment or remote CI.
+
+**Results** scripts.validate_horizons reproduced byte-for-byte. scripts.calibrate --stress reproduced all four original conditions plus two calibration outages across 20 seeds each. All six condition reports matched on rerun. Tests perturb the final block independently at each horizon and check frozen selection, calibration and prediction via signed bias. See EXPERIMENTS.md for measured errors and coverage. No automatic switching or field claims.
+
+**Learning checkpoint** Read floorcast/calibration.py and scripts/calibrate.py. Why freeze selection before calibration? Why can missing recording time change both the interval radius and the predictor? How can wider intervals conceal poor precision? Exercise — mask the last hour of calibration instead of the second in a separate study and compare weekly fallback timing. A wider interval can cover more targets but give the controller less useful information.
+
+**Next** Phase 7 predictive positioning with Astra 6.3 Medium after authorization. Begin with the matched parking decision audit in HANDOVER.md. Use one primary agent and request independent review for critical scheduling changes.
+
 # Correction Phase 5 • multi-elevator scheduling
 
 **Complete locally on main** at d10cc40 plus this study checkpoint. Benchmark requests dropped explicit mass. A 180 kg passenger was incorrectly assigned to a 100 kg car under four policies. The corrected adapter selects the eligible 300 kg car. Existing dispatch logic passed split-party ownership, withdrawal and restricted aging tests. Version 4 reports and CSV expose policy settings. The dashboard supports matched shared-cabin parking studies. Independent review found misleading sensor wording during degraded service. The UI now distinguishes configured dispatch from telemetry fallback.

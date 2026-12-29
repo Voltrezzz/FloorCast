@@ -64,6 +64,8 @@ To reuse an import, choose **Historical origins** and set the building time zone
 
 Run `.venv/bin/python -m scripts.compare_forecasts` for the chronological baseline comparison. See [evaluation](docs/EXPERIMENTS.md#phase-6-walk-forward-forecasts) and [the model equations](docs/THEORY.md#phase-6-forecast-mathematics).
 
+Run `.venv/bin/python -m scripts.calibrate --stress` to compare 1-, 5- and 15-minute forecasts over seven synthetic weeks with schedule shifts and recording outages. See [forecast reliability](docs/EXPERIMENTS.md#correction-phase-6--forecast-reliability-during-outages).
+
 ### Try idle parking
 
 In **Building and demand → Idle parking**, choose **Return to lobby**. Leave the manual fixture and 180-second delay unchanged. Apply and play at 60×. The rider finishes at 00:00:10, the empty cabin starts down at 00:03:10 and parks at L0 at 00:03:14. Select the cabin for its next check and parking target. A passenger assignment cancels the countdown. An empty car already moving can take a call at its next permitted landing.
