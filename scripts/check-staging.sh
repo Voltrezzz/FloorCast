@@ -27,9 +27,11 @@ cleanup() {
     kill "$proxy" 2>/dev/null || true
     wait "$proxy" || true
   fi
-  if [[ -f "$dir/db/postmaster.pid" ]]; then
-    pg_ctl -D "$dir/db" -m fast -w stop || return
-  fi
+  for cluster in source target; do
+    if [[ -f "$dir/$cluster/postmaster.pid" ]]; then
+      pg_ctl -D "$dir/$cluster" -m fast -w stop || return
+    fi
+  done
   rm -rf -- "$dir"
 }
 trap cleanup EXIT
@@ -39,31 +41,36 @@ FLOORCAST_ADMIN_PASSWORD=$(openssl rand -hex 24)
 export FLOORCAST_ADMIN_PASSWORD
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
   -addext 'subjectAltName=IP:127.0.0.1' -keyout "$dir/key" -out "$dir/cert" 2>/dev/null
-openssl rand -hex 24 > "$dir/password"
-initdb -D "$dir/db" -U rehearsal --pwfile="$dir/password" --auth=scram-sha-256 \
-  --locale=C -E UTF8 >/dev/null
-export PGHOST=127.0.0.1 PGPORT=15444 PGUSER=rehearsal PGSSLMODE=verify-full
+export PGHOST=127.0.0.1 PGUSER=rehearsal PGSSLMODE=verify-full
 export PGPASSFILE="$dir/pass" PGSSLROOTCERT="$dir/cert"
-printf '127.0.0.1:15444:*:rehearsal:%s\n' "$(cat "$dir/password")" > "$PGPASSFILE"
-cat >> "$dir/db/postgresql.conf" <<EOF
+start_cluster() {
+  local cluster=$1 role_password
+  export PGPORT=$2
+  openssl rand -hex 24 > "$dir/password"
+  initdb -D "$dir/$cluster" -U rehearsal --pwfile="$dir/password" --auth=scram-sha-256 \
+    --locale=C -E UTF8 >/dev/null
+  role_password=$(openssl rand -hex 24)
+  printf '127.0.0.1:%s:*:rehearsal:%s\n' "$PGPORT" "$(cat "$dir/password")" > "$PGPASSFILE"
+  printf '127.0.0.1:%s:*:floorcast_app:%s\n' "$PGPORT" "$role_password" > "$dir/app-pass"
+  cat >> "$dir/$cluster/postgresql.conf" <<EOF
 ssl=on
 ssl_cert_file='$dir/cert'
 ssl_key_file='$dir/key'
 listen_addresses='127.0.0.1'
 unix_socket_directories='$dir'
-port=15444
+port=$PGPORT
 jit=off
 EOF
-pg_ctl -D "$dir/db" -l "$dir/postgres.log" -w start
-psql -X -d postgres -Atc 'SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()' | grep -qx t
-# Only the fixture administrator can create databases. Give the app its own schema.
-role_password=$(openssl rand -hex 24)
-printf '127.0.0.1:15444:*:floorcast_app:%s\n' "$role_password" >> "$PGPASSFILE"
-psql -X -v ON_ERROR_STOP=1 -d postgres <<EOF
+  pg_ctl -D "$dir/$cluster" -l "$dir/$cluster.log" -w start
+  psql -X -d postgres -Atc 'SELECT ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()' | grep -qx t
+  # A per-database logical backup excludes cluster roles. Rotate the login here.
+  psql -X -v ON_ERROR_STOP=1 -d postgres <<EOF
 CREATE ROLE floorcast_app LOGIN PASSWORD '$role_password';
-CREATE SCHEMA AUTHORIZATION floorcast_app;
 EOF
-unset role_password
+}
+start_cluster source 15444
+source_id=$(psql -X -d postgres -Atc 'SELECT system_identifier FROM pg_control_system()')
+psql -X -v ON_ERROR_STOP=1 -d postgres -c 'CREATE SCHEMA AUTHORIZATION floorcast_app'
 cat > "$dir/proxy.conf" <<EOF
 daemon off;
 pid $dir/nginx.pid;
@@ -94,8 +101,8 @@ EOF
 nginx -p "$dir" -e stderr -c "$dir/proxy.conf" &
 proxy=$!
 exercise() {
-  export DATABASE_URL="postgresql://floorcast_app@127.0.0.1:15444/$1?sslmode=verify-full"
-  bash scripts/start-hosted.sh > "$dir/app.log" 2>&1 &
+  export DATABASE_URL="postgresql://floorcast_app@127.0.0.1:$PGPORT/$1?sslmode=verify-full"
+  PGPASSFILE="$dir/app-pass" PGUSER=floorcast_app bash scripts/start-hosted.sh > "$dir/app.log" 2>&1 &
   server=$!
   for _ in {1..120}; do
     kill -0 "$server"
@@ -110,6 +117,10 @@ exercise() {
         AND EXISTS (SELECT 1 FROM pg_locks l WHERE l.pid=a.pid AND l.locktype='advisory' AND l.granted)" | grep -qx 1
       node scripts/check-staging.mjs "$dir" "$1"
       stop_app
+      if ! grep -q 'Application shutdown complete' "$dir/app.log"; then
+        echo "Worker did not acknowledge graceful shutdown" >&2
+        exit 1
+      fi
       return
     fi
     sleep 0.25
@@ -119,9 +130,11 @@ exercise() {
 }
 exercise postgres
 pg_dump -Fc -f "$dir/backup" postgres
+pg_ctl -D "$dir/source" -m fast -w stop
+start_cluster target 15445
+target_id=$(psql -X -d postgres -Atc 'SELECT system_identifier FROM pg_control_system()')
+[[ -n "$source_id" && -n "$target_id" && "$source_id" != "$target_id" ]]
 createdb recovered
 pg_restore --exit-on-error --single-transaction -d recovered "$dir/backup"
-# Only this temporary cluster is affected. Recovery cannot silently reuse the source.
-psql -X -v ON_ERROR_STOP=1 -d recovered -c 'ALTER DATABASE postgres ALLOW_CONNECTIONS false'
 exercise recovered
-echo "Verified reverse proxy, PostgreSQL TLS, backup and browser recovery"
+echo "Verified reverse proxy, PostgreSQL TLS and recovery on a new cluster"

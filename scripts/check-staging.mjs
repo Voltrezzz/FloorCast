@@ -90,29 +90,49 @@ try {
   }
   const otherView = async () =>
     (await other.request.get(origin + "/api/view")).json();
+  const command = async (data) => {
+    const response = await other.request.post(origin + "/api/control", {
+      headers: headers(),
+      data,
+    });
+    assert.equal(response.status(), 200);
+  };
+  const assertInTransit = (view) => {
+    assert.equal(view.scenario.building.engine, "collective");
+    assert.deepEqual(view.cars.map(({ id, car }) => [id, car.state, car.occupancy]), [
+      ["E1", "moving", 2],
+      ["E2", "moving", 2],
+    ]);
+    assert.equal(view.served + view.waiting + view.unserved, 0);
+  };
   if (!restoring) {
     const initial = await otherView();
     const scenario = initial.scenario;
     Object.assign(scenario.demand, {
-      mode: "automatic",
+      mode: "hybrid",
       minutes: 60,
       trips_per_person_hour: 0,
     });
+    // Long journeys leave time for orderly browser and worker shutdown mid-trip.
+    scenario.building.engine = "collective";
+    scenario.building.cars = [0, 2].map((start) => ({
+      start, capacity: 4, floor_ms: 15000,
+    }));
     const configured = await other.request.put(origin + "/api/config", {
       headers: headers(),
       data: { scenario, revision: initial.revision },
     });
     assert.equal(configured.status(), 200);
-    const play = await other.request.post(origin + "/api/control", {
-      headers: headers(),
-      data: { action: "play" },
-    });
-    assert.equal(play.status(), 200);
+    for (const origin of [0, 2]) {
+      await command({ action: "request", origin, destination: 2 - origin, count: 2 });
+    }
+    await command({ action: "play" });
     await expect
-      .poll(async () => (await otherView()).time_ms)
-      .toBeGreaterThan(100);
+      .poll(async () => (await otherView()).time_ms, { timeout: 15000 })
+      .toBeGreaterThan(3000);
     const active = await otherView();
     assert.ok(active.running);
+    assertInTransit(active);
     writeFileSync(otherClock, JSON.stringify(active.time_ms));
     await other.context().storageState({ path: otherSession });
   } else {
@@ -122,9 +142,20 @@ try {
     assert.ok(
       recovered.time_ms >= JSON.parse(readFileSync(otherClock, "utf8")),
     );
-    console.log(
-      "Verified isolated browser sessions, active clock recovery and saved study",
-    );
+    assertInTransit(recovered);
+    await command({ action: "speed", speed: 10 });
+    await command({ action: "play" });
+    await expect
+      .poll(async () => (await otherView()).served, { timeout: 15000 })
+      .toBe(4);
+    await command({ action: "pause" });
+    const final = await otherView();
+    assert.equal(final.waiting + final.unserved, 0);
+    assert.deepEqual(final.cars.map(({ car }) => [car.floor, car.occupancy]), [
+      [2, 0],
+      [0, 0],
+    ]);
+    console.log("Verified isolated sessions, saved study and four riders across two restored cars");
   }
   assert.equal(archive.runs[0].state, "paused");
   assert.ok(archive.runs[0].time_ms > 0);
