@@ -1,3 +1,15 @@
+# Correction Phase 9 • research and performance benchmarking
+
+**Complete locally on main** in 868dff5 and 232fe57 plus this checkpoint. A regression showed that starvation comparisons could favor rejection. New v5 reports condition service comparisons on equal served counts per call. Independent review identified late direct trial arrivals that polluted the backlog. Boundary tests reproduced and verified the fix. The mobile dashboard and CSV expose occupied travel, floor fairness and cutoff counts. Historical reports retain old behavior.
+
+**Validation** scripts/check.sh passed locks, Ruff, formatting, 314 Python tests, TypeScript, 15 frontend tests, production build and 19 live browser tests. After the boundary and compact-report tests, the full Python suite passed 318 tests with PostgreSQL and Ruff passed again. Local scripts/check-hosted.sh passed HTTPS, WSS, PostgreSQL and controls. scripts/build-pages.sh and the Pages browser test passed. No outstanding failures or skips. Vite still warns about chunk size. Remote CI and deployment were not run.
+
+**Evidence** All 820 runs matched the archived input and event hashes and old metrics. Reconstructed cutoff counts and worst-floor means matched every run. An additional CLI replay reproduced all 160 steady runs. See EXPERIMENTS.md for intervals and limitations. LOOK helped in congestion. The tiny irregular adaptive gain and zero horizon gains do not justify automatic switching. No energy or field claims.
+
+**Learning checkpoint** Trace summarize and compare in floorcast/benchmark_metrics.py and the cases in tests/test_research_metrics.py. Why match served counts per request? Why distinguish waiting from riding at cutoff? Why use one paired difference per seed instead of treating passengers as independent? Exercise — add a case with an exit exactly at the cutoff and check throughput and remaining passengers. Matched-cohort comparisons improve interpretability but can discard hard cases, so always show eligible pairs and unserved counts.
+
+**Next** Phase 10 production engineering with Sol High after authorization. Start with the local deployment and recovery checks in HANDOVER.md. Use one primary agent and seek independent review for critical security or concurrency findings.
+
 # Correction Phase 8 • maintenance and virtual sensors
 
 **Complete locally on main** in 69adf49 and 816ff0e plus this checkpoint. Three headless regressions failed before correction. Immediate controls could remain queued when the fleet was idle. An earlier diagnostic in the same tick could invalidate restoration or fault confirmation. Independent review found the confirmation case. The simulator now processes due work and checks current alerts at execution. The dashboard labels blocked restoration.

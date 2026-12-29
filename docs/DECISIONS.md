@@ -147,3 +147,7 @@ A small sample of moves at a shorter idle delay did not establish lower waits. K
 ## Recheck fault state when applying queued controls
 
 Checking a command on submission catches ordinary operator errors. It cannot account for earlier diagnostics still queued for the same instant. Repeat the relevant fault check at execution and record cancellation or blocked restoration. Preserve the existing distinction between confirmed faults and routine inspection orders. Idle drains process due commands without advancing to unrelated future clock markers.
+
+## Compare service outcomes on matched cohorts in benchmark v5
+
+A rejected passenger cannot contribute a completed wait. Counting fewer long waits when more riders are rejected can reward worse service. Compare the same served count per request, including split parties, and report the number of eligible pairs. Retain old version behavior for saved replay. Separate waiting and riding at the cutoff to distinguish a pickup backlog from ongoing service. Keep the original research traffic, policy settings and evaluation window unchanged. The new analysis reuses previously seen inputs and supplies no new independent validation.

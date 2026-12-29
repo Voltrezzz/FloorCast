@@ -192,3 +192,7 @@ An optional observer receives only the simulated timestamp and frozen Decision a
 Headless callers can submit several commands before advancing the clock. Process work already due even if the fleet is idle. Commands in the availability stage run in submission order before physical transfers, calls and dispatch. Recheck active alerts as confirmation and restoration execute. If the last alert has cleared, cancel the pending confirmation. If an alert has reappeared on a confirmed order, leave the car offline. The dashboard already advances the current instant after individual operator commands.
 
 The offline shared-car sensor audit has access to physical snapshots only for scoring. Position lookup still requires a current delivered heartbeat and an intact cabin link. Restoration of service and restoration of telemetry are separate transitions. Reconnecting a delayed channel requires a fresh sample before position-based ranking resumes.
+
+## Research metrics and replay
+
+The simulator and scheduler never receive evaluation results. After simulation, benchmark_metrics reconstructs waiting and onboard balances from events and computes origin waits from served portions. The research CLI checks conservation, distance and cutoff totals, then compares each policy with collective using paired seeds and traffic digests. The original full report remains available. Compact v5 exports preserve manifests, lock hashes, per-run digests, per-seed metrics, effective settings and paired intervals.

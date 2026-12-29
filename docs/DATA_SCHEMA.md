@@ -178,4 +178,15 @@ Text timestamps use calendar dates, hours and minutes, optional seconds with up 
 
 ## Benchmark manifest v4
 
-New dashboard and CLI preset studies request v4. Versions 1–3 keep their earlier report shapes. Each v4 run and healthy reference includes an effective object with dispatch, engine, sweep_to_terminal, parking, sensors and lobby. The CSV flattens these settings into columns. The sensor flags describe system and lobby enablement. Individual channel switches remain in the scenario. Each policy comparison lists changed setting names relative to the first policy. An empty list means the same configuration across these six dimensions. The separate maintenance contrast varies availability.
+Version 4 introduced effective fleet settings. Versions 1–3 keep their earlier report shapes. Each v4 run and healthy reference includes an effective object with dispatch, engine, sweep_to_terminal, parking, sensors and lobby. The CSV flattens these settings into columns. The sensor flags describe system and lobby enablement. Individual channel switches remain in the scenario. Each policy comparison lists changed setting names relative to the first policy. An empty list means the same configuration across these six dimensions. The separate maintenance contrast varies availability.
+
+## Benchmark manifest v5
+
+New dashboard studies and CLI presets request v5. Omitting the version still selects v1. Explicit v1–4 inputs preserve the earlier report and comparison contracts. The original v2–4 starvation comparison did not condition on matching service. Use v5 to evaluate this outcome when service differs.
+
+- The test cohort includes arrivals at or after the training and validation cutoff and strictly before the demand end. An exit or rejection exactly at demand end resolves that passenger. A passenger boarded by then who has yet to exit contributes to onboard_at_cutoff. The remainder of unresolved_at_cutoff is waiting_at_cutoff. Window throughput counts completed test-cohort exits per test hour. The older throughput field includes drain time in its denominator.
+- occupied_floors counts car travel with at least one rider. Empty and occupied distance include segments departing at or after the test start through final drain, regardless of passenger arrival time. Distance is counted once per car segment. Energy proxy is total distance plus 0.25 floor equivalents per opening.
+- worst_origin_ms is the largest passenger-weighted mean wait over pickup floors with completed riders. A floor with no service has no observed wait. Inspect unserved_people alongside it. Journey time includes wait and ride.
+- Paired wait, p95, journey, worst-origin and starvation contrasts require equal served counts for every parent request in each seed pair. Unmatched pairs remain eligible for rejection, backlog, throughput and movement comparisons. Missing metrics contribute no pair. Check pairs before interpreting means or intervals. Forecast MAE and RMSE measure one-minute hall-call counts.
+
+The optional CLI research output uses the same v5 manifest. Its compact JSON contains per-seed metrics and hashes rather than full event details. Reconstruct full reports with the manifest CLI. The dashboard compares against the first selected policy. The compact research summary always uses collective as the reference.

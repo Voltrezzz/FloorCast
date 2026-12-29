@@ -371,3 +371,26 @@ Packets arrive 2.5 seconds after acquisition. Score rounded cabin estimates agai
 The fixed masses favor rounding the weight estimate at 75 kg per rider. Weight had the lowest observed error but supplied 186 fewer estimates than fusion under partial loss. The channels have different missing samples. Repeated cycles and three noise seeds give limited evidence. These are virtual instruments. No hardware accuracy, safety certification or waiting-time improvement follows from this test.
 
 The combined recovery regression saves three riders from two parties aboard a draining car at 1.2 seconds. Its cabin link and hall feed are down and telemetry remains in flight. SQLite and disposable PostgreSQL replay produced identical subsequent events and snapshots to uninterrupted operation. Three onboard riders exited before the car went offline, one new request was explicitly unserved and one passenger rode after restoration. The first minute was censored. Only the next fully monitored minute entered rate estimation.
+
+## Correction Phase 9 • paired benchmark audit
+
+Run `.venv/bin/python -m scripts.validate_research ../research-results --metrics-v5`. This produces five compact JSON reports. Pass any one to `.venv/bin/python -m floorcast.benchmarks --manifest PATH` for full per-call details. Without the flag the original protocol still writes v2 reports. The compact report compares every arm against collective. The full report uses the first policy, FCFS. Check effective settings before attributing differences to a single policy feature.
+
+All 800 policy runs and 20 healthy controls matched the archived v2 traffic and event digests and every original per-run metric. An independent reconstruction using arrival plus portion wait and ride times matched the new waiting and onboard counts across all 820 runs. Passenger-weighted worst-origin means also matched. The study reuses 20 seeds per scenario, with 30 warm-up minutes and six test hours. Results below average seed summaries equally. P95 is the mean of the seed percentiles. No terminal rejections occurred after drain.
+
+| Collective service | Mean wait s | P95 s | Journey s | Worst origin s | Window exits/h | Waiting at end | Aboard at end | Empty floors | Occupied floors |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Steady | 4.514 | 11.013 | 13.043 | 7.089 | 96.94 | 0.10 | 0.10 | 500.30 | 808.00 |
+| Peak | 5.666 | 14.345 | 14.567 | 7.668 | 164.29 | 0.15 | 0.25 | 952.95 | 1419.20 |
+| Irregular | 5.011 | 12.623 | 13.829 | 6.971 | 123.00 | 0.00 | 0.30 | 684.85 | 1063.40 |
+| Withdrawal | 5.451 | 13.796 | 14.280 | 7.576 | 141.84 | 0.15 | 0.10 | 830.55 | 1225.80 |
+| Congestion | 2000.336 | 4064.445 | 2023.846 | 2352.206 | 147.91 | 89.35 | 1.10 | 1230.65 | 1419.75 |
+
+All contrasts below are contender minus reference. Two-sided 95% Student intervals use paired seed differences within each scenario. They are exploratory without a multiple-comparison adjustment. No tuning or automatic selection was performed.
+
+- Under single-car congestion LOOK reduced mean wait by 18.75 s [−27.59, −9.91] and worst-origin mean by 20.31 s [−30.54, −10.08] versus collective. Its mean wait still exceeded 33 minutes. Collective averaged 900.45 people waiting at least 60 s. LOOK reduced that count by 4.60 [−7.09, −2.11]. The other four scenarios favored collective over LOOK on mean wait.
+- Adaptive parking changed irregular mean wait by −5.38 ms [−9.21, −1.55] and empty distance by +0.60 floors [−0.015, 1.215]. A few milliseconds in one synthetic family do not justify deployment. Horizon parking matched collective on wait and movement in all five families.
+- With the horizon policy, the scheduled withdrawal raised mean wait by 77.28 ms [55.39, 99.16] against healthy controls. The scenario uses a particular withdrawal window. This estimate does not generalize to failures at other times.
+- Across policies, one-minute forecast MAE matched within each scenario. The collective means were 0.734, 0.937, 0.820, 0.868 and 0.917 calls per minute in table order. Matching errors are a consistency check because the predictor and exogenous calls are shared. See Phase 6 for model comparisons.
+
+No real building data or electricity measurements entered this analysis. Report the travel index only as a proxy. Replaying archived inputs checks reproducibility and adds no independent field evidence.
