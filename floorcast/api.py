@@ -82,8 +82,14 @@ def create_app(
             ) from error
 
     def advance(key: str, run: Viewer, now: int) -> None:
+        was_running = run.running
         run.advance(now)
-        if run.uncommitted or run.sim.now - run.saved_ms >= 1000:
+        # A quiet demand horizon can finish between periodic clock writes.
+        if (
+            run.uncommitted
+            or run.sim.now - run.saved_ms >= 1000
+            or (was_running and not run.running)
+        ):
             save(key, run)
 
     def restore(key: str | None) -> Viewer | None:
@@ -132,6 +138,16 @@ def create_app(
                     yield
                 finally:
                     task.cancel()
+            # The tick task has stopped. Persist the last simulated instant
+            # without advancing through shutdown or the next startup.
+            for key, run in list(sessions.items()):
+                if run.running:
+                    run.running = False
+                    try:
+                        save(key, run)
+                    except HTTPException:
+                        # save logged the failure. Finish the other sessions.
+                        continue
         finally:
             sessions.clear()
             archive.close()
@@ -189,6 +205,7 @@ def create_app(
         )
         if not run:
             raise HTTPException(403, "Invalid session or origin")
+        run.last_seen = clock()
         return run
 
     @app.get("/api/presets/{category}")
