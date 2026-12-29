@@ -652,3 +652,21 @@ test("transfer a building to an isolated phone without sharing run history", asy
     await phone.close();
   }
 });
+
+test("recurring forecasts and horizon parking persist across reload", async ({ page }) => {
+  await page.goto("/");
+  const dialog = page.getByRole("dialog");
+  const edit = page.getByRole("button", { name: "Building and demand" });
+  await edit.click();
+  await dialog.getByRole("combobox", { name: "Mode", exact: true }).selectOption("hybrid");
+  await dialog.getByLabel("Forecast method").selectOption("demand-v2");
+  await expect(dialog.getByLabel("Half-life (min)")).toHaveValue("40320");
+  await dialog.getByLabel("Parking policy").selectOption("horizon");
+  await dialog.getByLabel("Arrival probability").selectOption("horizon-v2");
+  await dialog.getByRole("button", { name: "Apply and start new run" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await edit.click();
+  await expect(dialog.getByLabel("Forecast method")).toHaveValue("demand-v2");
+  await expect(dialog.getByLabel("Arrival probability")).toHaveValue("horizon-v2");
+});

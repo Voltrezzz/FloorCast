@@ -11,7 +11,7 @@ export function ParkingEditor({
   const { policy } = settings;
   const predictive = policy !== "last" && policy !== "lobby";
   const number = (
-    key: Exclude<keyof Parking, "policy">,
+    key: Exclude<keyof Parking, "policy" | "horizon_version">,
     label: string,
     min = 1,
     max = 3600,
@@ -46,6 +46,20 @@ export function ParkingEditor({
             <option value="immediate">Predictive · immediate experiment</option>
           </select>
         </label>
+        {policy === "horizon" && (
+          <label>
+            Arrival probability
+            <select
+              value={settings.horizon_version ?? "horizon-v1"}
+              onChange={(e) =>
+                change({ horizon_version: e.target.value as Parking["horizon_version"] })
+              }
+            >
+              <option value="horizon-v1">Original · subtract one SD</option>
+              <option value="horizon-v2">Gamma–Poisson</option>
+            </select>
+          </label>
+        )}
         {policy !== "last" &&
           policy !== "immediate" &&
           number("idle_seconds", "Idle delay (s)")}

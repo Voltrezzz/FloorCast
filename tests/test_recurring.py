@@ -214,3 +214,31 @@ def test_origin_only_imports_cannot_trigger_live_drift():
         for minute in range(5):
             model.update(START + timedelta(days=day, minutes=minute), (4,) + (0,) * 9)
     assert model.shifts == 0
+
+
+def test_simulator_executes_a_move_with_real_observations_and_stops():
+    from floorcast.config import Building, Elevator
+    from floorcast.forecast import LiveForecast
+    from floorcast.simulation import Simulation
+
+    building = Building(
+        floors=FLOORS[:6],
+        cars=(Elevator(start=5, capacity=10),),
+        engine="collective",
+    )
+    sim = Simulation(
+        building=building,
+        parking=Parking(policy="horizon", horizon_version="horizon-v2"),
+        horizon_ms=900000,
+        forecast_factory=lambda: LiveForecast(
+            building.floors, Learning(version="demand-v2"), START
+        ),
+    )
+    for i in range(20):
+        sim.request(str(i), 5, 0, at_ms=i * 5000)
+    trace = sim.advance(650000)
+    starts = [event for event in trace if event.kind == "parking_started"]
+    assert len(starts) == 1
+    assert starts[0].car.floor == 0 and starts[0].car.occupancy == 0
+    assert sim.car.floor == 5 and sim.car.occupancy == 0
+    assert sum(event.count for event in trace if event.kind == "exited") == 20

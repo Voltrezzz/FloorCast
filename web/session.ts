@@ -46,6 +46,7 @@ export type Elevator = {
   available: boolean;
 };
 export type Learning = {
+  version?: "demand-v1" | "demand-v2";
   cold_start: "pure" | "prior";
   half_life_minutes: number;
   prior_calls_hour: number;
@@ -53,6 +54,7 @@ export type Learning = {
   history: null | { dataset_id: number; version: number; timezone: string };
 };
 export type Parking = {
+  horizon_version?: "horizon-v1" | "horizon-v2";
   policy: "last" | "lobby" | "immediate" | "fixed" | "adaptive" | "horizon";
   idle_seconds: number;
   min_seconds: number;

@@ -175,6 +175,22 @@ export function LearningEditor({
       <legend>Demand learning</legend>
       <div className="editor-grid">
         <label>
+          Forecast method
+          <select
+            value={settings.version ?? "demand-v1"}
+            onChange={(e) => {
+              const version = e.target.value as Learning["version"];
+              change({
+                version,
+                half_life_minutes: version === "demand-v2" ? 40320 : 30,
+              });
+            }}
+          >
+            <option value="demand-v1">Original · hourly</option>
+            <option value="demand-v2">Recurring · 5 minutes</option>
+          </select>
+        </label>
+        <label>
           Cold start
           <select
             value={settings.cold_start}
@@ -189,7 +205,7 @@ export function LearningEditor({
         <Numeric
           label="Half-life (min)"
           min={1}
-          max={1440}
+          max={settings.version === "demand-v2" ? 40320 : 1440}
           value={settings.half_life_minutes}
           change={(half_life_minutes) => change({ half_life_minutes })}
         />
