@@ -173,3 +173,7 @@ Generate portable HTML and PDF locally from the static build and documented synt
 ## Final audit • preserve time and paired evidence
 
 An accepted configuration replacement closes the previous run at the request clock. Advance once before the existing save. The replacement starts at zero. During summary generation, require one healthy control per withdrawal seed using the final declared policy. Recompute the contrast against that same policy under withdrawal and reject a mismatch instead of silently rewriting the stored result.
+
+## Deployment preparation • separate PostgreSQL recovery target
+
+A second database in the source cluster shares its roles and server state. Exercise recovery with that cluster offline and a fresh cluster with a distinct system identifier, port and role password. Restore ownership by creating the unprivileged login before restoring the schema. Use an application-only passfile for the worker. Keep this a disposable loopback exercise. A provider recovery test needs an approved host.

@@ -431,3 +431,7 @@ Slides 8, 10 and 11 use the correction 6, 5 and 9 tables respectively. The two f
 ## Final audit • reproducibility and control integrity
 
 The 45 matched office trials were rerun. The five full v5 reports were reaggregated from 800 policy outcomes and 20 healthy controls. All six synthetic calibration summaries were recomputed from their saved trials. Results matched the archived values. See RESEARCH_AUDIT.md for the scope of each check. No independent data were added. A v5 summary now rejects missing or mismatched healthy controls, inconsistent withdrawal estimates and extra policy rows.
+
+## Deployment rehearsal • separate cluster restore
+
+A clean production build ran the disposable drill documented in CLOUD.md. With the original cluster stopped, a new PostgreSQL 17 cluster accepted the logical backup under a recreated role. TLS and exclusive writer ownership passed. Two browser sessions retained distinct archives. The saved study, first paused snapshot, forecast and events matched. Both moving cars recovered paused with two passengers each. After resuming, four passengers exited and both cars were empty at the opposite floors with zero waiting or unserved. The original fixture finished at ten simulated seconds. These are local recovery checks under orderly shutdown. No provider availability or crash-loss guarantee follows.

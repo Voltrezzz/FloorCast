@@ -170,4 +170,4 @@ npx playwright test -c playwright.pages.config.ts
 
 Without the test URL pytest skips the PostgreSQL-specific cases. The hosted smoke test uses OpenSSL, curl and a temporary loopback HTTPS server. See [cloud operations](docs/CLOUD.md) for the required secrets, supported account roles, recovery checks and release gates.
 
-For a local backup drill with two browser sessions, a saved experiment and PostgreSQL TLS, follow the [staging prerequisites](docs/CLOUD.md#rehearse-a-backup-restore-behind-a-proxy) and run `bash scripts/check-staging.sh`. The drill creates its own temporary database and requires no provider account.
+For a local backup drill with two browser sessions, a saved experiment and PostgreSQL TLS, follow the [staging prerequisites](docs/CLOUD.md#rehearse-a-backup-restore-behind-a-proxy) and run `bash scripts/check-staging.sh`. The drill stops the source cluster, restores a fresh PostgreSQL cluster and resumes two occupied cars. It requires no provider account.

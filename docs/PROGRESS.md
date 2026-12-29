@@ -1,3 +1,13 @@
+# Live deployment preparation
+
+**Local production rehearsal passed on main at b171adf. External rollout pending.** The prior backup test shared PostgreSQL roles between two databases. The new test shuts down the original cluster and recovers two occupied cars and an independent paused run on another cluster. See scripts/check-staging.sh, scripts/check-staging.mjs and CLOUD.md. Independent review led to separate password files and an explicit shutdown acknowledgement.
+
+**Verification** scripts/check.sh passed lock and static checks, 336 Python tests with PostgreSQL, TypeScript, 15 frontend tests, production build and 19 live browser tests. The browser suite included phone transfer. A separate clean source export passed scripts/build-hosted.sh and the two-cluster drill. Vite still reports a large chunk. No provider operations, remote CI, public deployment or field collection.
+
+**Interview practice** Why recreate roles before restoring a database? What does stopping the source prove? Why pause virtual time across an outage? Exercise — add an assertion that each restored elevator retains its pre-shutdown passenger group. Logical dumps are portable but recovery time increases with archive size.
+
+**Next** Use Sol High for an approved private staging target. Confirm host, database, proxy trust, quotas and publication approval. Keep research selection disabled.
+
 # Final engineering audit
 
 **Local audit complete.** Reviewed main at 50ed05c with independent review. Fixed stale archived time on configuration replacement (530aaf6), incomplete validation of paired maintenance evidence (4a762c5) and competing 3D rendering in the cross-device test (61ea991). See RESEARCH_AUDIT.md for evidence, limitations and reproduction details. No remote publication.

@@ -2,9 +2,11 @@
 
 ## Current checkpoint
 
-Final engineering audit on local main. Read RESEARCH_AUDIT.md, PROGRESS.md and EXPERIMENTS.md. The two fixes are 530aaf6 for configuration replacement and 4a762c5 for withdrawal controls. Use `git log -3 --oneline` and `git status -sb` to check this documentation checkpoint. There was no external publish. Local origin/main pointed to 738ad3f at inspection. Do not assume that tracking ref is current.
+Live deployment preparation on local main. Two-cluster rehearsal b171adf followed by the documentation commit. Check `git log -2 --oneline` and `git status -sb`. GitHub main was verified at 738ad3f via ls-remote before this work. No publication or external deployment. A push to main triggers Pages. Refresh the remote check before publishing.
 
-**Next action** Prepare the live deployment only on an approved host. Review CLOUD.md and scripts/check-staging.sh. Confirm direct PostgreSQL with verified TLS, same-origin HTTPS and WSS, single-worker replacement, secret storage, retention and recovery to a separate cluster. Before publishing source compare the remote history and verify authorization for the accompanying automatic Pages update. Pages is a static replay. The release and backend deployment are separate operations.
+**Evidence** Read PROGRESS.md, CLOUD.md and EXPERIMENTS.md. The clean production build passed the disposable staging drill in scripts/check-staging.sh and scripts/check-staging.mjs. Both independent PostgreSQL clusters ran on the same machine. Provider routing, sleep, real certificates and off-machine recovery remain untested.
+
+**Next task for Sol High** Obtain approval for the staging provider and source publication separately. Use a direct PostgreSQL service with verified TLS and a single same-origin web worker. Configure secrets via the provider. Use the build and start scripts documented in CLOUD.md. Verify reauthentication, isolation, sleep, restart, quotas and backup recovery using only synthetic records. Do not publish or activate paid resources without authorization.
 
 **Research** The audit evidence ZIP contains synthetic inputs and an offline checker. Regeneration commands are in EXPERIMENTS.md. Keep automatic selection disabled. Before examining authorized field observations, freeze docs/field-templates/window-plan.md. Use FIELD_STUDY.md and independent monitoring logs for seven weekly windows. Study setup requires the same clean checkout for preflight and scoring.
 

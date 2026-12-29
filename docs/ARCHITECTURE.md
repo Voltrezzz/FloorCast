@@ -214,3 +214,7 @@ scripts/presentation.mjs consumes the static dashboard, replay.json and three ex
 ## Configuration replacement
 
 After validating the revision, the handler advances the existing viewer to the request instant before checkpointing it. A completed old run keeps its completion state. An unfinished one becomes replaced when the new run is saved. The two runs have separate time origins.
+
+## Hosted recovery boundary
+
+A logical database backup includes the session archives and experiment records. Cluster logins and platform secrets require separate provisioning. The staging test recreates the schema owner with a fresh password, restores before starting the single writer, and checks that the same browser cookies resolve to their original isolated histories. In-flight trips load paused. Operators resume the simulation explicitly.
