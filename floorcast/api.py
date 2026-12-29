@@ -226,6 +226,8 @@ def create_app(
             )
         now = clock()
         key = request.cookies["floorcast"]
+        # Capture elapsed playback since the last tick before replacing the run.
+        run.advance(now)
         save(key, run)
         try:
             run.configure(

@@ -207,3 +207,22 @@ def test_busy_experiment_rejects_overlap_but_allows_controls(monkeypatch):
             release.set()
         assert first.result(timeout=30).status_code == 201
         assert len(c.get("/api/experiments").json()) == 1
+
+
+def test_config_change_archives_elapsed_playback_before_replacing_run():
+    now = [0]
+    with TestClient(create_app(lambda: now[0])) as client:
+        view = client.get("/api/view").json()
+        client.post(
+            "/api/control", json={"action": "speed", "speed": 360}
+        ).raise_for_status()
+        client.post("/api/control", json={"action": "play"}).raise_for_status()
+        now[0] = 35
+        replacement = client.put(
+            "/api/config",
+            json={"scenario": view["scenario"], "revision": view["revision"]},
+        )
+        replacement.raise_for_status()
+        assert replacement.json()["time_ms"] == 0
+        prior = client.get("/api/archive").json()["runs"][1]
+        assert (prior["state"], prior["time_ms"]) == ("complete", 10000)
