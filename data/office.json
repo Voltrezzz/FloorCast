@@ -1,0 +1,153 @@
+{
+  "sensors": {
+    "enabled": false,
+    "seed": 17,
+    "miss": 0.05,
+    "reverse": 0.01,
+    "false_positive": 0.02,
+    "outage": 0.0,
+    "delay_ms": 0,
+    "average_kg": 75.0,
+    "noise_kg": 5.0,
+    "cargo_kg": 0.0,
+    "counter": true,
+    "depth": true,
+    "load": true,
+    "lobby": true,
+    "telemetry": true
+  },
+  "parking": {
+    "policy": "last",
+    "idle_seconds": 180,
+    "min_seconds": 30,
+    "max_seconds": 360,
+    "cooldown_seconds": 120,
+    "move_cost": 0.25,
+    "min_benefit_ms": 500,
+    "hysteresis_ms": 750
+  },
+  "learning": {
+    "cold_start": "pure",
+    "prior_strength": 3.0,
+    "prior_calls_hour": 30.0,
+    "half_life_minutes": 30,
+    "history": null
+  },
+  "schema_version": 1,
+  "building": {
+    "category": "office",
+    "cars": [
+      {
+        "capacity": 8,
+        "rated_kg": 1000,
+        "floor_ms": 2000,
+        "start": 0,
+        "group": "passenger",
+        "roles": [
+          "passenger",
+          "staff"
+        ],
+        "floors": null,
+        "available": true
+      },
+      {
+        "capacity": 8,
+        "rated_kg": 1000,
+        "floor_ms": 2000,
+        "start": 5,
+        "group": "passenger",
+        "roles": [
+          "passenger",
+          "staff"
+        ],
+        "floors": null,
+        "available": true
+      }
+    ],
+    "policy": "group",
+    "engine": "collective",
+    "sweep_to_terminal": false,
+    "name": "Recurring rush office",
+    "floors": [
+      {
+        "staff_only": false,
+        "number": 0,
+        "purpose": "Lobby",
+        "occupants": 0
+      },
+      {
+        "staff_only": false,
+        "number": 1,
+        "purpose": "Workspace",
+        "occupants": 24
+      },
+      {
+        "staff_only": false,
+        "number": 2,
+        "purpose": "Workspace",
+        "occupants": 24
+      },
+      {
+        "staff_only": false,
+        "number": 3,
+        "purpose": "Workspace",
+        "occupants": 24
+      },
+      {
+        "staff_only": false,
+        "number": 4,
+        "purpose": "Workspace",
+        "occupants": 24
+      },
+      {
+        "staff_only": false,
+        "number": 5,
+        "purpose": "Workspace",
+        "occupants": 24
+      },
+      {
+        "staff_only": false,
+        "number": 6,
+        "purpose": "Workspace",
+        "occupants": 24
+      },
+      {
+        "staff_only": false,
+        "number": 7,
+        "purpose": "Workspace",
+        "occupants": 24
+      },
+      {
+        "staff_only": false,
+        "number": 8,
+        "purpose": "Workspace",
+        "occupants": 24
+      },
+      {
+        "staff_only": false,
+        "number": 9,
+        "purpose": "Workspace",
+        "occupants": 24
+      }
+    ],
+    "floor_height_cm": 360,
+    "capacity": 1,
+    "floor_ms": 2000,
+    "open_ms": 1000,
+    "dwell_ms": 1000,
+    "close_ms": 1000
+  },
+  "demand": {
+    "mode": "hybrid",
+    "seed": 42,
+    "starts_at": "2026-01-05T00:00",
+    "minutes": 1440,
+    "trips_per_person_hour": 0.0,
+    "max_party": 1,
+    "periods": [],
+    "off_peak": 1.0,
+    "staff_share": 0.0,
+    "medical_share": 0.0,
+    "urgent_share": 0.0
+  }
+}
