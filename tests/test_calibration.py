@@ -187,3 +187,42 @@ def test_cli_input_limits_and_sanitized_errors(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main()
     assert "size limit" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("span", [1, 5, 15])
+def test_last_block_cannot_train_its_own_forecast(span):
+    scenario = scenario_for("office")
+    windows = synthetic(scenario, "office", 73101)
+    before = evaluate(scenario, windows)["horizons"][str(span)]
+    # Add calls at the start of the final block. No later block can adapt to them.
+    row = windows[-1][-span]
+    windows[-1][-span] = (row[0] + 100, *row[1:])
+    after = evaluate(scenario, windows)["horizons"][str(span)]
+    for key in ("validation", "selected", "calibration"):
+        assert before[key] == after[key]
+    for name in MODELS:
+        a, b = before["test"][name], after["test"][name]
+        assert a["radius"] == b["radius"]
+        assert b["bias"] == pytest.approx(a["bias"] - 100 / a["blocks"])
+
+
+@pytest.mark.parametrize(
+    "base, stress",
+    [("office", "calibration_gap"), ("early_end", "early_end_calibration_gap")],
+)
+def test_calibration_outage_preserves_test_targets_and_validation(base, stress):
+    scenario = scenario_for("office")
+    original = synthetic(scenario, base, 73101)
+    reference = evaluate(scenario, original)
+    masked = synthetic(scenario, stress, 73101)
+    original[-2][60:120] = [None] * 60
+    assert masked == original
+    for span, report in evaluate(scenario, masked)["horizons"].items():
+        prior = reference["horizons"][span]
+        assert report["validation"] == prior["validation"]
+        assert report["selected"] == prior["selected"]
+        for name in MODELS:
+            assert report["calibration"][name]["blocks"] == 180 // int(span)
+            assert report["test"][name]["blocks"] == 240 // int(span)
+            assert report["test"][name]["radius"] is not None
+        assert report["test"]["weekly"]["fallback_blocks"] == 60 // int(span)

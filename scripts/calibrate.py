@@ -21,6 +21,7 @@ from floorcast.forecast import MINUTE_MS
 from floorcast.profiles import preset
 
 CONDITIONS = ("office", "hospital", "early_end", "gap")
+STRESS = ("calibration_gap", "early_end_calibration_gap")
 SEEDS = range(73101, 73121)
 
 
@@ -42,7 +43,10 @@ def synthetic(scenario: Scenario, condition: str, seed: int) -> list[Window]:
         inputs.update(
             seed=seed + week * 1000, starts_at=start.isoformat(timespec="minutes")
         )
-        if condition == "early_end" and week == WEEKS - 1:
+        if (
+            condition in ("early_end", "early_end_calibration_gap")
+            and week == WEEKS - 1
+        ):
             inputs["periods"][0]["end_hour"] = 9
         rows = [[0] * len(floors) for _ in range(demand.minutes)]
         for call in generate(
@@ -51,6 +55,8 @@ def synthetic(scenario: Scenario, condition: str, seed: int) -> list[Window]:
             rows[call.time_ms // MINUTE_MS][floors.index(call.origin)] += 1
         window: Window = [tuple(row) for row in rows]
         if condition == "gap" and week == 3:
+            window[60:120] = [None] * 60
+        if condition in STRESS and week == WEEKS - 2:
             window[60:120] = [None] * 60
         windows.append(window)
     return windows
@@ -79,9 +85,9 @@ def summarize(trials: list[dict]) -> dict:
     return summary
 
 
-def benchmark() -> dict:
+def benchmark(*, stress: bool = False) -> dict:
     results = {}
-    for condition in CONDITIONS:
+    for condition in CONDITIONS + STRESS if stress else CONDITIONS:
         scenario = scenario_for(condition)
         trials = []
         for seed in SEEDS:
@@ -122,7 +128,14 @@ def main():
         action="store_true",
         help="Validate inputs and coverage without scoring",
     )
+    parser.add_argument(
+        "--stress",
+        action="store_true",
+        help="Include paired synthetic calibration outages with and without a test shift",
+    )
     args = parser.parse_args()
+    if args.stress and args.observed:
+        parser.error("--stress is for synthetic studies only")
     if not args.observed and (args.uptime or args.check_only):
         parser.error("--uptime and --check-only require --observed")
     root = Path(__file__).resolve().parents[1]
@@ -153,7 +166,7 @@ def main():
                 "Check study schema, timezone, coverage, uptime, dataset rows and archive digests"
             )
     else:
-        result = benchmark()
+        result = benchmark(stress=args.stress)
     revision = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=root, text=True
     ).strip()
