@@ -8,18 +8,30 @@ type Difference = {
   pairs: number;
   ci95: number[] | null;
 };
-const metrics = [
-  "wait_ms",
-  "p95_ms",
-  "empty_floors",
-  "unserved_people",
-  "energy_proxy",
-  "throughput",
-] as const;
-type Metric = (typeof metrics)[number];
+const metricLabels = {
+  wait_ms: "Mean wait (ms)",
+  p95_ms: "P95 wait (ms)",
+  journey_ms: "Mean journey (ms)",
+  worst_origin_ms: "Worst origin mean wait (ms)",
+  starvation: "People at or above wait threshold",
+  unserved_people: "Unserved people",
+  waiting_at_cutoff: "Waiting at cutoff",
+  onboard_at_cutoff: "On board at cutoff",
+  unresolved_at_cutoff: "Unresolved at cutoff",
+  window_throughput: "Window exits (people/h)",
+  throughput: "Throughput including drain (people/h)",
+  empty_floors: "Empty travel (floors)",
+  occupied_floors: "Occupied travel (floors)",
+  energy_proxy: "Energy proxy (floor equivalents)",
+  forecast_mae: "Forecast MAE (calls/min)",
+  forecast_rmse: "Forecast RMSE (calls/min)",
+};
+type Metric = keyof typeof metricLabels;
+const metrics = Object.keys(metricLabels) as Metric[];
 type Comparison = Record<Metric, Difference>;
 type Report = {
   manifest: {
+    version: number;
     scenario: Scenario;
     policies: string[];
     seeds: number[];
@@ -95,7 +107,9 @@ function Results({ data: d }: { data: Report }) {
         </th>
         <td>{fmt(m.delta)}</td>
         <td>{m.ci95?.map(fmt).join(" to ") ?? "—"}</td>
-        <td>{m.pairs}</td>
+        <td>
+          {m.pairs} / {d.manifest.seeds.length}
+        </td>
       </tr>
     );
   }
@@ -104,12 +118,21 @@ function Results({ data: d }: { data: Report }) {
       <h3>{d.manifest.scenario.building.name} · simulated results</h3>
       <label>
         Paired change from {d.manifest.policies[0]}
-        <select value={metric} onChange={(e) => choose(e.target.value as Metric)}>
-          {metrics.map((k) => (
-            <option key={k} value={k}>
-              {k.replaceAll("_", " ")}
-            </option>
-          ))}
+        <select
+          value={metric}
+          onChange={(e) => choose(e.target.value as Metric)}
+        >
+          {metrics
+            .filter(
+              (k) =>
+                k in d.comparisons[0] &&
+                (k !== "starvation" || d.manifest.version >= 5),
+            )
+            .map((k) => (
+              <option key={k} value={k}>
+                {metricLabels[k]}
+              </option>
+            ))}
         </select>
       </label>
       <div className="scroll">
@@ -133,9 +156,10 @@ function Results({ data: d }: { data: Report }) {
         </table>
       </div>
       <p>
-        Positive means higher. Wait comparisons require identical served calls.
-        A parking-only comparison changes just parking. Intervals need at least
-        two seeds. Energy is a travel proxy.
+        Positive means higher. Wait, journey and long-wait comparisons require
+        equal served counts for each call. Pairs show usable seeds out of all
+        seeds. A parking-only comparison changes just parking. Intervals need at
+        least two seeds. Energy is a travel proxy.
       </p>
       <div className="scroll">
         <table>
@@ -147,7 +171,7 @@ function Results({ data: d }: { data: Report }) {
                 "P95 (s)",
                 "Unserved people",
                 "Empty floors",
-                "Energy",
+                "Energy proxy",
               ].map((k) => (
                 <th key={k}>{k}</th>
               ))}
@@ -172,6 +196,13 @@ function Results({ data: d }: { data: Report }) {
         </table>
       </div>
       <h3>{label(index)}</h3>
+      {d.manifest.version >= 5 && (
+        <p>
+          At cutoff · {r.metrics.waiting_at_cutoff} waiting ·{" "}
+          {r.metrics.onboard_at_cutoff} on board. Occupied travel ·{" "}
+          {r.metrics.occupied_floors} floors including drain.
+        </p>
+      )}
       {r.effective && (
         <p>
           Configured dispatch · {r.effective.dispatch} ·{" "}
@@ -238,7 +269,7 @@ export function Benchmarks({ scenario }: { scenario: Scenario }) {
             : await request("/api/presets/" + building);
         const third = s.demand.minutes * 20000;
         body = {
-          version: 4,
+          version: 5,
           scenario: engine ? { ...s, building: { ...s.building, engine } } : s,
           seeds: seeds.split(",").map(Number),
           policies: selected,

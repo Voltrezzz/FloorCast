@@ -572,6 +572,8 @@ test("paired reports survive reload and replay on mobile", async ({ page }) => {
   await expect(
     panel.getByText(/Configured dispatch · group · Shared cabin · Parking · adaptive/),
   ).toBeVisible();
+  await panel.getByLabel(/Paired change from/).selectOption("worst_origin_ms");
+  await expect(panel.getByText(/At cutoff · .* waiting · .* on board/)).toBeVisible();
   await panel.getByLabel("Breakdown").selectOption("Route");
   await expect(panel.locator("caption")).toContainText("destination");
   await expect(panel.getByRole("link", { name: "Metrics CSV" })).toBeVisible();
