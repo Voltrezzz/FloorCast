@@ -12,6 +12,8 @@ import {
   type View,
 } from "./session";
 
+const maxScenarioBytes = 32_768;
+
 const purposes = [
   "Lobby",
   "Residential",
@@ -121,17 +123,47 @@ export function ScenarioEditor({
       <div className="editor-row">
         <button
           type="button"
-          onClick={() => {
-            const url = URL.createObjectURL(
-              new Blob([JSON.stringify(draft, null, 2)], {
+          onClick={async (event) => {
+            if (!event.currentTarget.form?.reportValidity()) return;
+            setLoading(true);
+            setFileError("");
+            try {
+              const response = await fetch("/api/config/validate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(draft),
+              });
+              const data = await response.json();
+              if (!response.ok) {
+                const issue = data.detail?.[0];
+                const field = issue?.loc?.slice(1).join(".");
+                setFileError(
+                  issue?.msg
+                    ? [field, issue.msg].filter(Boolean).join(" · ")
+                    : "Could not validate the configuration.",
+                );
+                return;
+              }
+              const file = new Blob([JSON.stringify(data)], {
                 type: "application/json",
-              }),
-            );
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = "floorcast-scenario.json";
-            link.click();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+              });
+              if (file.size > maxScenarioBytes) {
+                setFileError("Configuration files must be 32 KB or smaller.");
+                return;
+              }
+              const url = URL.createObjectURL(file);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "floorcast-scenario.json";
+              link.click();
+              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch {
+              setFileError(
+                "Could not validate the configuration. Check the connection and try again.",
+              );
+            } finally {
+              setLoading(false);
+            }
           }}
         >
           Export JSON
@@ -149,7 +181,7 @@ export function ScenarioEditor({
               if (!file) return;
               setFileError("");
               try {
-                if (file.size > 32_768)
+                if (file.size > maxScenarioBytes)
                   throw new Error(
                     "Configuration files must be 32 KB or smaller.",
                   );
@@ -397,7 +429,7 @@ export function ScenarioEditor({
                 label="Trips per person · hour"
                 min={0}
                 max={2}
-                step={0.01}
+                step="any"
                 value={demand.trips_per_person_hour}
                 change={(trips_per_person_hour) =>
                   updateDemand({ trips_per_person_hour })

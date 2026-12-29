@@ -26,7 +26,7 @@ export function TrafficEditor({
             label="Outside hours multiplier"
             min={0}
             max={10}
-            step={0.01}
+            step="any"
             value={demand.off_peak}
             change={(off_peak) => change({ off_peak })}
           />
@@ -37,7 +37,7 @@ export function TrafficEditor({
               label="Staff share of regular trips"
               min={0}
               max={1}
-              step={0.01}
+              step="any"
               value={demand.staff_share}
               change={(staff_share) => change({ staff_share })}
             />
@@ -45,7 +45,7 @@ export function TrafficEditor({
               label="Medical trip share"
               min={0}
               max={1}
-              step={0.01}
+              step="any"
               value={demand.medical_share}
               change={(medical_share) => change({ medical_share })}
             />
@@ -54,7 +54,7 @@ export function TrafficEditor({
                 label="Urgent share of medical trips"
                 min={0}
                 max={1}
-                step={0.01}
+                step="any"
                 value={demand.urgent_share}
                 change={(urgent_share) => change({ urgent_share })}
               />
@@ -105,7 +105,7 @@ export function TrafficEditor({
               label="Trip rate multiplier"
               min={0}
               max={10}
-              step={0.01}
+              step="any"
               value={period.multiplier}
               change={(multiplier) => update(index, { multiplier })}
             />
@@ -134,7 +134,7 @@ export function TrafficEditor({
               label="Preference multiplier"
               min={1}
               max={100}
-              step={0.01}
+              step="any"
               value={period.preference}
               change={(preference) => update(index, { preference })}
             />

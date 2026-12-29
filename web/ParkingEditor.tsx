@@ -15,7 +15,7 @@ export function ParkingEditor({
     label: string,
     min = 1,
     max = 3600,
-    step = 1,
+    step: number | "any" = 1,
   ) => (
     <Numeric
       label={label}
@@ -58,7 +58,7 @@ export function ParkingEditor({
         {policy !== "last" && number("cooldown_seconds", "Cooldown (s)", 0)}
         {predictive && (
           <>
-            {number("move_cost", "Travel cost multiplier", 0, 5, 0.01)}
+            {number("move_cost", "Travel cost multiplier", 0, 5, "any")}
             {number("min_benefit_ms", "Minimum saving (ms)", 0, 60000)}
             {number("hysteresis_ms", "Reversal penalty (ms)", 0, 60000)}
           </>

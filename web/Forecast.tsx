@@ -199,7 +199,7 @@ export function LearningEditor({
               label="Prior calls per hour"
               min={0.1}
               max={6000}
-              step={0.1}
+              step="any"
               value={settings.prior_calls_hour}
               change={(prior_calls_hour) => change({ prior_calls_hour })}
             />
@@ -207,7 +207,7 @@ export function LearningEditor({
               label="Prior strength (calls)"
               min={0.1}
               max={100}
-              step={0.1}
+              step="any"
               value={settings.prior_strength}
               change={(prior_strength) => change({ prior_strength })}
             />

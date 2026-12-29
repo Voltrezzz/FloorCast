@@ -11,7 +11,7 @@ export function Numeric({
   change: (value: number) => void;
   min: number;
   max: number;
-  step?: number;
+  step?: number | "any";
 }) {
   return (
     <label>

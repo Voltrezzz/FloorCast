@@ -11,13 +11,13 @@ export function SensorEditor({
   const fields = [
     ["seed", "Sensor seed", 0, 4294967295, 1],
     ["delay_ms", "Latency (ms)", 0, 60000, 1],
-    ["miss", "Miss probability", 0, 1, 0.01],
-    ["reverse", "Direction error", 0, 1, 0.01],
-    ["false_positive", "False detection", 0, 1, 0.01],
-    ["outage", "Dropout probability", 0, 1, 0.01],
-    ["average_kg", "Assumed kg per rider", 20, 200, 1],
-    ["noise_kg", "Load noise SD (kg)", 0, 500, 0.1],
-    ["cargo_kg", "Cargo per party (kg)", 0, 1000, 1],
+    ["miss", "Miss probability", 0, 1, "any"],
+    ["reverse", "Direction error", 0, 1, "any"],
+    ["false_positive", "False detection", 0, 1, "any"],
+    ["outage", "Dropout probability", 0, 1, "any"],
+    ["average_kg", "Assumed kg per rider", 20, 200, "any"],
+    ["noise_kg", "Load noise SD (kg)", 0, 500, "any"],
+    ["cargo_kg", "Cargo per party (kg)", 0, 1000, "any"],
   ] as const;
   return (
     <fieldset>
