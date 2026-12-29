@@ -1,3 +1,9 @@
+# Live backend check after publication
+
+Published main at cab777c. GitHub CI and the public Pages replay verification passed. Started the existing FastAPI server on loopback and exercised it in Chromium. An edited two-car building accepted new hall calls in opposite directions. Both cars carried two passengers, all four exited, and the archive recorded the run. Used a disposable SQLite file for the Cloud test. No application code changed.
+
+Render and Neon still return HTTP 403 through the Cloud proxy. There are no connected provider credentials. Resume the free-tier rollout with Sol High once access is available. See CLOUD.md for the production launcher and TLS requirements.
+
 # Live deployment preparation
 
 **Local production rehearsal passed on main at b171adf. External rollout pending.** The prior backup test shared PostgreSQL roles between two databases. The new test shuts down the original cluster and recovers two occupied cars and an independent paused run on another cluster. See scripts/check-staging.sh, scripts/check-staging.mjs and CLOUD.md. Independent review led to separate password files and an explicit shutdown acknowledgement.

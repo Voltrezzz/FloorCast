@@ -2,11 +2,11 @@
 
 ## Current checkpoint
 
-Live deployment preparation on local main. Two-cluster rehearsal b171adf followed by the documentation commit. Check `git log -2 --oneline` and `git status -sb`. GitHub main was verified at 738ad3f via ls-remote before this work. No publication or external deployment. A push to main triggers Pages. Refresh the remote check before publishing.
+GitHub main at cab777c contains the 33 approved commits. GitHub CI and public Pages verification passed for that revision. Pages shows the recorded two-car scenario.
 
-**Evidence** Read PROGRESS.md, CLOUD.md and EXPERIMENTS.md. The clean production build passed the disposable staging drill in scripts/check-staging.sh and scripts/check-staging.mjs. Both independent PostgreSQL clusters ran on the same machine. Provider routing, sleep, real certificates and off-machine recovery remain untested.
+**Live backend check** The existing FastAPI application ran in Cloud on loopback with a disposable SQLite archive. A Chromium session connected over WebSocket, configured two collective cars and submitted two groups of two riders in opposite directions. Both cars carried passengers and all four exited with zero waiting or unserved. The archive showed persisted events.
 
-**Next task for Sol High** Obtain approval for the staging provider and source publication separately. Use a direct PostgreSQL service with verified TLS and a single same-origin web worker. Configure secrets via the provider. Use the build and start scripts documented in CLOUD.md. Verify reauthentication, isolation, sleep, restart, quotas and backup recovery using only synthetic records. Do not publish or activate paid resources without authorization.
+**Next task for Sol High** Continue the authorized free-tier Render and Neon rollout once the Cloud environment can reach those providers and authenticated access is available. The normal proxy returned HTTP 403 for both provider APIs and no provider credentials were connected. Use the production build and launch commands in CLOUD.md, configure provider secrets securely and verify the actual HTTPS endpoint, WebSocket, isolation and recovery. The loopback test did not exercise external hosting.
 
 **Research** The audit evidence ZIP contains synthetic inputs and an offline checker. Regeneration commands are in EXPERIMENTS.md. Keep automatic selection disabled. Before examining authorized field observations, freeze docs/field-templates/window-plan.md. Use FIELD_STUDY.md and independent monitoring logs for seven weekly windows. Study setup requires the same clean checkout for preflight and scoring.
 
