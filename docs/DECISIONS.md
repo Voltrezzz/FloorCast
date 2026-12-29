@@ -143,3 +143,7 @@ Validation on repeating schedules often selects weekly for longer horizons. A ch
 ## Keep collective service at the last landing as the reference
 
 A small sample of moves at a shorter idle delay did not establish lower waits. Keep the existing timeouts and objective. Fail closed when a projected minute lacks readiness, uncertainty, or valid unique origin weights. Preserve support for partial origin distributions whose total probability is at most one within floating point tolerance. Record diagnostic categories separately from archived reason strings. Investigate any replacement for the uncertainty penalty on new development data before evaluating on fresh held-out scenarios.
+
+## Recheck fault state when applying queued controls
+
+Checking a command on submission catches ordinary operator errors. It cannot account for earlier diagnostics still queued for the same instant. Repeat the relevant fault check at execution and record cancellation or blocked restoration. Preserve the existing distinction between confirmed faults and routine inspection orders. Idle drains process due commands without advancing to unrelated future clock markers.

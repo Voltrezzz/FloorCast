@@ -353,3 +353,21 @@ The office preset uses three cars, different traffic and a 30-minute demand wind
 | Empty floors | −0.20 | [−2.42, 2.02] |
 
 Worst origin is the maximum of the passenger-weighted mean waits by pickup floor in each run. The maximizing floor may change. Each split portion contributes its own count and wait. Pairs with unserved people are excluded from this statistic. No office passenger went unserved or waited at least 60 seconds. All four intervals include zero and are exploratory without multiplicity correction. No demonstrated service or energy advantage warrants changing the default.
+
+## Correction Phase 8 • delayed shared-car observations
+
+Run `.venv/bin/python -m scripts.audit_sensors > sensor-audit.json`. Two runs produced byte-identical JSON. Seeds 17, 42 and 91 change virtual instrument noise. Each seed runs the same 50 cycles at each loss probability. Every 30 seconds two parties at L0 request L2 and L1 respectively, each with two riders and total masses of 130 and 180 kg. One rider of 75 kg requests L1 to L2 half a second later. A single six-seat collective car serves all five. There are 250 passenger exits in each of nine trials, including complete channel loss.
+
+Packets arrive 2.5 seconds after acquisition. Score rounded cabin estimates against the physical occupancy captured at transfer. Reconstruct the queue at each arrival and boarding in acquisition order, including simultaneous events. Each cell gives available samples out of 900 and pooled mean absolute error in people over those available samples. Missing readings contribute no error term. Loss is applied per channel, independently of the separate hall feed. Default missed crossings, false positives, reversals and load noise remain enabled.
+
+| Channel | No channel loss | 20% loss probability | Complete loss |
+|---|---:|---:|---:|
+| Bidirectional counter | 900 / 1.082 | 724 / 1.337 | 0 / unavailable |
+| Cabin weight | 900 / 0.000 | 708 / 0.000 | 0 / unavailable |
+| Depth count | 900 / 0.118 | 719 / 0.111 | 0 / unavailable |
+| Fused cabin occupancy | 900 / 0.026 | 894 / 0.092 | 0 / unavailable |
+| Floor queue | 900 / 0.069 | 739 / 0.080 | 0 / unavailable |
+
+The fixed masses favor rounding the weight estimate at 75 kg per rider. Weight had the lowest observed error but supplied 186 fewer estimates than fusion under partial loss. The channels have different missing samples. Repeated cycles and three noise seeds give limited evidence. These are virtual instruments. No hardware accuracy, safety certification or waiting-time improvement follows from this test.
+
+The combined recovery regression saves three riders from two parties aboard a draining car at 1.2 seconds. Its cabin link and hall feed are down and telemetry remains in flight. SQLite and disposable PostgreSQL replay produced identical subsequent events and snapshots to uninterrupted operation. Three onboard riders exited before the car went offline, one new request was explicitly unserved and one passenger rode after restoration. The first minute was censored. Only the next fully monitored minute entered rate estimation.

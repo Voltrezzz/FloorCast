@@ -1,3 +1,15 @@
+# Correction Phase 8 • maintenance and virtual sensors
+
+**Complete locally on main** in 69adf49 and 816ff0e plus this checkpoint. Three headless regressions failed before correction. Immediate controls could remain queued when the fleet was idle. An earlier diagnostic in the same tick could invalidate restoration or fault confirmation. Independent review found the confirmation case. The simulator now processes due work and checks current alerts at execution. The dashboard labels blocked restoration.
+
+**Validation** scripts/check.sh passed lock, Ruff, formatting, 307 Python tests, TypeScript, 15 frontend tests, production build and 19 live browser tests. After adding two sensor audit cases, all 309 Python tests passed with PostgreSQL and Ruff checks passed. All 100 additional paired stress scenarios passed conservation and deterministic replay checks with withdrawal and delayed sensors. Local scripts/check-hosted.sh passed HTTPS, WSS, PostgreSQL and controls. scripts/build-pages.sh and the Pages browser test passed. No outstanding failures or skips. Vite warns about chunk size. No external deployment or remote CI.
+
+**Measured results** SQLite and PostgreSQL restored in-flight sensor packets while two passenger groups drained under confirmed faults. scripts.compare_sensors ran and scripts.audit_sensors reproduced byte-for-byte across nine synthetic trials. At 20% simulated channel loss, fusion returned 894 of 900 estimates with 0.092 riders mean absolute error on available readings. All channels abstained under complete loss. See EXPERIMENTS.md for fixed masses, coverage, limitations and the negative comparison to weight on accuracy.
+
+**Learning checkpoint** Read floorcast/simulation.py, floorcast/sensors.py and tests/test_fault_recovery.py. Why check faults at command execution as well as submission? Why score a packet against its acquisition time? Why report missing estimates alongside accuracy? Exercise — add a cargo-heavy cycle to a separate sensor study and compare weight and fusion on identical available samples. Conservative fallback maintains service during telemetry loss but can route a more distant eligible car.
+
+**Next** Phase 9 research benchmarking with Sol Medium after authorization. Start with the metric and cohort audit in HANDOVER.md. One primary agent with independent statistical review as needed.
+
 # Correction Phase 7 • predictive positioning
 
 **Complete locally on main** in a0237d9 plus this checkpoint. Missing uncertainty or inconsistent readiness could authorize empty movement on constructed inputs. The planner now holds for these inputs and for duplicated or excessive origin probability. The audit records forecast, coverage and cost decisions without changing event text. Independent review caught a replay mismatch when an unrelated policy enabled sensors. The audit now normalizes its policy list before simulation and distinguishes timer or movement cancellation counts from planner evaluations.

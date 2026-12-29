@@ -127,6 +127,8 @@ In **Building and demand → Virtual sensors**, enable the instruments. Set miss
 
 Try 90 kg of cargo or disable the depth and load channels. For a link outage submit a cabin sensor link value of 0 under **Maintenance**, then 1 to reconnect. In **Data archive**, filter simulation runs by **Sensor** to see delivered observations. Run `.venv/bin/python -m scripts.compare_sensors` for the [paired comparison](docs/EXPERIMENTS.md#phase-9-occupancy-estimates). See [the measurement assumptions](docs/THEORY.md#phase-9-sensor-fusion).
 
+Run `.venv/bin/python -m scripts.audit_sensors` for [shared-car measurements under delayed delivery and channel loss](docs/EXPERIMENTS.md#correction-phase-8--delayed-shared-car-observations).
+
 ### Run a building preset
 
 Open **Building and demand**, select a **Building preset** and choose **Load preset**. This replaces the draft. Edit the building, elevator permissions and traffic schedule, then choose **Apply and start new run**. The **Category** field changes the category of your current draft. Load a preset to replace its floors, fleet, schedule, learning and parking settings together.

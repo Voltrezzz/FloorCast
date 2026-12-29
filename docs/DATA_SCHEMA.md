@@ -110,6 +110,8 @@ The owner-scoped control endpoint accepts an action of `maintenance` containing 
 | diagnostic | car_id, signal, reading, optional reference_count | Classify a simulated observation. A reference_count supplies independent occupancy evidence. |
 | coverage | online | Mark the building hall-call feed available or unavailable. |
 
+In a batch at the same virtual time a cleared final alert cancels pending fault confirmation with `maintenance_cancelled`. A new active alert before confirmed-fault restoration emits `maintenance_restore_blocked` and preserves the order. Both events use the maintenance family.
+
 Car IDs are E1 through E4 when present. Start and end are integer virtual milliseconds. Omit start for now and end for explicit restoration. End must exceed start. Reason is trimmed and limited to 120 characters. A run accepts up to 1000 maintenance controls. Reset creates a new run with the scenario's original availability.
 
 View snapshots add a maintenance object to each cabin with status, since_ms, reason, start_ms, end_ms, confirmed_fault and faults. Fleet maintenance includes feed_online, censored_minutes and the latest 16 operational events. Source and family `maintenance` identify controls, alerts and availability transitions in run-event export. Those rows carry no passenger reference. `pickup_released` retains the original passenger request in the service event stream. Filter with `?source=maintenance`.

@@ -2,11 +2,11 @@
 
 ## Current checkpoint
 
-Correction Phase 7 completed locally on main. Implementation a0237d9 and the following documentation commit are unpublished. Check `git log -3 --oneline` and `git status -sb`. Pushing triggers public Pages deployment. The last verified public replay was 738ad3f.
+Correction Phase 8 completed locally on main. Maintenance 69adf49, recovery and measurement 816ff0e and the following documentation commit are unpublished. Check `git log -3 --oneline` and `git status -sb`. Pushing main triggers public Pages deployment. The last verified public replay was 738ad3f.
 
-**Evidence** Read PROGRESS.md and the Phase 7 correction in EXPERIMENTS.md. Run `.venv/bin/python -m scripts.audit_parking` for 110 matched pairs. floorcast/parking.py validates projections and explains decisions via an optional observer in simulation.py. The 90-second office study moved four times. Its 180-second counterpart had no evaluations. In the longer research families all 17,933 evaluations held. No scoring thresholds changed. Keep group service with last-landing parking as the reference. Real traffic and uptime remain unavailable.
+**Evidence** Read PROGRESS.md and EXPERIMENTS.md. Simulation.advance_until_idle now handles due controls on idle fleets. Fault confirmation and restoration recheck active alerts. See floorcast/simulation.py, tests/test_maintenance.py and tests/test_fault_recovery.py for coverage of shared service, delayed packets and both archive backends. Run `.venv/bin/python -m scripts.audit_sensors` for synthetic acquisition-time errors and availability. No real instrument or building records are available.
 
-**Next task when Phase 8 is authorized** Use Sol High for maintenance and virtual sensors. Inspect floorcast/maintenance.py, floorcast/sensors.py, floorcast/simulation.py, tests/test_maintenance.py and tests/test_sensors.py. Verify withdrawal during shared boarding and empty travel, restoration, simultaneous faults and delayed telemetry. Exercise restart during observation loss. Check passenger conservation, assignment ownership, censored learning, separation of ground truth from sensor observations and deterministic replay. Review critical state transitions independently.
+**Next task when Phase 9 is authorized** Use Sol Medium for research benchmarking. Review floorcast/benchmark_metrics.py, floorcast/benchmarks.py, scripts/validate_research.py, scripts/audit_parking.py and docs/EXPERIMENTS.md. Verify metric definitions and pairing across policies, warm-up, cutoff, drain and partial service. Check fairness, journey time, occupied versus empty distance, uncertainty intervals and whether comparisons use identical cohorts. Preserve the original studies and report negative results. Seek Astra 6.3 Medium review for statistical issues if needed.
 
 ## Run and verify
 

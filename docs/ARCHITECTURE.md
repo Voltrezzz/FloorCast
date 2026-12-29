@@ -186,3 +186,9 @@ LiveForecast rejects timestamps earlier than its last observed millisecond befor
 ## Parking decision diagnostics
 
 An optional observer receives only the simulated timestamp and frozen Decision after horizon scoring. The offline audit counts outcomes after warm-up and compares started moves with the existing event ledger. The observer has no return path into scoring. Existing event reasons and stored replay payloads remain unchanged. The audit normalizes the policy pair before building either simulation to prevent unrelated policy overrides from enabling sensors.
+
+## Maintenance commands at one virtual instant
+
+Headless callers can submit several commands before advancing the clock. Process work already due even if the fleet is idle. Commands in the availability stage run in submission order before physical transfers, calls and dispatch. Recheck active alerts as confirmation and restoration execute. If the last alert has cleared, cancel the pending confirmation. If an alert has reappeared on a confirmed order, leave the car offline. The dashboard already advances the current instant after individual operator commands.
+
+The offline shared-car sensor audit has access to physical snapshots only for scoring. Position lookup still requires a current delivered heartbeat and an intact cabin link. Restoration of service and restoration of telemetry are separate transitions. Reconnecting a delayed channel requires a fresh sample before position-based ranking resumes.
