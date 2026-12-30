@@ -91,6 +91,9 @@ class LiveForecast:
     def _elapsed_minutes(self) -> int:
         return self.model.exposure + self.censored_minutes
 
+    def _score_minute(self, counts: Counts) -> None:
+        self.scores.score(self.model.predict(self.minute), counts)
+
     def advance(self, observed_ms: int) -> None:
         """Score complete observed bins and record coverage gaps explicitly."""
         if milliseconds(observed_ms) < self._observed_ms:
@@ -100,7 +103,7 @@ class LiveForecast:
             at = self.minute
             if self.online and not self._partial_gap:
                 counts = tuple(self.pending)
-                self.scores.score(self.model.predict(at), counts)
+                self._score_minute(counts)
                 self.model.update(at, counts)
             else:
                 self.model.update(at, None)

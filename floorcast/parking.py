@@ -1,7 +1,10 @@
 """Idle-car planning over public forecasts and projected fleet positions."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import lru_cache
+from itertools import product
 from math import expm1, isclose, isfinite, log1p
+from typing import Literal
 
 from .config import Parking
 from .learning import Forecast
@@ -272,3 +275,85 @@ def choose_horizon(
                 gate="move",
             )
     return best
+
+
+@dataclass(frozen=True)
+class MedianParking:
+    """Headless study only. Keep the interactive API policy set unchanged."""
+
+    policy: Literal["median"] = field(default="median", init=False)
+    cooldown_seconds: int = field(default=120, init=False)
+
+
+@lru_cache(maxsize=128)
+def placement(
+    fleet: tuple[Position, ...],
+    demand: tuple[tuple[int, float], ...],
+    fixed: frozenset[str] = frozenset(),
+) -> tuple[int, ...]:
+    """Exact constrained discrete p-median for the small study fleet."""
+    choices = [
+        (car.floor,) if car.id in fixed else tuple(sorted(set(car.stops) | {car.floor}))
+        for car in fleet
+    ]
+    covered = []
+    for floor, weight in demand:
+        eligible = [i for i, car in enumerate(fleet) if floor in car.stops]
+        if weight > 0 and eligible:
+            covered.append((floor, weight, eligible))
+
+    def objective(targets: tuple[int, ...]) -> tuple[float, int]:
+        distance = sum(
+            weight * min(abs(floor - targets[i]) for i in eligible)
+            for floor, weight, eligible in covered
+        )
+        travel = sum(c.travel(t) for c, t in zip(fleet, targets, strict=True))
+        return round(distance, 12), travel
+
+    return min(product(*choices), key=objective)
+
+
+REVIEW_MS = 30_000
+MARGIN_MS = 5_000
+
+
+def choose_placement(
+    car: Position,
+    fleet: tuple[Position, ...],
+    fixed: frozenset[str],
+    outlook: tuple[Forecast, ...],
+    until_bin_ms: int,
+    remaining_ms: int,
+) -> tuple[Decision, int]:
+    """Use the upcoming bin near its departure window, otherwise the current bin."""
+    review = min(REVIEW_MS, until_bin_ms)
+    if not outlook:
+        return Decision(None, "Hold · no forecast"), review
+    longest = max((c.travel(t) for c in fleet for t in c.stops), default=0)
+    upcoming = until_bin_ms <= longest + REVIEW_MS + MARGIN_MS
+    lead = (until_bin_ms + 59_999) // 60_000 if upcoming else 0
+    if lead >= len(outlook) or (upcoming and until_bin_ms >= remaining_ms):
+        return Decision(None, "Hold · outside forecast window"), review
+    forecast = outlook[lead]
+    rate = forecast.calls_per_minute
+    if forecast.fallback or rate is None or not isfinite(rate) or rate * 5 < 1:
+        return Decision(
+            None, "Hold · fewer than one expected call or unavailable feed"
+        ), review
+    demand = tuple((f.number, f.probability or 0.0) for f in forecast.floors)
+    target = placement(fleet, demand, fixed)[fleet.index(car)]
+    if target == car.floor:
+        return Decision(None, "Hold · already covering forecast demand"), review
+    travel = car.travel(target)
+    delay = until_bin_ms - travel - MARGIN_MS if upcoming else 0
+    if delay > 0:
+        return Decision(None, f"Hold · L{target} departure in {delay / 1000:g} s"), min(
+            review, delay
+        )
+    if travel >= remaining_ms or (not upcoming and travel >= until_bin_ms):
+        return Decision(None, "Hold · too little time to arrive"), review
+    window = "next" if upcoming else "current"
+    return Decision(
+        target,
+        f"Fleet median L{target} · {rate * 5:.2f} calls expected in {window} 5 min bin · {travel / 1000:g} s travel",
+    ), review

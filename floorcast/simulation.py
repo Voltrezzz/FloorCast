@@ -22,7 +22,17 @@ from .maintenance import (
     Withdraw,
     anomaly,
 )
-from .parking import Decision, Position, Standby, choose, choose_horizon, delay_ms
+from .parking import (
+    REVIEW_MS,
+    Decision,
+    MedianParking,
+    Position,
+    Standby,
+    choose,
+    choose_horizon,
+    choose_placement,
+    delay_ms,
+)
 from .sensors import SensorSuite
 
 
@@ -84,7 +94,7 @@ class Simulation:
         available: bool = True,
         building: Building | None = None,
         policy: Callable[[], FCFS] = FCFS,
-        parking: Parking | None = None,
+        parking: Parking | MedianParking | None = None,
         sensors: Sensors | None = None,
         horizon_ms: int = 0,
         forecast_factory: Callable[[], LiveForecast] | None = None,
@@ -843,6 +853,10 @@ class Simulation:
             or (self.horizon_ms and self.now >= self.horizon_ms)
         ):
             return
+        if self.parking.policy == "median":
+            unit.standby.since_ms = self.now
+            self._arm(unit, 0)
+            return
         if self.sensors and not self.sensors.ready(unit.id):
             unit.standby.since_ms = self.now
             self._arm(unit, self.parking.idle_seconds * 1000)
@@ -872,7 +886,11 @@ class Simulation:
 
     def _arm(self, unit: _Unit, delay: int) -> None:
         idle = unit.standby
-        deadline = max(self.now + delay, idle.cooldown_until)
+        deadline = self.now + delay
+        if self.parking.policy != "median":
+            deadline = max(deadline, idle.cooldown_until)
+        elif self.now < idle.cooldown_until:
+            deadline = min(deadline, idle.cooldown_until)
         if self.horizon_ms and deadline >= self.horizon_ms:
             if idle.reason is None:
                 idle.reason = "Hold through end of demand window"
@@ -887,7 +905,12 @@ class Simulation:
     def _review_later(self, unit: _Unit) -> None:
         # Reassess at the next forecast boundary only during monitored demand.
         if self.horizon_ms and self.parking.policy != "lobby":
-            self._arm(unit, MINUTE_MS - self.now % MINUTE_MS)
+            self._arm(
+                unit,
+                REVIEW_MS
+                if self.parking.policy == "median"
+                else MINUTE_MS - self.now % MINUTE_MS,
+            )
 
     def _evaluate(self, unit: _Unit, token: int) -> None:
         idle = unit.standby
@@ -907,7 +930,31 @@ class Simulation:
             or u.standby.target is not None
         )
         prediction = self._prediction()
-        if self.parking.policy == "horizon":
+        review = None
+        if self.parking.policy == "median":
+            if idle.cooldown_until > self.now:
+                plan = Decision(None, "Hold · empty travel cooldown")
+            elif not self.forecast or not self.horizon_ms or self._waiting:
+                plan = Decision(None, "Hold · service pending or no monitored horizon")
+            else:
+                fixed = frozenset(
+                    u.id
+                    for u in self._units.values()
+                    if u.standby.target is not None
+                    or u.standby.cooldown_until > self.now
+                )
+                elapsed = (
+                    self.forecast.minute.minute % 5 * MINUTE_MS + self.now % MINUTE_MS
+                )
+                plan, review = choose_placement(
+                    position,
+                    fleet,
+                    fixed,
+                    self.forecast.parking_outlook(),
+                    5 * MINUTE_MS - elapsed,
+                    self.horizon_ms - self.now,
+                )
+        elif self.parking.policy == "horizon":
             projections = []
             if not self.sensors:
                 for other in self._units.values():
@@ -945,7 +992,10 @@ class Simulation:
             f"{self.parking.policy} · idle {elapsed / 1000:g} s · {plan.reason}",
         )
         if plan.target is None:
-            self._review_later(unit)
+            if review is not None:
+                self._arm(unit, review)
+            else:
+                self._review_later(unit)
             return
         idle.target = plan.target
         idle.previous = unit.car.floor
