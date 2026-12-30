@@ -1,0 +1,9 @@
+# Phase 5 simulated comparison protocol
+
+Frozen before scoring. Generate independent office streams for seeds 42–51. For each seed fit and validate the Phase 3 model using weeks 1–8 and 9–10 respectively. Replay every day of weeks 11 and 12 from midnight with the Phase 2 profile and empty cars at L0 and L5. Use the same ordered calls, party sizes and destinations for each policy. Prior calendar observations carry into each day. Reset physical state and drain remaining trips for up to one hour after midnight. Abort for incomplete service.
+
+Compare last floor, lobby (existing 180-second idle timer), Phase 4 weekly and boosted medians and an isolated oracle. Only the oracle sees the next strictly future origin and time in file order. Send the nearest eligible idle car at travel time plus five seconds before the call or as soon as possible, subject to the same reservations, cooldown, dispatch and review cadence. This is an information advantage, without guaranteed optimal service.
+
+For each seed and test week pool passengers across seven whole days. Separately pool five weekday windows including any holiday, morning [08:20,09:40) and L5 exit [17:50,18:30) in week 11 or [16:50,17:30) in week 12. These windows cover scheduled durations plus jitter and are used for scoring only. No window resets. Attribute waits to arrival cohorts through drain and empty segment distances to departure times, including empty pickups and parking. Count any post-midnight drain travel in whole days. Record passengers still waiting or aboard at each cutoff. Use passenger-weighted mean, nearest-rank p95, percent strictly over 30 seconds and empty floors per day or window.
+
+Average seed summaries equally. Compute two-sided unadjusted 95% Student t intervals on within-seed differences for all policy pairs. Treat these as descriptive synthetic comparisons. Do not infer field generalization, energy consumption or a causal schedule-shift effect.
