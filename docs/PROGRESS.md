@@ -1,3 +1,11 @@
+# Recurring rush study • Phase 3
+
+Offline forecasting committed locally on main at 778676b. Study scripts/rush_forecast.py and tests/test_rush_forecast.py. The selected Poisson booster won on simulated week 11 and on top-floor hits in week 12. Demand-v2 had lower count errors after the shift. See EXPERIMENTS.md for the full table, assumptions and outlier. No inference about passenger wait or field performance follows.
+
+Ran scripts/setup.sh, repeated the forecast study with identical scores and ran scripts/check.sh. Initial lint failed on imports and passed after cleanup. Independent review identified unordered forecast requests and ambiguous overlapping target counts. Reproduced the ordering defect in a failing test, guarded both online chronology and uniform training history and clarified the output column. Final checks passed with disposable PostgreSQL, 358 Python tests, type checking, 15 frontend tests, production build and 20 browser tests. Vite still warns about large chunks. No publication or deployment.
+
+Interview questions — Why use Poisson loss for call counts? How can a later lead accidentally observe future calls? How can top-floor ranking improve while RMSE worsens? Exercise — compute MAE separately for the three lead times without changing selection. Sharing trees across horizons saves training work but may obscure errors specific to the longest lead. Next after approval is Phase 4 placement, with Astra 6.3 Medium recommended for optimization and Sol High for integration.
+
 # Recurring rush study • Phase 2
 
 Seeded fixture and generator committed at 0a30fe8. The synthetic office has ten floors and two cars. Seed 42 generated 21,148 calls representing 27,239 passengers. Re-running the CLI reproduced the CSV and scenario byte for byte. Seed 43 produced different calls. The median late-afternoon L5-to-L0 call moved from 18:07:48 in week 11 to 17:13:39.5 in week 12. See data/README.md for modeled traffic, date boundaries and assumptions.

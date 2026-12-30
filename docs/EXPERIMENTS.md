@@ -474,3 +474,32 @@ The end-to-end simulator test uses a separate, higher-rate fixture. Twenty one-p
 The frozen seed 42 fixture contains 21,148 calls for 27,239 passengers over twelve weeks. The chronological split contains 14,412 training calls, 3,384 validation calls, 1,575 normal-test calls and 1,777 shifted-test calls. See [data/README.md](../data/README.md) for generation, date boundaries, events and traffic assumptions. The SHA-256 of calls.csv is `5fe136f9bee31b8c85a3ea13ccfc9d02cec0ca83d5e81a347b78511ce2b9d673`.
 
 Among working-day L5-to-L0 calls from 16:00 through 18:59, the median timestamp was 18:07:48 in week 11 (172 calls) and 17:13:39.5 in week 12 (206 calls). These medians reflect random daily offsets, traffic variation and background calls. The scenario injects the change at the start of week 12. The fixture tests verify row shape, valid floor pairs and directions, timestamp order, deterministic regeneration and separation between quiet and event days. These are properties of the inputs. Forecast and passenger outcomes require subsequent evaluation.
+
+## Recurring rush study • Phase 3 simulated forecast comparison
+
+Run `.venv/bin/python -m scripts.rush_forecast` after setup. Seed 42, fixed +05:30 local time, complete observation, one count per CSV request regardless of party size. Training covers weeks 1–8. Select the smaller mean Poisson deviance on weeks 9–10. Both candidates use 100 iterations with the locked scikit-learn defaults for learning rate and minimum leaf size. The chosen 15-leaf limit stays fixed for both test weeks. Two CPU threads were allowed. One instrumented cloud run used about 305 MiB peak process RSS and took 10.5 seconds after imports. This is a resource check on this machine.
+
+Every five minutes issue three forecasts for the next disjoint five-minute bins. The last two issue times in each split are omitted to keep complete labels. Count MAE and RMSE average over 2,014 issues × 3 leads × 10 floors per week, including quiet periods. Top-hit scores only nonempty issue–lead pairs. Any true co-leader counts as correct and predicted ties receive expected credit under uniform tie breaking. Overlapping predictions are correlated. There are 430 and 519 distinct nonempty target bins respectively.
+
+Uniform uses the training mean per floor-bin. Recent repeats each floor's last six-bin mean. Weekly averages earlier occurrences of the same weekday and slot. Both DemandModel versions ingest complete minutes up to the forecast issue and project each target slot's rate times five times origin probability, with zero on missing evidence. Each model uses its default pure settings. Earlier test observations can update subsequent features or baseline histories. No test data select the trees.
+
+```text
+Validation leaves=15 Poisson deviance=0.225897
+Validation leaves=31 Poisson deviance=0.233691
+Selected leaves=15
+week model MAE RMSE top-hit active-issue-lead-pairs
+11 uniform 0.161156 0.652409 12.16% 1290
+11 recent 0.111930 0.623799 28.37% 1290
+11 weekly 0.094163 0.492417 34.02% 1290
+11 demand-v1 0.116384 0.580793 28.88% 1290
+11 demand-v2 0.095266 0.487579 35.02% 1290
+11 boosted 0.084259 0.442168 36.78% 1290
+12 uniform 0.170076 0.676174 12.12% 1557
+12 recent 0.125417 0.639415 26.26% 1557
+12 weekly 0.103017 0.562581 29.60% 1557
+12 demand-v1 0.134858 0.618436 25.19% 1557
+12 demand-v2 0.101623 0.519113 33.29% 1557
+12 boosted 0.107675 0.814539 34.34% 1557
+```
+
+The booster led all three week 11 metrics. In week 12 it still ranked the busiest floor most accurately, but demand-v2 had the lowest MAE and RMSE. The boosted RMSE was worse than uniform. Inspecting the week 12 maximum predicted count revealed 46.76 calls from L5 for Monday 17:10–17:15 at lead zero, against six observed. Squared errors heavily penalize such misses. Keep this failure visible. The weeks also differ in calendar and event mix. These single-seed results establish neither a causal shift effect nor a passenger waiting benefit.

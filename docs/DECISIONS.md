@@ -187,3 +187,7 @@ Use comparable five-minute slots, a 28-day default half-life and two consecutive
 ## Recurring rush study • Phase 2 fixture
 
 Use a separate seeded generator for the twelve-week evaluation fixture. Its traffic is independent of simulator state. Retain one CSV in chronological order and define splits by half-open date ranges. Keep the building configuration separate so the same calls can be replayed with different policies. Use the calendar's assumed holidays as optional model features and hold the actual event schedules, jitter and shift out of features. Preserve ordinary demand version defaults in the office fixture so each evaluation declares its model explicitly.
+
+## Offline rush forecasts
+
+Freeze the fitted trees after training and validation. Refresh lag features and statistical histories with completed observations at each issue. Disable automatic early stopping to avoid a random validation partition. Score full three-bin forecasts within each split. This excludes the last two issue times at each boundary and keeps labels from crossing into the next split. Keep both the boosted and historical approaches available for later paired tests. A forecast ranking alone cannot select a parking policy.

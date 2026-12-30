@@ -2,9 +2,9 @@
 
 ## Current checkpoint
 
-Recurring rush study Phase 2 is complete locally on main at 0a30fe8, followed by the documentation checkpoint. Run `git log -3 --oneline` and `git status -sb`. The owner requires a stop for approval after each phase.
+Recurring rush Phase 3 is complete locally on main at 778676b followed by the documentation commit. Use `git log -2 --oneline` and `git status -sb`. Stop for owner approval at every phase boundary. Run `.venv/bin/python -m scripts.rush_forecast` to reproduce the offline CPU comparison. See PROGRESS.md for checks and EXPERIMENTS.md for the week 12 overprediction and tie rules. Tests cover chronological boundaries and reject backwards online requests. The trained estimator is rebuilt in memory. No change to live parking or public replay.
 
-**Next task after approval** Use Sol High for Phase 3 implementation and Astra 6.3 Medium for chronological leakage review. Read data/README.md and train directly from data/calls.csv. Compare a CPU scikit-learn HistGradientBoostingRegressor with Poisson loss against the requested statistical baselines. Generate causal five-minute features for projections to 15 minutes. Use calendar information and lagged observed calls. Keep generator parameters out of features. Fit on weeks 1–8, select settings on weeks 9–10 and report each held-out week separately. Report count error and top-floor accuracy. Keep the v1 replay path. Stop before Phase 4.
+**Next task after approval** Phase 4. Recommend Astra 6.3 Medium for placement math and Sol High for integration. Start with deterministic tests in tests/ for the one-car weighted median and minimum expected nearest-car distance for a fleet. Adapt the new predictor to LiveForecast in floorcast/forecast.py. Inspect floorcast/parking.py and simulation.py. Use only completed observations, recheck idle cars every 30–60 seconds, time departure using travel plus margin, prevent oscillation and yield to real calls. Preserve old replay defaults. Stop before the Phase 5 paired service study.
 
 **Evidence** Seed 42 is frozen. Regenerate with `.venv/bin/python -m scripts.make_dataset`. The CSV and scenario are under data/. Read EXPERIMENTS.md for observed fixture counts, THEORY.md for the Phase 1 model and PROGRESS.md for verification status. The held-out shift is synthetic. No wait improvement has been established.
 

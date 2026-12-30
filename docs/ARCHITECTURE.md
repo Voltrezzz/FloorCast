@@ -224,3 +224,9 @@ A logical database backup includes the session archives and experiment records. 
 The existing forecast and parking interfaces accept separate version settings. The dashboard exposes them under Building and demand. Select automatic or hybrid mode, Forecast method → Recurring · 5 minutes, Parking policy → Predictive · 1/5/15 minutes, and Arrival probability → Gamma–Poisson. Changing the forecast method resets the half-life to that version's default. Apply the configuration to start a versioned run.
 
 DemandModel owns the matching time slots. LiveForecast supplies observations and passes a read-only outlook to the existing simulator. A new run can use recent monitored evidence while it builds history. The live demand window remains capped at one day. Multiweek tests advance the model directly. Raw imported calls supply origin shares and do not establish monitoring uptime.
+
+## Recurring rush study • Phase 3
+
+The offline script scripts/rush_forecast.py reads only call IDs, origins and timestamps from the complete synthetic file. It converts observed minutes to five-minute bins and emits one feature row per issue time, lead and floor. A single CPU histogram gradient booster estimates the conditional mean count using a Poisson objective. Its output is an expected number of calls. Estimating how likely a lift is to be useful also requires a policy and a service evaluation.
+
+The model shares evidence across leads. Floor, weekday and holiday are categorical. Local time and calendar refer to the target bin. Recent counts use only completed bins preceding the issue. Previous-day and previous-week counts refer to the target's local slot. Unavailable lag history is represented by NaN. All bins have known coverage in this fixture. A real sensor outage would require explicit exposure handling before using this workflow. Dependencies are development-only. The simulator and archived replays retain their original execution paths.
