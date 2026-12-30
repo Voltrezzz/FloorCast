@@ -97,3 +97,29 @@ def test_cpu_training_produces_three_finite_nonnegative_forecasts(monkeypatch):
         counts = model.predict(r.features(bins, np.array([576])))
     assert counts.shape == (30,)
     assert np.isfinite(counts).all() and (counts >= 0).all()
+
+
+def test_invalid_poisson_candidate_does_not_discard_valid_model(monkeypatch):
+    monkeypatch.setattr(r, "TRAIN", 24)
+    monkeypatch.setattr(r, "VALID", 48)
+
+    class Candidate:
+        def __init__(self, max_leaf_nodes, **kwargs):
+            self.max_leaf_nodes = max_leaf_nodes
+
+        def fit(self, x, y):
+            return self
+
+        def predict(self, x):
+            return np.full(len(x), 1.0 if self.max_leaf_nodes == 15 else np.inf)
+
+    monkeypatch.setattr(r, "HistGradientBoostingRegressor", Candidate)
+    assert r.fit(np.ones((48, 10))).max_leaf_nodes == 15
+
+
+def test_live_lags_match_batch_at_every_split_without_reading_next_bin():
+    bins = np.random.default_rng(42).poisson(0.5, (r.END, r.FLOORS))
+    t = np.array([0, 1, 12, r.TRAIN, r.VALID, r.END - r.WEEK, r.END - 1])
+    batch = r.features(bins, t)
+    live = np.concatenate([r.features(bins[:i], np.array([i])) for i in t])
+    np.testing.assert_array_equal(live, batch)

@@ -110,7 +110,7 @@ class RushForecast(LiveForecast):
                 )
             else:
                 x = features(self.bins[:t], np.array([t]))
-                with threadpool_limits(limits=2):
+                with threadpool_limits(limits=1):
                     rows = self.estimator.predict(x).reshape(3, FLOORS)
             self._cached = tuple(
                 forecast(row)

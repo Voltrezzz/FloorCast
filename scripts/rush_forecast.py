@@ -64,9 +64,11 @@ def features(bins: np.ndarray, t: np.ndarray) -> np.ndarray:
         np.isin(days, holidays)[..., None],
         np.arange(3)[:, None],
     ]
-    prefix = np.vstack((np.zeros(FLOORS), bins.cumsum(axis=0)))
+    # A live issue needs at most twelve bins of prefix sums, even in week 12.
+    start = max(0, int(t.min()) - 12)
+    prefix = np.vstack((np.zeros(FLOORS), bins[start : t.max()].cumsum(axis=0)))
     for width in (1, 3, 12):
-        recent = prefix[t] - prefix[np.maximum(t - width, 0)]
+        recent = prefix[t - start] - prefix[np.maximum(t - width, 0) - start]
         recent[t < width] = np.nan
         columns.append(recent[:, None, :])
     for lag in (DAY, WEEK):
@@ -92,7 +94,12 @@ def fit(bins: np.ndarray) -> HistGradientBoostingRegressor:
             random_state=42,
             categorical_features=[0, 2, 3],
         ).fit(x, y)
-        score = mean_poisson_deviance(yv, model.predict(xv))
+        with np.errstate(over="ignore"):
+            prediction = model.predict(xv)
+        if not np.isfinite(prediction).all() or (prediction <= 0).any():
+            print(f"Validation leaves={leaves} rejected invalid Poisson means")
+            continue
+        score = mean_poisson_deviance(yv, prediction)
         print(f"Validation leaves={leaves} Poisson deviance={score:.6f}")
         if score < loss:
             best, loss = model, score
