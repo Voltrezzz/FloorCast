@@ -549,3 +549,9 @@ Weekly and boosted parking had similar whole-day means. Boosted minus weekly was
 Whole-day p95 changes versus last floor were −0.30 s [−0.78, +0.18] and −1.70 s [−2.18, −1.22]. The corresponding shares waiting over 30 seconds changed by −0.26 [−0.36, −0.16] and −0.07 [−0.16, +0.02] percentage points. Neither tail measure consistently improved across both weeks.
 
 Validation exposed instability. The 31-leaf model produced invalid means for seeds 44 and 50. For seeds 43, 49 and 50 even the selected candidate had validation deviance above 10³⁰. Retaining these results tests the frozen rule under failure. Placement depends on normalized shares and a minimum rate gate, so shorter waits cannot establish reliable demand counts. Keep the simpler weekly baseline and investigate regularization on fresh training and validation streams before making a model choice.
+
+## Recurring rush study • Phase 6 simulated replay
+
+Run `bash scripts/build-pages.sh` and `npx playwright test -c playwright.pages.config.ts`. The comparison uses the seed 42 office CSV for March 16 from 17:50 inclusive to 18:20 exclusive in local time. Both fleets start at L0 and L5 with no pending trips. The model uses only history before the start for its initial lag inputs. The viewer's shared clock covers 51 calls and 70 passengers. The stay-at-last-floor run ended at 9.87 seconds mean wait and 209 empty floors. Predictive parking ended at 7.10 seconds and 229 empty floors with 22 parking starts. Both served all 70 passengers. The comparison payload measured 81,898 bytes before compression.
+
+The short recording starts from reset and does not cover the entire jitter range used in the Phase 5 exit study. Treat it as one illustration. The README table comes from `.venv/bin/python -m scripts.rush_table` and reports whole-day seed means. The GIF samples the rendered comparison timeline at one simulated second per frame from 18:09:54 through 18:11:22.

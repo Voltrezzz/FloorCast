@@ -201,3 +201,7 @@ Keep the exhaustive solver in the headless simulator through a separate MedianPa
 Freeze docs/RUSH_PROTOCOL.md before scoring. Cluster comparisons at the seed level because passengers and repeated windows share fleet state and trained models. Average per-seed metrics, including p95, with equal seed weight. Include the normal and shifted weeks separately. The ten seeds quantify sensitivity to the synthetic generator's randomness. The repeated calendar and selected synthetic scenario are shared limitations.
 
 During validation the 31-leaf candidate overflowed for seed 44. Reject any candidate with nonfinite or nonpositive validation means before computing Poisson deviance. Keep all finite positive predictions, including large errors. Stop if no valid candidate remains. No held-out wait metric selects a model, parking rule or seed. Expose this instability in the study limitations. Do not use the oracle for operational dispatch.
+
+## Static comparison
+
+Use synchronized SVG elevations for the default Pages comparison. This avoids duplicate WebGL scenes and keeps the original 3D viewer available separately. Preserve running mean wait and empty travel side by side. Keep model fitting in the build job and the shared clock in the browser. The short example restarts both fleets at the window boundary, so use the longer matched study for research claims. Verify the README table against scripts/rush_table.py and the committed study CSV.
