@@ -195,3 +195,9 @@ Freeze the fitted trees after training and validation. Refresh lag features and 
 ## Median placement study
 
 Keep the exhaustive solver in the headless simulator through a separate MedianParking option. The office study has 100 destination pairs before access filtering. Enumerating destinations scales exponentially with car count. Keep it outside the public scenario schema and leave previous policies, UI, replay and deployment defaults intact. The one-expected-call minimum per five-minute bin, five-second arrival margin and 120-second cooldown are study assumptions. They have not been tuned against either held-out week. Freeze them before paired testing. Selecting for shorter pickup distance may increase empty travel or fail to reduce actual wait.
+
+## Held-out paired service study
+
+Freeze docs/RUSH_PROTOCOL.md before scoring. Cluster comparisons at the seed level because passengers and repeated windows share fleet state and trained models. Average per-seed metrics, including p95, with equal seed weight. Include the normal and shifted weeks separately. The ten seeds quantify sensitivity to the synthetic generator's randomness. The repeated calendar and selected synthetic scenario are shared limitations.
+
+During validation the 31-leaf candidate overflowed for seed 44. Reject any candidate with nonfinite or nonpositive validation means before computing Poisson deviance. Keep all finite positive predictions, including large errors. Stop if no valid candidate remains. No held-out wait metric selects a model, parking rule or seed. Expose this instability in the study limitations. Do not use the oracle for operational dispatch.

@@ -1,3 +1,11 @@
+# Recurring rush study • Phase 5
+
+Protocol 7cc8ea5, validation correction 75417c3 and paired runner 015c699 on local main. Ten seeds, 700 daily runs and 44,564 simulated passengers per policy. Forecast-based parking reduced mean wait versus staying put at a cost in empty travel. No clear whole-day advantage over weekly parking. See EXPERIMENTS.md for the shifted exit gain, morning regression and extreme validation errors. Keep automatic model selection disabled.
+
+A validation overflow reproduced on seed 44. A regression test now rejects invalid predictions without discarding the other candidate. Restarted the study with bounded inference threads and shorter live prefix sums. Independent review checked chronology and interval arithmetic. Added a left-limit cutoff test and rejected incorrect window counts even if every policy agrees. Verified the seed 42 CSV digest, recalculated 240 intervals independently and reproduced all three result files byte for byte from stored seed records. The full check passed with PostgreSQL, 374 Python tests, type checking, 15 frontend tests, production build and 20 browser tests. The existing bundle-size warning remains. Repeated all 374 Python tests after the final summary validation edit. No public changes.
+
+Study scripts/rush_study.py and tests/test_rush_study.py. Why pair by seed? Why can mean wait improve while p95 barely changes? How does the oracle differ from an achievable service guarantee? Exercise — recompute one exit interval from seeds.json and compare with paired.csv. Trade-off — serving calls sooner required more empty travel. Next after approval is Phase 6 with Sol High for static replay and presentation.
+
 # Recurring rush study • Phase 4
 
 Headless forecast-driven fleet placement committed locally on main at 2018356. Study scripts/rush_live.py, floorcast/forecast.py, floorcast/parking.py, floorcast/simulation.py and tests/test_placement.py. The controller uses completed bins and minimizes expected nearest-car distance. Two runs printed identical logs with 51 synthetic calls and 22 parking starts. A controlled test reached L5 five seconds early. In the trained example the first L5 move began at 18:00. See EXPERIMENTS.md. Performance remains unproven.

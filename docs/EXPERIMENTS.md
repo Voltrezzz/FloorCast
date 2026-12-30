@@ -511,3 +511,41 @@ Run `.venv/bin/python -m scripts.rush_live` from the repository root. The script
 The window included 51 hall calls and 22 parking starts. A start can be interrupted. Cancelling a scheduled check also emits parking_cancelled. Neither count measures completed journeys. At 279 seconds E2 began a 16-second trip to L8 in anticipation of the next bin. At 600 seconds E2 began a four-second trip to L5 based on the refreshed current bin. The model did not preposition at L5 ahead of 18:00 in this example. No comparison, drain or service improvement is implied.
 
 Separately, `.venv/bin/python -m pytest -q tests/test_placement.py` exercises a controlled weekly peak with both cars at L0. Exactly one leaves at 285 seconds and reaches L5 at 295 seconds for demand expected at 300 seconds. Other tests cover off-mode medians, restricted stops, replay, reservations, call priority, sparse history, causal feature cuts, missing coverage and cooldown checks. These are mechanism tests. The next phase must use common traffic and initial conditions to estimate wait and travel effects.
+
+## Recurring rush study • Phase 5 simulated passenger service
+
+Read [the frozen comparison protocol](RUSH_PROTOCOL.md) first. The inputs are generated using scripts/make_dataset.py for seeds 42 through 51. Regenerate the entire study or recompute the summaries from stored results.
+
+```sh
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 OMP_WAIT_POLICY=PASSIVE \
+  .venv/bin/python -m scripts.rush_study ../scratch/rush-repeat --workers 3
+.venv/bin/python -m scripts.rush_study ../scratch/rush-summary \
+  --from-seeds docs/studies/rush/seeds.json
+```
+
+The default single worker needs less memory. Each seed runs 14 days × 5 policies. Each day starts at midnight in the local study calendar. Forecast histories include earlier calls, while trips and reservations start fresh. The same synthetic inputs go to each policy. Comparisons are conditional on the calendar, generator, two-car office and daily resets. Seed 42 was also used in earlier development. These are simulated held-out periods within the same scenario family.
+
+- [Seed records](studies/rush/seeds.json) include source SHA-256, model leaf limit, passenger and window counts, and passengers still waiting or aboard immediately **before** the window ends. A boarding at exactly the end belongs to the drain for that arrival cohort. All waits include service after the boundary.
+- [Policy means](studies/rush/means.csv) average each seed's mean wait and p95 in seconds, percentage strictly above 30 seconds and empty floors per day or rush window. Distance includes empty pickup and repositioning segments. It is an operational proxy, with no measured electrical consumption.
+- [Paired differences](studies/rush/paired.csv) use policy minus baseline. Negative favors the named policy on all four metrics. Percent differences are percentage points. The 240 nominal intervals are descriptive and unadjusted for multiple comparisons. With ten seeds each interval uses nine degrees of freedom and a 2.26216 critical value.
+
+The oracle uses only the next future origin and time. All cars retain physical travel times, dispatch, service constraints and priority over speculative motion. The oracle shares the median cooldown. It represents extra information and can still choose a poor action or miss a call while busy. Its achieved wait is not a theoretical lower bound.
+
+### Findings
+
+The 700 daily simulations replayed the same 44,564 simulated passengers per policy across ten seeds. All arrived as scheduled and completed service through drain. Empty travel increased for both forecasts versus last-floor service.
+
+| Week and window | Last floor mean (s) | Weekly mean (s) | Boosted mean (s) | Boosted minus last (s), 95% CI | Extra empty floors vs last, 95% CI |
+|---|---:|---:|---:|---:|---:|
+| 11 full day | 10.12 | 7.49 | 7.51 | −2.60 [−2.94, −2.27] | 138.1 [117.1, 159.2] |
+| 11 morning | 10.89 | 7.41 | 7.67 | −3.22 [−3.51, −2.94] | 47.0 [40.1, 53.9] |
+| 11 exit | 11.09 | 8.35 | 8.35 | −2.74 [−3.17, −2.31] | 31.3 [25.7, 36.8] |
+| 12 full day | 9.65 | 6.95 | 6.90 | −2.76 [−3.06, −2.45] | 166.2 [139.0, 193.3] |
+| 12 morning | 10.62 | 7.15 | 7.40 | −3.22 [−3.47, −2.97] | 55.4 [48.2, 62.7] |
+| 12 exit | 10.10 | 10.12 | 7.91 | −2.19 [−2.51, −1.88] | 17.6 [14.9, 20.3] |
+
+Weekly and boosted parking had similar whole-day means. Boosted minus weekly was +0.03 s [−0.24, +0.30] in week 11 and −0.05 s [−0.37, +0.27] in week 12. During the shifted exit window, boosting saved 2.20 s [1.88, 2.53] relative to weekly at a cost of 9.0 additional empty floors [6.4, 11.6]. In the same week's morning window boosting was slower by 0.25 s [0.05, 0.44]. This is a within-window service comparison. The method may react to recent arrivals during a rush. These metrics cannot establish pre-rush anticipation.
+
+Whole-day p95 changes versus last floor were −0.30 s [−0.78, +0.18] and −1.70 s [−2.18, −1.22]. The corresponding shares waiting over 30 seconds changed by −0.26 [−0.36, −0.16] and −0.07 [−0.16, +0.02] percentage points. Neither tail measure consistently improved across both weeks.
+
+Validation exposed instability. The 31-leaf model produced invalid means for seeds 44 and 50. For seeds 43, 49 and 50 even the selected candidate had validation deviance above 10³⁰. Retaining these results tests the frozen rule under failure. Placement depends on normalized shares and a minimum rate gate, so shorter waits cannot establish reliable demand counts. Keep the simpler weekly baseline and investigate regularization on fresh training and validation streams before making a model choice.
