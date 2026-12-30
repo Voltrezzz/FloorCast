@@ -1,3 +1,4 @@
+import { Comparison } from "./Comparison";
 import { Benchmarks } from "./Benchmarks";
 import { categories } from "./session";
 import { SensorPanel } from "./Sensors";
@@ -124,7 +125,7 @@ function Telemetry({
         )}
       </section>
       <SensorPanel view={view} cabin={active} />
-      {!recordedReplay && <Forecast view={view} />}
+      <Forecast view={view} />
       <section>
         <h2>
           <ArrowUpDown />
@@ -349,6 +350,11 @@ function App() {
           <i />
         </div>
         <h1>FloorCast</h1>
+        {recordedReplay && (
+          <a href="./" style={{ color: "var(--mint)" }}>
+            Compare
+          </a>
+        )}
         <span className="workspace">
           {recordedReplay
             ? view.scenario.building.name + " · " + view.cars.length + " cars"
@@ -604,4 +610,10 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  recordedReplay && !new URLSearchParams(location.search).has("classic") ? (
+    <Comparison />
+  ) : (
+    <App />
+  ),
+);

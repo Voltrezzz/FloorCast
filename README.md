@@ -1,10 +1,60 @@
 # FloorCast
 
-[Research presentation and speaker notes](docs/presentation/README.md)
+Can idle elevators shorten passenger waits by moving toward predicted demand, and how much extra empty travel does that take?
 
-[Open the GitHub Pages replay](https://voltrezzz.github.io/FloorCast/) · Press Play to watch the recorded fleet scenario. Building edits, new passenger requests and experiments require the Python backend.
+[GitHub Pages replay](https://voltrezzz.github.io/FloorCast/) · [Run the dashboard](#open-the-dashboard) · [Study protocol](docs/RUSH_PROTOCOL.md) · [Research presentation](docs/presentation/README.md)
 
-A research project for simulating elevator traffic and evaluating building-specific dispatch policies. FloorCast simulates up to four independently moving elevators with manual, seeded automatic or hybrid demand. Compare group assignment, nearest eligible and directional dispatch, or run the original single-car FCFS fixture.
+![Simulated office traffic replay comparing last-floor and predictive parking with a shared clock and changing floor forecasts](docs/rush.gif)
+
+The comparison replays the same simulated office calls on both sides. Blue cars stay where they finish a trip. Green cars can move toward predicted pickups when idle. Use the timeline to inspect the rush or select a parking decision to revisit it. The original 3D replay remains available from the header.
+
+## How a call becomes a parking decision
+
+```mermaid
+flowchart LR
+  A[Simulated office calls] --> B[Observed origins and local calendar]
+  B --> C[Weekly average or Poisson boosting]
+  C --> D[Expected pickups by floor]
+  D --> E[Minimize distance to nearest eligible idle car]
+  E --> F[Hold or time an empty move]
+  F --> G[SimPy elevator simulation]
+  A -->|Arrivals take priority| G
+  G --> H[Waits, empty travel and replay events]
+```
+
+The Python study trains on earlier weeks, selects model settings on validation weeks and tests on later dates. Each forecast uses completed call history. The fleet controller considers accessible floors, travel time, coverage by other cars and cooldowns. The oracle gets privileged next-call information for evaluation only.
+
+## Simulated whole-day results
+
+| Simulated policy | Schedule | Mean wait | p95 wait | Over 30 s | Empty floors/day |
+|---|---|---:|---:|---:|---:|
+| Stay at last floor | Normal | 10.12 s | 19.1 s | 0.61% | 942.5 |
+| Return to lobby | Normal | 10.65 s | 19.1 s | 0.63% | 1231.0 |
+| Weekly average | Normal | 7.49 s | 18.8 s | 0.43% | 1096.8 |
+| Poisson boosting | Normal | 7.51 s | 18.8 s | 0.35% | 1080.6 |
+| Next-call oracle | Normal | 6.07 s | 18.7 s | 0.39% | 972.4 |
+| Stay at last floor | Shifted | 9.65 s | 19.0 s | 0.24% | 1067.0 |
+| Return to lobby | Shifted | 10.07 s | 19.0 s | 0.24% | 1395.7 |
+| Weekly average | Shifted | 6.95 s | 17.1 s | 0.20% | 1248.1 |
+| Poisson boosting | Shifted | 6.90 s | 17.3 s | 0.17% | 1233.2 |
+| Next-call oracle | Shifted | 5.38 s | 17.3 s | 0.15% | 1095.1 |
+
+The predictive strategies reduced mean waits versus staying put and increased empty travel. Neither forecasting method consistently beat the other across whole days. Boosting performed better during the shifted evening rush and worse during the same week's morning rush. See [paired intervals and limitations](docs/EXPERIMENTS.md#recurring-rush-study--phase-5-simulated-passenger-service) and [all window results](docs/studies/rush/means.csv).
+
+**Limitations** — All study traffic is synthetic. Several validation runs produced extreme count errors. Empty floors measure distance, with no measured electrical savings. The replay isolates a short period and resets both cars at its start. Its running averages differ from the full-day experiment. Pages serves recorded data. Building edits, requests and new experiments require the Python backend. The boosted study runs offline.
+
+## Reproduce the comparison
+
+After [setup](#resume-on-any-device), run these commands from the repository root. The first regenerates the table, the second runs the full simulated study, and the last two build and serve the Pages replay.
+
+```sh
+.venv/bin/python -m scripts.rush_table
+.venv/bin/python -m scripts.rush_study ../rush-repeat
+bash scripts/build-pages.sh
+.venv/bin/python -m http.server 8126 --bind 127.0.0.1 --directory dist-pages
+```
+
+Open http://127.0.0.1:8126/ for the comparison. The Pages build trains directly on [the synthetic dataset](data/README.md) and writes compact event tracks.
 
 ## Resume on any device
 
@@ -54,7 +104,7 @@ Each browser session has its own archive. Tabs sharing a cookie share controls, 
 3. To test restricted access, mark L1 staff-only and start a new run. Compare an urgent passenger request to L1 with a staff request. Only staff can use that floor. Service group and rider permissions are independent. A valid call that no car can serve appears under **Unserved calls**.
 4. For a paired comparison run `.venv/bin/python -m scripts.compare_dispatch`. See [measured results](docs/EXPERIMENTS.md) and [policy rules](docs/THEORY.md#phase-5-dispatch-rules).
 
-The interactive controls require the Python server. The GitHub Pages build plays a recorded two-car simulation with five passengers and an intermediate pickup. It has no live control or archive API.
+The interactive controls require the Python server. The optional 3D replay shows a shared-car trip with an intermediate pickup. It has no live control or archive API.
 
 ### Watch demand learning
 
