@@ -191,3 +191,7 @@ Use a separate seeded generator for the twelve-week evaluation fixture. Its traf
 ## Offline rush forecasts
 
 Freeze the fitted trees after training and validation. Refresh lag features and statistical histories with completed observations at each issue. Disable automatic early stopping to avoid a random validation partition. Score full three-bin forecasts within each split. This excludes the last two issue times at each boundary and keeps labels from crossing into the next split. Keep both the boosted and historical approaches available for later paired tests. A forecast ranking alone cannot select a parking policy.
+
+## Median placement study
+
+Keep the exhaustive solver in the headless simulator through a separate MedianParking option. The office study has 100 destination pairs before access filtering. Enumerating destinations scales exponentially with car count. Keep it outside the public scenario schema and leave previous policies, UI, replay and deployment defaults intact. The one-expected-call minimum per five-minute bin, five-second arrival margin and 120-second cooldown are study assumptions. They have not been tuned against either held-out week. Freeze them before paired testing. Selecting for shorter pickup distance may increase empty travel or fail to reduce actual wait.

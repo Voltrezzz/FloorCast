@@ -1,3 +1,11 @@
+# Recurring rush study • Phase 4
+
+Headless forecast-driven fleet placement committed locally on main at 2018356. Study scripts/rush_live.py, floorcast/forecast.py, floorcast/parking.py, floorcast/simulation.py and tests/test_placement.py. The controller uses completed bins and minimizes expected nearest-car distance. Two runs printed identical logs with 51 synthetic calls and 22 parking starts. A controlled test reached L5 five seconds early. In the trained example the first L5 move began at 18:00. See EXPERIMENTS.md. Performance remains unproven.
+
+Independent review found no future calls in predictor features. It identified a pause in reviews during cooldown, reproduced and fixed with a regression test. A full-coverage requirement remains. Any censored minute disables the predictor for the remaining study run. Nine new tests passed. Final bash scripts/check.sh passed with 367 Python tests including disposable PostgreSQL, TypeScript, 15 frontend tests, production build and 20 browser tests. Vite retains the large chunk warning. No push, deployment or UI change.
+
+Interview questions — Why can the most popular floor differ from the weighted median? How does a moving car's reservation affect the fleet optimum? Which event takes priority when a real call arrives at the departure deadline? Exercise — extend the median fixture with a third lift and check coverage against all legal placements. Exact search is transparent for the small office and expensive for larger fleets. Next after approval is Phase 5 paired evaluation, with Astra 6.3 Medium recommended for study design and Sol High for implementation.
+
 # Recurring rush study • Phase 3
 
 Offline forecasting committed locally on main at 778676b. Study scripts/rush_forecast.py and tests/test_rush_forecast.py. The selected Poisson booster won on simulated week 11 and on top-floor hits in week 12. Demand-v2 had lower count errors after the shift. See EXPERIMENTS.md for the full table, assumptions and outlier. No inference about passenger wait or field performance follows.

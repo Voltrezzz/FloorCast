@@ -503,3 +503,11 @@ week model MAE RMSE top-hit active-issue-lead-pairs
 ```
 
 The booster led all three week 11 metrics. In week 12 it still ranked the busiest floor most accurately, but demand-v2 had the lowest MAE and RMSE. The boosted RMSE was worse than uniform. Inspecting the week 12 maximum predicted count revealed 46.76 calls from L5 for Monday 17:10–17:15 at lead zero, against six observed. Squared errors heavily penalize such misses. Keep this failure visible. The weeks also differ in calendar and event mix. These single-seed results establish neither a causal shift effect nor a passenger waiting benefit.
+
+## Recurring rush study • Phase 4 simulated integration check
+
+Run `.venv/bin/python -m scripts.rush_live` from the repository root. The script repeats Phase 3 model fitting and validation selection. It starts the two empty office cars at L0 and L5 on Monday March 16, 2026 at 17:50 local time. Earlier observed calls supply the lag features. It queues the next 30 minutes of seed 42 synthetic traffic and records decisions through 18:20. The script prints elapsed milliseconds. The two repeated runs printed byte-identical output.
+
+The window included 51 hall calls and 22 parking starts. A start can be interrupted. Cancelling a scheduled check also emits parking_cancelled. Neither count measures completed journeys. At 279 seconds E2 began a 16-second trip to L8 in anticipation of the next bin. At 600 seconds E2 began a four-second trip to L5 based on the refreshed current bin. The model did not preposition at L5 ahead of 18:00 in this example. No comparison, drain or service improvement is implied.
+
+Separately, `.venv/bin/python -m pytest -q tests/test_placement.py` exercises a controlled weekly peak with both cars at L0. Exactly one leaves at 285 seconds and reaches L5 at 295 seconds for demand expected at 300 seconds. Other tests cover off-mode medians, restricted stops, replay, reservations, call priority, sparse history, causal feature cuts, missing coverage and cooldown checks. These are mechanism tests. The next phase must use common traffic and initial conditions to estimate wait and travel effects.
