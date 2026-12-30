@@ -30,7 +30,6 @@ from .parking import (
     Standby,
     choose,
     choose_horizon,
-    choose_placement,
     delay_ms,
 )
 from .sensors import SensorSuite
@@ -934,7 +933,7 @@ class Simulation:
         if self.parking.policy == "median":
             if idle.cooldown_until > self.now:
                 plan = Decision(None, "Hold · empty travel cooldown")
-            elif not self.forecast or not self.horizon_ms or self._waiting:
+            elif not self.horizon_ms or self._waiting:
                 plan = Decision(None, "Hold · service pending or no monitored horizon")
             else:
                 fixed = frozenset(
@@ -944,13 +943,16 @@ class Simulation:
                     or u.standby.cooldown_until > self.now
                 )
                 elapsed = (
-                    self.forecast.minute.minute % 5 * MINUTE_MS + self.now % MINUTE_MS
+                    (self.forecast.minute.minute % 5 * MINUTE_MS + self.now % MINUTE_MS)
+                    if self.forecast
+                    else self.now % (5 * MINUTE_MS)
                 )
-                plan, review = choose_placement(
+                plan, review = self.parking.plan(
+                    self.now,
                     position,
                     fleet,
                     fixed,
-                    self.forecast.parking_outlook(),
+                    self.forecast.parking_outlook() if self.forecast else (),
                     5 * MINUTE_MS - elapsed,
                     self.horizon_ms - self.now,
                 )

@@ -284,6 +284,18 @@ class MedianParking:
     policy: Literal["median"] = field(default="median", init=False)
     cooldown_seconds: int = field(default=120, init=False)
 
+    def plan(
+        self,
+        now: int,
+        car: Position,
+        fleet: tuple[Position, ...],
+        fixed: frozenset[str],
+        outlook: tuple[Forecast, ...],
+        until_bin_ms: int,
+        remaining_ms: int,
+    ) -> tuple[Decision, int]:
+        return choose_placement(car, fleet, fixed, outlook, until_bin_ms, remaining_ms)
+
 
 @lru_cache(maxsize=128)
 def placement(
