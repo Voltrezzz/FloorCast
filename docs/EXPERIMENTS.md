@@ -468,3 +468,9 @@ Seed 48017 generates 2,000 independent validation draws for each combination of 
 The selected multiplier was 1.0. The validation generator follows the same Gamma–Poisson assumptions as the policy. This verifies calibration under that assumption. There is no field evidence or measured waiting-time benefit here. Prior frozen office trials and the recorded Pages snapshot were used solely for compatibility checks.
 
 The end-to-end simulator test uses a separate, higher-rate fixture. Twenty one-person trips leave L5 for L0 five seconds apart. A collective car with ten places serves all twenty, then makes one empty L0 to L5 move after its 180-second idle period. It remains at L5 through the end of the check. This verifies execution independently of the 0.8 calls/minute planner test.
+
+## Recurring rush study • Phase 2 synthetic dataset
+
+The frozen seed 42 fixture contains 21,148 calls for 27,239 passengers over twelve weeks. The chronological split contains 14,412 training calls, 3,384 validation calls, 1,575 normal-test calls and 1,777 shifted-test calls. See [data/README.md](../data/README.md) for generation, date boundaries, events and traffic assumptions. The SHA-256 of calls.csv is `5fe136f9bee31b8c85a3ea13ccfc9d02cec0ca83d5e81a347b78511ce2b9d673`.
+
+Among working-day L5-to-L0 calls from 16:00 through 18:59, the median timestamp was 18:07:48 in week 11 (172 calls) and 17:13:39.5 in week 12 (206 calls). These medians reflect random daily offsets, traffic variation and background calls. The scenario injects the change at the start of week 12. The fixture tests verify row shape, valid floor pairs and directions, timestamp order, deterministic regeneration and separation between quiet and event days. These are properties of the inputs. Forecast and passenger outcomes require subsequent evaluation.

@@ -1,3 +1,13 @@
+# Recurring rush study • Phase 2
+
+Seeded fixture and generator committed at 0a30fe8. The synthetic office has ten floors and two cars. Seed 42 generated 21,148 calls representing 27,239 passengers. Re-running the CLI reproduced the CSV and scenario byte for byte. Seed 43 produced different calls. The median late-afternoon L5-to-L0 call moved from 18:07:48 in week 11 to 17:13:39.5 in week 12. See data/README.md for modeled traffic, date boundaries and assumptions.
+
+All 351 Python tests passed with disposable PostgreSQL. TypeScript, 15 frontend tests, the production build and all 20 live browser tests passed. Independent review reproduced the CSV and split totals. The normal test week includes a holiday and event that the shifted week lacks. A comparison of those weeks cannot isolate the effect of the rush shift.
+
+Study scripts/make_dataset.py and tests/test_make_dataset.py. Why split by time? Why hold the traffic fixed across policies? How does a Poisson stream produce variable counts? Exercise — regenerate two seeds and compare their daily call counts. A seeded fixture gives reproducible inputs at the cost of relying on its synthetic assumptions.
+
+Phase 3 starts after approval. Use Sol High for implementation and Astra 6.3 Medium for the leakage review. Follow docs/HANDOVER.md for the exact next task.
+
 # Recurring rush study • Phase 1
 
 **Problem and changes** A regular rush triggered global resets and short decay erased earlier observations. The conservative arrival gate could eliminate a useful moderate rate. Two tests failed on the previous implementation. Commit 0d6a153 introduced independent opt-in demand-v2 and horizon-v2 settings, five-minute weekday and weekend profiles, four-week default decay, persistent drift checks and a Gamma–Poisson arrival probability. See docs/THEORY.md and docs/EXPERIMENTS.md for derivation and reproducible validation. The dashboard now exposes both settings.

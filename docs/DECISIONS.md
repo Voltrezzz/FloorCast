@@ -183,3 +183,7 @@ A second database in the source cluster shares its roles and server state. Exerc
 Keep the model and parking rule independently selectable. Unversioned settings retain demand-v1 and horizon-v1. Omit legacy version fields from serialized settings so old configuration hashes stay stable. The new options are learning.version = demand-v2 and parking.horizon_version = horizon-v2 with parking.policy = horizon. The model identifier appears in forecasts and checkpoints. Run recovery rebuilds the model from its original scenario and checks its saved parameters.
 
 Use comparable five-minute slots, a 28-day default half-life and two consecutive comparable anomalies before reducing one slot's weight. Apply the Gamma–Poisson arrival probability in horizon-v2. Select the dispersion multiplier on synthetic probability validation only. The treatment of exposure, missing minutes and uncertainty is detailed in THEORY.md.
+
+## Recurring rush study • Phase 2 fixture
+
+Use a separate seeded generator for the twelve-week evaluation fixture. Its traffic is independent of simulator state. Retain one CSV in chronological order and define splits by half-open date ranges. Keep the building configuration separate so the same calls can be replayed with different policies. Use the calendar's assumed holidays as optional model features and hold the actual event schedules, jitter and shift out of features. Preserve ordinary demand version defaults in the office fixture so each evaluation declares its model explicitly.

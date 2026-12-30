@@ -43,3 +43,5 @@ Each boundary is local midnight. Start is inclusive and end is exclusive.
 | Both test weeks | 11–12 | March 16 to March 30 | 3,352 | 4,323 |
 
 Phase 3 should use observed timestamps and origins with calendar features known at prediction time. The assumed holiday dates are calendar inputs. Event schedules, realized jitter, daily rates, and the injected rush change belong to the simulation design. Keep them out of model features. Fit on the training interval and select settings on validation. Score weeks 11 and 12 separately. When building features or targets, maintain the time boundary even if a prediction spans more than one five-minute bin.
+
+When replaying separate calendar days, set `demand.starts_at` to that day's local midnight and carry forward the appropriate model history. The base scenario uses the existing default forecast version. The normal test week includes an event and a holiday. The shifted test week has neither. Their comparison measures generalization across these realized weeks. To isolate the effect of moving the rush, a later experiment would need matched traffic conditions with and without that change.
